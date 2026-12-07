@@ -25,3 +25,4 @@
 | スタイル | Tailwind CSS | [004](docs/adr/004-style-with-tailwind-css.md) |
 | UI の部品 | Base UI の上に自作する | [005](docs/adr/005-build-ui-components-on-base-ui.md) |
 | デザインの確認 | Storybook | [006](docs/adr/006-review-ui-with-storybook.md) |
+| lint と整形 | oxlint、oxfmt | [007](docs/adr/007-lint-and-format-with-oxc.md) |
