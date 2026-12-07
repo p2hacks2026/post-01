@@ -1,0 +1,9 @@
+pre-commit:
+  jobs:
+    - name: forbid-commit-on-main
+      only:
+        - ref: main
+      run: |
+        echo "main ブランチには直接コミットできません"
+        echo "作業用のブランチを切ってからコミットしてください"
+        exit 1

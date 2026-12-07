@@ -20,3 +20,15 @@
 | 層 | 技術 | 決定 |
 | --- | --- | --- |
 | 実行基盤 | Cloudflare Workers | [001](docs/adr/001-run-on-cloudflare-workers.md) |
+| Git フック | lefthook | [002](docs/adr/002-block-commits-to-main-with-lefthook.md) |
+
+## 開発環境の準備
+
+clone したあとに 1 回だけ次を実行し、Git フックを有効にする。
+
+```sh
+lefthook install
+```
+
+- lefthook が入っていなければ、先に [lefthook](https://github.com/evilmartians/lefthook) の README にしたがってインストールする
+- フックの設定は `lefthook.yml` にある。main への直接コミットを pre-commit フックで止めているので、コミットは作業用のブランチで行う
