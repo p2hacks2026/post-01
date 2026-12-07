@@ -29,4 +29,4 @@ SSR が役立つ画面がなく、Hono とは別にサーバー側の層が増�
 
 ### React Router
 
-型の付き方を優先して TanStack Router にした。詳しい比較はしていない。
+大きな差はないが、型のサポートを優先して TanStack Router にした。

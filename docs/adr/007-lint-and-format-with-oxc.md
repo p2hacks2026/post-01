@@ -10,7 +10,7 @@ linter と formatter を決める必要があった。スタイルは Tailwind C
 
 ## 決めたこと
 
-- lint は oxlint、整形は oxfmt で行う
+- lint は oxlint、整形は oxfmt で行う （oxcと呼ぶ）
 - oxfmt の `sortTailwindcss` を有効にして、Tailwind のクラスを並べ替える
 
 ## 理由
@@ -24,4 +24,5 @@ linter と formatter を決める必要があった。スタイルは Tailwind C
 
 ### Biome
 
-lint と整形を 1 つのツールと 1 つの設定ファイルで行える。Tailwind のクラスの並べ替えと動作の速さを優先して採用しなかった。Biome の並べ替えの対応状況は、詳しく確かめていない。
+lint と整形を 1 つのツールと 1 つの設定ファイルで行える。Tailwind のクラスの並べ替えと動作の速さを優先、また oxc を使って困る部分が見つからなかったので、採用しなかった。Biome の並べ替えの対応状況は、詳しく確かめていない。  
+今後開発を進める上で oxc 大きな問題が見つかった場合、 biome に移行する可能性はゼロではない。
