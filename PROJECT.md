@@ -20,3 +20,9 @@
 | 層 | 技術 | 決定 |
 | --- | --- | --- |
 | 実行基盤 | Cloudflare Workers | [001](docs/adr/001-run-on-cloudflare-workers.md) |
+| フロントエンドの構成 | Vite + React + TanStack Router の SPA。API と同じ Worker から配信する | [002](docs/adr/002-build-frontend-as-vite-react-spa.md) |
+| アニメーション | Motion | [003](docs/adr/003-use-motion-for-animation.md) |
+| スタイル | Tailwind CSS | [004](docs/adr/004-style-with-tailwind-css.md) |
+| UI の部品 | Base UI の上に自作する | [005](docs/adr/005-build-ui-components-on-base-ui.md) |
+| デザインの確認 | Storybook | [006](docs/adr/006-review-ui-with-storybook.md) |
+| OGP | Hono が `index.html` に meta タグを差し込む | [007](docs/adr/007-inject-ogp-meta-tags-with-hono.md) |
