@@ -11,7 +11,8 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    "noUncheckedIndexedAccess": true
+    "noUncheckedIndexedAccess": true,
+    "paths": { "@shared/*": ["./shared/*"] }
   },
   "include": ["src", "shared", ".storybook/**/*", "worker-configuration.d.ts"]
 }

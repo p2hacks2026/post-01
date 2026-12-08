@@ -17,6 +17,7 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       cloudflare(),
     ],
+    resolve: { tsconfigPaths: true },
     server: { port, strictPort: true },
   };
 });
