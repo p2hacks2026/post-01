@@ -1,26 +1,39 @@
 import { IconArrowBarUp } from "@tabler/icons-react";
 import { useRef } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import type { Exclamation } from "./mock/exclamation";
+import type { Slide } from "./mock/presentation";
+import { ReviewSlideGroup } from "./ReviewSlideGroup";
 import { SlideThumbnailList } from "./SlideThumbnailList";
-
-export type ReviewSlide = { thumbnailUrl: string; exclamationCount: number };
 
 export function ReviewScreen({
   slides,
+  exclamations,
+  timeOrigin,
   onExportHtml,
   exportHtmlDisabled,
 }: {
-  slides: ReviewSlide[];
+  slides: Slide[];
+  exclamations: Exclamation[];
+  timeOrigin: number;
   onExportHtml: () => void;
   exportHtmlDisabled: boolean;
 }) {
   const slideRefs = useRef<(HTMLElement | null)[]>([]);
+  // スライドの番号は 1 から数える
+  const reviewSlides = slides.map((slide, index) => ({
+    ...slide,
+    exclamations: exclamations.filter((exclamation) => exclamation.slideNumber === index + 1),
+  }));
 
   return (
     <SidebarLayout
       sidebar={
         <SlideThumbnailList
-          slides={slides}
+          slides={reviewSlides.map((slide) => ({
+            thumbnailUrl: slide.thumbnailUrl,
+            exclamationCount: slide.exclamations.length,
+          }))}
           // 動きを減らす設定の人には滑らかに動かさないよう、behavior は右側の scroll-behavior にまかせる
           onSelect={(index) => slideRefs.current[index]?.scrollIntoView({ block: "start" })}
         />
@@ -28,8 +41,8 @@ export function ReviewScreen({
       // 下の余白は、画面の右下に重なる HTML 出力ボタン（下から 64px、高さ 128px）より上まで、最後のスライドをスクロールできるようにする
       contentClassName="bg-neutral-100 p-6 pb-56 motion-safe:scroll-smooth"
     >
-      <div className="flex max-w-5xl flex-col gap-6">
-        {slides.map((slide, index) => (
+      <div className="flex max-w-5xl flex-col gap-12">
+        {reviewSlides.map((slide, index) => (
           <section
             key={slide.thumbnailUrl}
             ref={(element) => {
@@ -38,7 +51,12 @@ export function ReviewScreen({
             aria-label={`スライド ${index + 1}`}
             className="scroll-mt-6"
           >
-            <div className="aspect-video bg-neutral-300" />
+            <ReviewSlideGroup
+              imageUrl={slide.imageUrl}
+              slideNumber={index + 1}
+              exclamations={slide.exclamations}
+              timeOrigin={timeOrigin}
+            />
           </section>
         ))}
       </div>
