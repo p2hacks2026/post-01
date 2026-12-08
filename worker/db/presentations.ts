@@ -1,0 +1,63 @@
+import { eq } from "drizzle-orm";
+import { generateJoinCode, normalizeJoinCode } from "@shared/join-code";
+import type { Db } from "./index";
+import { presentations } from "./schema";
+
+const TOKEN_BYTES = 16;
+const JOIN_CODE_MAX_ATTEMPTS = 5;
+
+const found = { id: presentations.id, joinCode: presentations.joinCode };
+
+export async function createPresentation(db: Db, newJoinCode: () => string = generateJoinCode) {
+  const id = randomToken();
+  const presenterToken = randomToken();
+  const presenterTokenHash = await hashPresenterToken(presenterToken);
+  const createdAt = new Date();
+
+  for (let attempt = 0; attempt < JOIN_CODE_MAX_ATTEMPTS; attempt++) {
+    const joinCode = newJoinCode();
+    if (normalizeJoinCode(joinCode) !== joinCode) throw new Error("invalid join code");
+    const rows = await db
+      .insert(presentations)
+      .values({ id, joinCode, presenterTokenHash, createdAt })
+      .onConflictDoNothing({ target: presentations.joinCode })
+      .returning({ id: presentations.id });
+    if (rows.length > 0) return { id, joinCode, presenterToken };
+  }
+  throw new Error("join code not available");
+}
+
+export async function findPresentationByJoinCode(db: Db, input: string) {
+  const joinCode = normalizeJoinCode(input);
+  if (joinCode === null) return undefined;
+  const rows = await db
+    .select(found)
+    .from(presentations)
+    .where(eq(presentations.joinCode, joinCode));
+  return rows[0];
+}
+
+export async function findPresentationByPresenterToken(db: Db, presenterToken: string) {
+  const presenterTokenHash = await hashPresenterToken(presenterToken);
+  const rows = await db
+    .select(found)
+    .from(presentations)
+    .where(eq(presentations.presenterTokenHash, presenterTokenHash));
+  return rows[0];
+}
+
+function randomToken(): string {
+  return toBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
+}
+
+async function hashPresenterToken(presenterToken: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(presenterToken));
+  return toBase64Url(new Uint8Array(digest));
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}

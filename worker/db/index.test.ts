@@ -6,23 +6,36 @@ import { presentations } from "./schema";
 
 test("発表を保存したとき同じ発表を読み出せる", async () => {
   const db = createDb(env.DB);
-  const createdAt = new Date("2026-01-01T00:00:00.000Z");
-  await db.insert(presentations).values({ id: "test", createdAt });
+  const values = {
+    id: "test",
+    joinCode: "TEST11",
+    presenterTokenHash: "test-hash",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  };
+  await db.insert(presentations).values(values);
 
   const rows = await db.select().from(presentations).where(eq(presentations.id, "test"));
-  expect(rows).toEqual([{ id: "test", createdAt }]);
+  expect(rows).toEqual([values]);
 });
 
 test("同じ id の発表を保存したとき失敗する", async () => {
   const db = createDb(env.DB);
-  const values = { id: "duplicate", createdAt: new Date() };
-  await db.insert(presentations).values(values);
+  const createdAt = new Date();
+  await db
+    .insert(presentations)
+    .values({ id: "duplicate", joinCode: "DUP111", presenterTokenHash: "hash-1", createdAt });
 
-  await expect(db.insert(presentations).values(values)).rejects.toThrow();
+  await expect(
+    db
+      .insert(presentations)
+      .values({ id: "duplicate", joinCode: "DUP222", presenterTokenHash: "hash-2", createdAt }),
+  ).rejects.toThrow();
 });
 
 test("id が NULL の発表を保存したとき失敗する", async () => {
-  const insert = env.DB.prepare("INSERT INTO presentations (id, created_at) VALUES (NULL, 0)");
+  const insert = env.DB.prepare(
+    "INSERT INTO presentations (id, join_code, presenter_token_hash, created_at) VALUES (NULL, 'NULL11', 'hash-null', 0)",
+  );
 
-  await expect(insert.run()).rejects.toThrow("NOT NULL constraint failed");
+  await expect(insert.run()).rejects.toThrow("NOT NULL constraint failed: presentations.id");
 });
