@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[027-write-screen-stories-only-for-states-hard-to-reproduce.md](027-write-screen-stories-only-for-states-hard-to-reproduce.md) を参照）
 
 ## 背景
 
