@@ -14,7 +14,7 @@
 - 大きさと色は Tailwind CSS のクラスで指定する。大きさは `size-*`、色は `text-*` にする。`size` と `color` の props は使わない
 
 ```tsx
-<IconPlayerPlay className="size-8 text-blue-600" />
+<IconPlayerPlay className="size-8 text-secondary" />
 ```
 
 色を `text-*` で指定できるのは、アウトラインのアイコンの線の色が既定で `currentColor` になるからである。`className` は描画される `<svg>` に付く（[README](https://github.com/tabler/tabler-icons/blob/main/packages/icons-react/README.md)）。props を使わないのは、色をテーマ変数を通して指定する決まり（[003](003-style-with-tailwind-css.md)）にそろえるためである。
