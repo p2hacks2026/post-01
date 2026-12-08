@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
-import type { ServerMessage } from "../../shared/messages";
+import type { ServerMessage } from "@shared/messages";
 
 const url = "http://example.com/api/presentations/test/ws";
 

@@ -15,6 +15,7 @@ export default defineConfig({
       },
     })),
   ],
+  resolve: { tsconfigPaths: true },
   test: {
     include: ["{src,worker,shared}/**/*.test.{ts,tsx}"],
     setupFiles: ["./worker/test-setup.ts"],
