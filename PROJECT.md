@@ -31,6 +31,8 @@ bun run dev
 | `bun run lint` | oxlint で検査する |
 | `bun run fmt` | oxfmt で整形する |
 | `bun run fmt:check` | 整形されているかを確かめる。ファイルは書き換えない |
+| `bun run storybook` | Storybook を `http://localhost:6006` で起動する |
+| `bun run build-storybook` | Storybook を静的ファイルにビルドする。出力先は `storybook-static/` |
 
 ## 情報の場所
 
