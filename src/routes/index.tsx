@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HelloScreen } from "../screens/hello/HelloScreen";
+import { HelloScreenContainer } from "../screens/hello/HelloScreenContainer";
 
-export const Route = createFileRoute("/")({ component: HelloScreen });
+export const Route = createFileRoute("/")({ component: HelloScreenContainer });
