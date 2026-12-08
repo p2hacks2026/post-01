@@ -13,20 +13,12 @@
 ## 決めたこと
 
 - テストファイルの名前は、対象のファイル名の拡張子の前に `.test` を入れたものにする
-- テストファイルは対象と同じディレクトリに置く
-- `src/`、`worker/`、`shared/` のどれでも同じにする
+- テストファイルは対象と同じディレクトリに置く。テストだけを置くディレクトリは作らない
 - 複数のファイルをまとめて確かめるテストは、テストが直接呼ぶ入口のファイルを対象にする。Worker に `fetch` を送るテストは、そのリクエストを受けるルートのファイルを対象にする
 - 1 つのテストファイルだけで使うヘルパーは、そのテストファイルの中に書く
-- テストだけを置くディレクトリは作らない
 - `src/routes/` にはテストファイルを置かない。テストが要る処理は `src/screens/` か `src/features/` に書き、そこにテストを置く。oxlint で、`src/routes/` のファイルが `vitest` を import するとエラーにする
 
-| 対象 | テスト |
-| --- | --- |
-| `src/features/pdf/validatePdfFile.ts` | `src/features/pdf/validatePdfFile.test.ts` |
-| `shared/limits.ts` | `shared/limits.test.ts` |
-| `worker/routes/presentations.ts`（`/api/presentations` に `fetch` を送るテスト） | `worker/routes/presentations.test.ts` |
-
-`vitest.config.ts` の `include` は、`src/`、`worker/`、`shared/` の `*.test.ts` と `*.test.tsx` を対象にする。
+たとえば `/api/presentations` に `fetch` を送るテストは、`worker/routes/presentations.ts` の隣の `worker/routes/presentations.test.ts` に書く。
 
 ## 理由
 

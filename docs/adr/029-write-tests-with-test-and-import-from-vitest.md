@@ -11,8 +11,7 @@
 ## 決めたこと
 
 - テストは `test` で書く。`it` は使わない
-- `describe` は、1 つのテストファイルで複数の関数やコンポーネントをテストするときだけ使う。`describe` の名前は、対象の関数やコンポーネントの名前にする
-- `describe` を入れ子にしない
+- `describe` は、1 つのテストファイルで複数の関数をテストするときだけ使う。`describe` の名前は、対象の関数の名前にする
 - `test`、`expect`、`describe`、`vi` などの Vitest の関数は `vitest` から import する。`globals` は有効にしない
 
 ```ts
@@ -36,5 +35,5 @@ describe("clampPage", () => {
 
 - テストの名前は「〜のとき〜になる」の形で書く（[022](022-write-test-names-in-japanese.md)）。`it` は英語の文の主語になる書き方なので、日本語の名前には `test` を使う
 - テストファイルは対象のファイルごとに分ける（[028](028-name-test-files-after-target-and-place-them-beside-it.md)）。対象が 1 つならファイル名で対象が分かるので、`describe` は要らない
-- `globals` を有効にすると、型のために tsconfig の `types` に `vitest/globals` を足す必要がある（[Vitest の globals](https://vitest.dev/config/#globals)）。tsconfig は複数に分かれていて、テストファイルは対象の隣に置くので、どの tsconfig の範囲にも入る。import する形なら tsconfig を変えずに済む
+- `globals` を有効にすると、型のために tsconfig の `types` に `vitest/globals` を足す必要がある（[Vitest の globals](https://vitest.dev/config/#globals)）。tsconfig は `src/` 用と `worker/` 用に分かれていて、テストファイルはどちらの範囲にも置く。import する形なら、どちらの tsconfig も変えずに済む
 - 今あるテストは、すべてこの形で書いている
