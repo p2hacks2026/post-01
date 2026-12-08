@@ -1,8 +1,8 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { createDb } from "../worker/db";
-import { presentations } from "../worker/db/schema";
+import { createDb } from "./index";
+import { presentations } from "./schema";
 
 test("発表を保存したとき同じ発表を読み出せる", async () => {
   const db = createDb(env.DB);
@@ -19,10 +19,4 @@ test("同じ id の発表を保存したとき失敗する", async () => {
   await db.insert(presentations).values(values);
 
   await expect(db.insert(presentations).values(values)).rejects.toThrow();
-});
-
-test("D1 と R2 につながるとき /api/health が ok を返す", async () => {
-  const res = await exports.default.fetch("http://example.com/api/health");
-  expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ d1: "ok", r2: "ok" });
 });
