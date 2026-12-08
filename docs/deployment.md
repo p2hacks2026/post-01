@@ -1,6 +1,6 @@
 # デプロイの流れ
 
-このアプリは、`prex` という1つの Worker として Cloudflare Workers にデプロイする。デプロイ先は本番と PR ごとの Preview の2種類で、どちらも GitHub Actions がデプロイする。ワークフローは `.github/workflows/deploy.yml` と `.github/workflows/preview.yml` にある。
+このアプリは、`prex` という Worker として Cloudflare Workers にデプロイする。デザインの確認に使う Storybook は、静的ファイルだけを配信する `prex-storybook` という別の Worker としてデプロイする。どちらの Worker も、デプロイ先は本番と PR ごとの Preview の2種類で、GitHub Actions が同じワークフローの中でデプロイする。ワークフローは `.github/workflows/deploy.yml` と `.github/workflows/preview.yml` にある。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/deploy-flow-dark.png">
@@ -17,11 +17,13 @@
 | Preview | `pr-<PR の番号>-prex.<サブドメイン>.workers.dev` | PR が開かれたときと、PR に push されたとき | Preview 用 |
 | 手元の開発サーバー | `http://localhost:8100` | `bun run dev` を実行したとき | 手元のマシンに再現されたもの |
 
+Storybook の URL は、本番が `prex-storybook.<サブドメイン>.workers.dev`、Preview が `pr-<PR の番号>-prex-storybook.<サブドメイン>.workers.dev` になる。デプロイされるときはアプリと同じである。Storybook の設定は `wrangler.storybook.jsonc` に書く。
+
 dev や staging のような常設の環境はない。マージする前の変更は、PR ごとの Preview で確かめる。
 
 ## PR を出してからマージされるまで
 
-1. PR を開くと、GitHub Actions が `pr-<PR の番号>` という名前の Preview を作り、その URL を PR にコメントする
+1. PR を開くと、GitHub Actions がアプリと Storybook のそれぞれに `pr-<PR の番号>` という名前の Preview を作り、2つの URL を PR にコメントする
 2. PR に push するたびに、同じ Preview が新しい内容に更新される。URL は変わらない
 3. PR が `main` にマージされると、GitHub Actions が本番にデプロイする
 4. PR が閉じられると、マージされたかどうかに関わらず、その PR の Preview は消される

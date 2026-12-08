@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import type { ServerMessage } from "../../shared/messages";
+import type { ServerMessage } from "@shared/messages";
 
 export class Presentation extends DurableObject<Env> {
   async fetch(): Promise<Response> {
