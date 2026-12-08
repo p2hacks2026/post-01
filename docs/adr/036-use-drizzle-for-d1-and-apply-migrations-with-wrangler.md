@@ -12,7 +12,7 @@
 
 - D1 を読み書きするコードを何で書くか
 - マイグレーションの SQL を何で作り、何で適用するか
-- データを保存するコードの置き場所。Worker のコードの分け方を決めたときには、決めていなかった（[019](019-split-worker-into-routes-and-durable-objects.md)）
+- データを保存するコードの置き場所。Worker のコードの分け方を決めたときには、決めていなかった（[031](031-split-worker-and-put-shared-code-in-shared.md)）
 
 表の定義を変える PR は、同じ時期に複数出る。
 
@@ -38,7 +38,7 @@
 - `wrangler d1 migrations list` に、`previews` ブロックだけに書いたデータベースの名前を渡すと、そのデータベースが設定にないというエラーになった。Previews のドキュメントは、同じデータベースを最上位に書いた設定ファイルを別に作り、`--config` で渡す手順を示している（[D1 migrations](https://developers.cloudflare.com/workers/previews/resources/#d1-migrations)）。この形で、Preview 用のデータベースの未適用のマイグレーションを一覧できることを確かめた
 - Workers の Vitest 連携は、マイグレーションを読む `readD1Migrations` と、適用する `applyD1Migrations` を用意している（[Test APIs](https://developers.cloudflare.com/workers/testing/vitest-integration/test-apis/)）。ストレージはテストのファイルごとに分かれる（[Isolation and concurrency](https://developers.cloudflare.com/workers/testing/vitest-integration/isolation-and-concurrency/)）。`readD1Migrations` に `migrationsPattern` を渡し、`setupFiles` に指定したファイルの中で `applyD1Migrations` を呼んで、テストから D1 に保存して読み出せることを確かめた
 - `wrangler d1 migrations apply --local` で適用した表を、開発サーバーで動く Worker から読めることを確かめた。開発サーバーと Wrangler は、手元の同じデータベースを使う
-- `worker/db/` は役割の名前である。`worker/` の中は役割の名前で分けている（[019](019-split-worker-into-routes-and-durable-objects.md)）
+- `worker/db/` は役割の名前である。`worker/` の中は役割の名前で分けている（[031](031-split-worker-and-put-shared-code-in-shared.md)）
 
 ## 検討したほかの案
 
