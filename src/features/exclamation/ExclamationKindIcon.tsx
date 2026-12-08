@@ -85,6 +85,11 @@ const KIND_ICONS: Record<ExclamationKindId, { Face: typeof SurprisedFace; colorC
   naichau: { Face: SurprisedFace, colorClass: "text-reaction-naichau" },
 };
 
+// スライド上の「！」の箱と点を、顔の地と同じ色で塗るのに使う
+export function exclamationKindColorClass(kind: ExclamationKindId) {
+  return KIND_ICONS[kind].colorClass;
+}
+
 export function ExclamationKindIcon({ kind, className }: FaceProps & { kind: ExclamationKindId }) {
   const { Face, colorClass } = KIND_ICONS[kind];
   return <Face className={`${colorClass} ${className}`} />;
