@@ -1,0 +1,84 @@
+# デプロイの流れ
+
+このアプリは、`prex` という1つの Worker として Cloudflare Workers にデプロイする。デプロイ先は本番と PR ごとの Preview の2種類で、どちらも GitHub Actions がデプロイする。ワークフローは `.github/workflows/deploy.yml` と `.github/workflows/preview.yml` にある。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/deploy-flow-dark.png">
+  <img src="images/deploy-flow.png" alt="開発者が push した PR から GitHub Actions が Preview を作り、main にマージされた変更を GitHub Actions が本番にデプロイする流れの図" width="1000">
+</picture>
+
+図の線は3種類ある。青い実線は変更が本番に届くまでの流れ、破線は Preview を作る流れ、灰色の実線は Worker がつなぐリソースを表す。
+
+## 環境
+
+| 環境 | URL | デプロイされるとき | つなぐリソース |
+| --- | --- | --- | --- |
+| 本番 | `prex.<サブドメイン>.workers.dev` | `main` に push されたとき | 本番用 |
+| Preview | `pr-<PR の番号>-prex.<サブドメイン>.workers.dev` | PR が開かれたときと、PR に push されたとき | Preview 用 |
+| 手元の開発サーバー | `http://localhost:8100` | `bun run dev` を実行したとき | 手元のマシンに再現されたもの |
+
+dev や staging のような常設の環境はない。マージする前の変更は、PR ごとの Preview で確かめる。
+
+## PR を出してからマージされるまで
+
+1. PR を開くと、GitHub Actions が `pr-<PR の番号>` という名前の Preview を作り、その URL を PR にコメントする
+2. PR に push するたびに、同じ Preview が新しい内容に更新される。URL は変わらない
+3. PR が `main` にマージされると、GitHub Actions が本番にデプロイする
+4. PR が閉じられると、マージされたかどうかに関わらず、その PR の Preview は消される
+
+fork からの PR で動くワークフローには、リポジトリのシークレットが渡されない。そのため、fork からの PR では Preview は作られない。
+
+## Preview
+
+Preview は、本番と同じ Worker の下に作られる PR ごとの環境で、Cloudflare の Workers Previews という機能を使っている。
+
+- 本番の設定は `wrangler.jsonc` の最上位に、Preview の設定は `previews` ブロックに書く
+- Preview は、本番の変数、シークレット、バインディングを継承しない。Preview で使うものは `previews` ブロックに書く
+- Preview の URL は、知っていれば誰でも開ける。アクセスの制限はかけていない
+- 無料プランで持てる Preview は100個までで、超えると、デプロイされてから最も時間がたったものが自動で消される
+
+## データの分かれ方
+
+本番と Preview は、別のリソースにつなぐ。Preview 用のリソースは1組だけで、どの PR の Preview もこの1組につなぐ。Durable Objects だけは、PR ごとに自動で分かれる。
+
+| 種類 | 本番 | Preview |
+| --- | --- | --- |
+| Durable Objects | 本番の名前空間 | PR ごとの名前空間。Preview が消されると、データも消える |
+| D1、R2 | 本番用のデータベースとバケット | Preview 用のデータベースとバケット。全 PR で共有する |
+| 環境変数 | 最上位の `vars` | `previews.vars` |
+| シークレット | `wrangler secret put` で入れる | `wrangler preview base-config secret put` で入れる |
+
+Durable Objects、D1、R2 を使うかどうかは、まだ決めていない。この表は、使うことにしたときの分かれ方である。
+
+Preview 用の D1 のデータベースと R2 のバケットには、動作の確認で作られたデータが入る。PR が閉じられても残るので、要らなくなったら消す。
+
+Preview 用のシークレットを入れ直しても、すでにある Preview には反映されない。反映されるのは、そのあとに作られた Preview だけである。
+
+## D1 のマイグレーション
+
+D1 を使うことにしたら、マイグレーションは次のように適用する。
+
+| いつ | 適用する先 | 方法 |
+| --- | --- | --- |
+| `main` に push されたとき | 本番用のデータベース | 自動。Worker をデプロイする前に適用する |
+| `main` に push されたとき | Preview 用のデータベース | 自動 |
+| PR のマイグレーションを Preview で確かめたいとき | Preview 用のデータベース | 手動。GitHub Actions の画面でブランチを選んで実行する |
+| Preview 用のデータベースを `main` の状態に戻したいとき | Preview 用のデータベース | 手動。テーブルをすべて消して、`main` のマイグレーションを適用し直す |
+
+PR に push しただけでは、マイグレーションは適用されない。Preview 用のデータベースは全 PR で共有しているので、ある PR のマイグレーションを手動で適用すると、ほかの PR の Preview もそのスキーマで動く。確かめ終わったら、Preview 用のデータベースを `main` の状態に戻す。戻すと、Preview 用のデータベースのデータは消える。
+
+## デプロイに使う値の置き場所
+
+| 値 | 置き場所 |
+| --- | --- |
+| Cloudflare の API トークンとアカウント ID | GitHub のリポジトリのシークレット（`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`） |
+| 本番の Worker のシークレット | Cloudflare の本番の Worker |
+| Preview のシークレット | Cloudflare の Previews の Base configuration |
+| 手元の開発で使う値 | `.env` |
+
+## 関係する決定
+
+- [本番は `main` に push されたときにデプロイし、PR ごとに Workers Previews で確認用の環境を作る](adr/013-deploy-main-to-production-and-preview-each-pull-request.md)
+- [デプロイは GitHub Actions で実行する](adr/014-deploy-with-github-actions.md)
+- [Preview 用のリソースは1組を全 PR で共有し、D1 のマイグレーションは `main` に追従させる](adr/015-share-preview-resources-and-migrate-d1-on-main.md)
+- [手元の開発で使う値は `.env` に置き、Worker に渡すシークレットの名前は `secrets.required` に書く](adr/012-keep-local-values-in-dotenv.md)

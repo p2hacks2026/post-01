@@ -38,6 +38,7 @@ bun run dev
 | プロダクトの仕様（機能、画面、デザイン） | [Figma の「UIデザイン」ファイルの「デザイン + 仕様書」ページ](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=75-697)。Figma の MCP サーバーを使って読む |
 | プロジェクトの進行（役割分担、相談、決まったこと） | [FigJam のボード](https://www.figma.com/board/zcWuF8OxXjIYknxM7pFWsz/) |
 | 技術的な決定とその理由 | `docs/adr/` の ADR |
+| デプロイの流れ（環境、Preview、データの分かれ方） | [docs/deployment.md](docs/deployment.md) |
 | エージェントが守る決まり | [AGENTS.md](AGENTS.md) |
 | ADR の書き方 | [.claude/skills/adr/SKILL.md](.claude/skills/adr/SKILL.md) |
 | 大会に提出するアピールシート | [README.md](README.md)。人間が編集する |
@@ -58,3 +59,4 @@ bun run dev
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
 | バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
+| デプロイ | GitHub Actions から実行する。PR ごとに Workers Previews で確認用の環境を作る | [013](docs/adr/013-deploy-main-to-production-and-preview-each-pull-request.md)、[014](docs/adr/014-deploy-with-github-actions.md) |
