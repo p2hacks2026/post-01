@@ -64,6 +64,7 @@ bun run dev
 | lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
+| 入力の検証 | zod。Hono の `validator` から呼ぶ | [042](docs/adr/042-validate-input-with-zod-in-hono-validator.md) |
 | 同期 | Durable Objects。発表1つにつき1つ作る | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md) |
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
 | データベース | D1。発表のデータを保存する。Drizzle ORM で読み書きする | [037](docs/adr/037-store-presentation-data-in-d1.md)、[038](docs/adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md) |
