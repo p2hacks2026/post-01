@@ -10,7 +10,12 @@ export default defineConfig(({ command, mode }) => {
   return {
     plugins: [
       // @vitejs/plugin-react より前に置く決まりがある
-      tanstackRouter({ target: "react", autoCodeSplitting: true }),
+      tanstackRouter({
+        target: "react",
+        autoCodeSplitting: true,
+        // 既定値は ESLint と JetBrains の IDE 向けのコメントも書き込む
+        routeTreeFileHeader: ["// @ts-nocheck"],
+      }),
       react(),
       tailwindcss(),
       cloudflare(),
