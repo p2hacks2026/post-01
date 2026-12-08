@@ -1,0 +1,26 @@
+name: 汎用タスク
+description: ほかのテンプレートに当てはまらない作業や相談
+projects: ["p2hacks2026/9"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        優先度とマイルストーンは Project 側で付ける。
+  - type: textarea
+    id: summary
+    attributes:
+      label: やること
+      description: 何をするか。背景や理由があれば添える
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      value: |
+        - [ ]
+  - type: textarea
+    id: links
+    attributes:
+      label: 関係するリンク
+      description: Figma の md やフレーム、ADR、ほかの Issue など
