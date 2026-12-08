@@ -1,0 +1,132 @@
+import { env } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
+import { describe, expect, test } from "vitest";
+import { createDb } from "./index";
+import {
+  createPresentation,
+  findPresentationByJoinCode,
+  findPresentationByPresenterToken,
+} from "./presentations";
+import { presentations } from "./schema";
+
+const TOKEN = /^[A-Za-z0-9_-]{22}$/;
+
+describe("createPresentation", () => {
+  test("作ったとき別々の22文字の ID と発表者用の文字列と6文字の参加リンクの文字列を返す", async () => {
+    const created = await createPresentation(createDb(env.DB));
+
+    expect(created.id).toMatch(TOKEN);
+    expect(created.presenterToken).toMatch(TOKEN);
+    expect(created.presenterToken).not.toBe(created.id);
+    expect(created.joinCode).toMatch(/^[1-9A-NP-Z]{6}$/);
+  });
+
+  test("作ったとき発表者用の文字列をそのままでは保存しない", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db);
+
+    const rows = await db.select().from(presentations).where(eq(presentations.id, created.id));
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain(created.presenterToken);
+  });
+
+  test("参加リンクの文字列が4回続けて発行済みと重なるとき5回目に作り直した文字列で作る", async () => {
+    const db = createDb(env.DB);
+    const existing = await createPresentation(db, () => "RETRY1");
+    let calls = 0;
+
+    const created = await createPresentation(db, () => (++calls <= 4 ? "RETRY1" : "RETRY2"));
+
+    expect(calls).toBe(5);
+    expect(created.joinCode).toBe("RETRY2");
+    expect(await findPresentationByJoinCode(db, "RETRY1")).toEqual({
+      id: existing.id,
+      joinCode: "RETRY1",
+    });
+    expect(await findPresentationByJoinCode(db, "RETRY2")).toEqual({
+      id: created.id,
+      joinCode: "RETRY2",
+    });
+  });
+
+  test("参加リンクの文字列が5回続けて発行済みと重なるとき6回目を作らずに失敗して発表を増やさない", async () => {
+    const db = createDb(env.DB);
+    await createPresentation(db, () => "STUCK1");
+    const before = await db.$count(presentations);
+    let calls = 0;
+
+    await expect(
+      createPresentation(db, () => (++calls <= 5 ? "STUCK1" : "STUCK2")),
+    ).rejects.toThrow("join code not available");
+    expect(calls).toBe(5);
+    expect(await db.$count(presentations)).toBe(before);
+  });
+
+  test("作る関数が正規化した形でない文字列を返すとき失敗して発表を増やさない", async () => {
+    const db = createDb(env.DB);
+    const before = await db.$count(presentations);
+
+    await expect(createPresentation(db, () => "abc123")).rejects.toThrow("invalid join code");
+    expect(await db.$count(presentations)).toBe(before);
+  });
+});
+
+describe("findPresentationByJoinCode", () => {
+  test("発行した文字列のとき発表を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db);
+
+    expect(await findPresentationByJoinCode(db, created.joinCode)).toEqual({
+      id: created.id,
+      joinCode: created.joinCode,
+    });
+  });
+
+  test("発行した文字列を小文字にしてハイフンで区切って渡したとき同じ発表を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db, () => "SMALL1");
+
+    expect(await findPresentationByJoinCode(db, "sma-ll1")).toEqual({
+      id: created.id,
+      joinCode: "SMALL1",
+    });
+  });
+
+  test("発行していない文字列のとき undefined を返す", async () => {
+    expect(await findPresentationByJoinCode(createDb(env.DB), "N1SS1N")).toBeUndefined();
+  });
+
+  test("発表者用の文字列や ID を渡したとき undefined を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db);
+
+    expect(await findPresentationByJoinCode(db, created.presenterToken)).toBeUndefined();
+    expect(await findPresentationByJoinCode(db, created.id)).toBeUndefined();
+  });
+});
+
+describe("findPresentationByPresenterToken", () => {
+  test("発行した文字列のとき発表を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db);
+
+    expect(await findPresentationByPresenterToken(db, created.presenterToken)).toEqual({
+      id: created.id,
+      joinCode: created.joinCode,
+    });
+  });
+
+  test("発行していない文字列のとき undefined を返す", async () => {
+    const db = createDb(env.DB);
+
+    expect(await findPresentationByPresenterToken(db, "A".repeat(22))).toBeUndefined();
+  });
+
+  test("参加リンクの文字列や ID を渡したとき undefined を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db);
+
+    expect(await findPresentationByPresenterToken(db, created.joinCode)).toBeUndefined();
+    expect(await findPresentationByPresenterToken(db, created.id)).toBeUndefined();
+  });
+});
