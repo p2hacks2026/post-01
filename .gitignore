@@ -10,3 +10,7 @@ worker-configuration.d.ts
 
 # macOS
 .DS_Store
+
+# Storybook
+storybook-static
+*storybook.log

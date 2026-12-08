@@ -31,6 +31,8 @@ bun run dev
 | `bun run lint` | oxlint で検査する |
 | `bun run fmt` | oxfmt で整形する |
 | `bun run fmt:check` | 整形されているかを確かめる。ファイルは書き換えない |
+| `bun run storybook` | Storybook を `http://localhost:6006` で起動する |
+| `bun run build:storybook` | Storybook を静的ファイルにビルドする。出力先は `storybook-static/` |
 
 ## 情報の場所
 
@@ -55,14 +57,14 @@ bun run dev
 | スタイル | Tailwind CSS | [003](docs/adr/003-style-with-tailwind-css.md) |
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
 | アイコン | Tabler Icons | [025](docs/adr/025-use-tabler-icons.md) |
-| デザインの確認 | Storybook | [005](docs/adr/005-review-ui-with-storybook.md) |
+| デザインの確認 | Storybook。画面の stories は、Preview では出しにくい状態がある画面にだけ書く | [027](docs/adr/027-write-screen-stories-only-for-states-hard-to-reproduce.md) |
 | lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
 | 同期 | Durable Objects。発表1つにつき1つ作る | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md) |
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
-| テストの書き方 | テストファイルは対象の隣に `.test` を付けて置く。名前は日本語、`test` で書く | [026](docs/adr/026-name-test-files-after-target-and-place-them-beside-it.md)、[022](docs/adr/022-write-test-names-in-japanese.md)、[027](docs/adr/027-write-tests-with-test-and-import-from-vitest.md)、[028](docs/adr/028-test-branches-boundaries-and-behaviors-worth-noticing.md) |
+| テストの書き方 | テストファイルは対象の隣に `.test` を付けて置く。名前は日本語、`test` で書く | [028](docs/adr/028-name-test-files-after-target-and-place-them-beside-it.md)、[022](docs/adr/022-write-test-names-in-japanese.md)、[029](docs/adr/029-write-tests-with-test-and-import-from-vitest.md)、[030](docs/adr/030-test-branches-boundaries-and-behaviors-worth-noticing.md) |
 | バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
 | フォント | LINE Seed JP。Fontsource のパッケージで取り込み、Worker から配信する | [024](docs/adr/024-self-host-line-seed-jp-with-fontsource.md) |
 | デプロイ | GitHub Actions から実行する。PR ごとに Workers Previews で確認用の環境を作る | [016](docs/adr/016-deploy-main-to-production-and-preview-each-pull-request.md)、[017](docs/adr/017-deploy-with-github-actions.md) |

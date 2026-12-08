@@ -24,7 +24,7 @@ Worker で動くコードは `worker/` に置き、入口は `worker/index.ts` �
 | `worker/routes/` | Hono のルート。HTTP に関すること（パス、入力の検証、応答の形）だけを書く |
 | `worker/durable-objects/` | Durable Object のクラス |
 | `shared/` | フロントエンドと Worker の両方が使うコード。WebSocket で送るメッセージの型など |
-| `test/` | Worker のコードのテスト。1 つのファイルを対象にするテストの置き場所は [026](026-name-test-files-after-target-and-place-them-beside-it.md) で決め直した |
+| `test/` | Worker のコードのテスト。1 つのファイルを対象にするテストの置き場所は [028](028-name-test-files-after-target-and-place-them-beside-it.md) で決め直した |
 
 - `worker/routes/` には、リソースごとに1つのファイルを置く。それぞれのファイルが Hono のインスタンスを1つ export する
 - `worker/durable-objects/` には、クラスごとに1つのファイルを置く。ファイル名は、クラス名を kebab-case にしたものにする
