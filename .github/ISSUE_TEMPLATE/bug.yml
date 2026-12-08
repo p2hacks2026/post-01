@@ -1,0 +1,48 @@
+name: 不具合
+description: 仕様やデザインと違う動き、エラー
+labels: ["bug"]
+projects: ["p2hacks2026/9"]
+body:
+  - type: dropdown
+    id: screen
+    attributes:
+      label: 起きた画面
+      options:
+        - 発表準備画面
+        - スタート画面
+        - 発表者ツール画面
+        - 発表画面に映る画面
+        - コメント画面
+        - 振り返り画面
+        - HTML 出力
+        - API
+        - その他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 起こし方
+      value: |
+        1. 
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 起きたこと
+      description: エラーの文やスクリーンショットがあれば貼る
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した動き
+      description: 仕様書の md に書いてあれば、そのリンクも貼る
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 環境
+      description: ブラウザ、OS、ブランチやコミット、手元か本番か
