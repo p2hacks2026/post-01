@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { PDF_MAX_BYTES, validatePdfFile } from "../src/features/pdf/validatePdfFile";
+import { PDF_MAX_BYTES, validatePdfFile } from "./validatePdfFile";
 
 function fileOf(content: string, size: number) {
   const blob = new Blob([content]);
