@@ -5,4 +5,6 @@
   "assets": {
     "directory": "./storybook-static",
   },
+  // wrangler preview は previews ブロックがないと失敗する。Storybook の Preview に足すバインディングはないので空にする
+  "previews": {},
 }
