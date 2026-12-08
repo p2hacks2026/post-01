@@ -2,7 +2,7 @@ export const JOIN_CODE_LENGTH = 6;
 export const JOIN_CODE_ALPHABET = "123456789ABCDEFGHIJKLMNPQRSTUVWXYZ";
 
 const GROUP_LENGTH = 3;
-const PATTERN = /^[1-9A-NP-Z]{6}$/i;
+const PATTERN = new RegExp(`^[${JOIN_CODE_ALPHABET}]{${JOIN_CODE_LENGTH}}$`, "i");
 // 256を文字数で割った余りの分だけ先頭の文字に偏るので、この値以上のバイトは捨てる
 const UNBIASED_BYTE_LIMIT = 256 - (256 % JOIN_CODE_ALPHABET.length);
 
@@ -23,5 +23,9 @@ export function normalizeJoinCode(input: string): string | null {
 }
 
 export function formatJoinCode(joinCode: string): string {
-  return `${joinCode.slice(0, GROUP_LENGTH)}-${joinCode.slice(GROUP_LENGTH)}`;
+  const groups: string[] = [];
+  for (let start = 0; start < joinCode.length; start += GROUP_LENGTH) {
+    groups.push(joinCode.slice(start, start + GROUP_LENGTH));
+  }
+  return groups.join("-");
 }

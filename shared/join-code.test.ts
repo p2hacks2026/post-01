@@ -8,7 +8,7 @@ import {
 } from "./join-code";
 
 describe("generateJoinCode", () => {
-  test("何度作っても0と O を含まない6文字の英大文字と数字になる", () => {
+  test("1000回作ったときどれも0と O を含まない6文字の英大文字と数字になる", () => {
     for (let i = 0; i < 1000; i++) {
       expect(generateJoinCode()).toMatch(/^[1-9A-NP-Z]{6}$/);
     }
@@ -22,7 +22,7 @@ describe("generateJoinCode", () => {
     expect([...seen].sort().join("")).toBe(JOIN_CODE_ALPHABET);
   });
 
-  test("作った文字列を正規化しても変わらない", () => {
+  test("作った文字列を正規化したとき同じ文字列を返す", () => {
     const code = generateJoinCode();
     expect(normalizeJoinCode(code)).toBe(code);
   });
