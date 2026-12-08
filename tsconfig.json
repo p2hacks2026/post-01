@@ -13,5 +13,5 @@
     "isolatedModules": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["src", "shared", "worker-configuration.d.ts"]
+  "include": ["src", "shared", ".storybook", "worker-configuration.d.ts"]
 }
