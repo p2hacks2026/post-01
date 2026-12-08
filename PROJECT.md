@@ -31,6 +31,8 @@ bun run dev
 | `bun run lint` | oxlint で検査する |
 | `bun run fmt` | oxfmt で整形する |
 | `bun run fmt:check` | 整形されているかを確かめる。ファイルは書き換えない |
+| `bun run storybook` | Storybook を `http://localhost:6006` で起動する |
+| `bun run build:storybook` | Storybook を静的ファイルにビルドする。出力先は `storybook-static/` |
 
 ## 情報の場所
 
@@ -55,7 +57,7 @@ bun run dev
 | スタイル | Tailwind CSS | [003](docs/adr/003-style-with-tailwind-css.md) |
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
 | アイコン | Tabler Icons | [025](docs/adr/025-use-tabler-icons.md) |
-| デザインの確認 | Storybook | [005](docs/adr/005-review-ui-with-storybook.md) |
+| デザインの確認 | Storybook。画面の stories は、Preview では出しにくい状態がある画面にだけ書く | [027](docs/adr/027-write-screen-stories-only-for-states-hard-to-reproduce.md) |
 | lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
