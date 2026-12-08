@@ -18,6 +18,7 @@
 - 複数のファイルをまとめて確かめるテストは、テストが直接呼ぶ入口のファイルを対象にする。Worker に `fetch` を送るテストは、そのリクエストを受けるルートのファイルを対象にする
 - 1 つのテストファイルだけで使うヘルパーは、そのテストファイルの中に書く
 - テストだけを置くディレクトリは作らない
+- `src/routes/` にはテストファイルを置かない。テストが要る処理は `src/screens/` か `src/features/` に書き、そこにテストを置く
 
 | 対象 | テスト |
 | --- | --- |
@@ -32,6 +33,8 @@
 - stories は表示する部分と同じディレクトリに `<画面名>Screen.stories.tsx` の名前で置いている（[014](014-name-screen-files-screen-and-screen-container.md)）。テストも同じ置き方にすると、対象のファイルの隣を見ればテストがあるかどうかが分かる
 - Worker に `fetch` を送るテストをルートのファイルの隣に置き、`test/` と `test/tsconfig.json` を消して、型チェックとテストが通ることを確かめた。テストファイルは `worker/tsconfig.json` で型チェックされる
 - 置き場所を対象の隣の 1 つにすると、テストを書くときにどこに置くかを判断しなくて済む
+- `src/routes/` の中のファイルは、TanStack Router がルートのファイルとして読む。`src/routes/index.test.ts` を置いてビルドすると、ルートを export していないという警告が出ることを確かめた。ビルドは通り、ルートの一覧は変わらなかった
+- `src/routes/` には URL に関することだけを書く（[013](013-split-frontend-into-routes-screens-features-components.md)）。テストが要る処理は `src/routes/` の外に置くことになる
 
 ## 検討したほかの案
 
