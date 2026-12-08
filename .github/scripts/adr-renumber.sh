@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PR で追加した ADR の番号が main と被っていたら、空いている番号に直して PR のブランチに push する
+# PR で追加した ADR の番号が main と被っていたら、追加した ADR を順番のまま main の続きの番号に直して PR のブランチに push する
 set -eu
 
 adrs() { git ls-tree --name-only "$1" docs/adr/ | grep -oE '[0-9]{3}-[^/]+$'; }
@@ -14,13 +14,18 @@ branches=${HEAD_REF:-$(gh pr list --base main --json headRefName,isCrossReposito
 failed=0
 for branch in $branches; do
   git checkout --quiet --detach "origin/$branch"
-  last=$({ adrs origin/main; adrs HEAD; } | cut -c1-3 | sort | tail -1)
+  last=$(adrs origin/main | cut -c1-3 | sort | tail -1)
 
-  # main から分かれたあとに追加した ADR のうち、main に同じ番号があるものを直す
-  for old in $(git diff --diff-filter=A --name-only origin/main...HEAD -- docs/adr/ | grep -oE '[0-9]{3}-[^/]+$'); do
+  # main から分かれたあとに追加した ADR
+  added=$(git diff --diff-filter=A --name-only origin/main...HEAD -- docs/adr/ | grep -oE '[0-9]{3}-[^/]+$' | sort)
+  taken=$(comm -12 <(adrs origin/main | cut -c1-3 | sort -u) <(echo "$added" | cut -c1-3 | sort -u))
+  [ -n "$taken" ] || continue
+
+  # 被ったものだけ直すと PR の中の順番が入れ替わるので、追加した ADR をすべて振り直す
+  for old in $added; do
     num=${old:0:3}
-    adrs origin/main | grep -q "^$num-" || continue
     last=$(printf '%03d' $((10#$last + 1)))
+    [ "$num" != "$last" ] || continue
     new=$last${old:3}
     echo "$branch: $old -> $new"
     git mv "docs/adr/$old" "docs/adr/$new"
