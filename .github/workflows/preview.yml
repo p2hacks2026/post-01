@@ -40,8 +40,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           output="$(bunx wrangler preview --name "$PREVIEW_NAME" --json)"
-          printf '%s\n' "$output"
-          url="$(printf '%s' "$output" | jq -er '.preview.urls[0]')"
+          # JSON には作成者のメールアドレスが入るのでログに出さない
+          printf '%s\n' "$output" | sed '/^{$/,$d'
+          url="$(printf '%s\n' "$output" | sed -n '/^{$/,$p' | jq -er '.preview.urls[0]')"
+          echo "$url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Comment preview URL on pull request
