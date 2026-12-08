@@ -14,7 +14,11 @@
     "db:migrate": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@fontsource/line-seed-jp": "^5.3.2",
+    "@tabler/icons-react": "^3.55.0",
     "@tanstack/react-router": "^1.170.46",
+    "class-variance-authority": "^0.7.1",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.0",
     "react": "^19.3.1",
