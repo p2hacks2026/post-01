@@ -1,0 +1,56 @@
+name: バックエンド
+description: API、リアルタイムの配信、データの保存など、1つの処理の実装
+labels: ["backend"]
+projects: ["p2hacks2026/9"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        1つの Issue には1つの API か処理だけを書く。大きいときは分ける。
+        仕様の本文はこの Issue に書き写さず、Figma の md へのリンクを貼る。仕様は [Figma の「デザイン + 仕様書」ページ](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=75-697) を正とする。
+        優先度とマイルストーンは Project 側で付ける。
+  - type: textarea
+    id: summary
+    attributes:
+      label: 作るもの
+      description: 何をする API や処理か。どの画面から使われるか
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: 仕様書（md）のリンク
+      description: 多くは「状態と遷移」か「！」の md になる
+      placeholder: https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=
+    validations:
+      required: true
+  - type: textarea
+    id: interface
+    attributes:
+      label: API の形
+      description: メソッド、パス、受け取るもの、返すもの、失敗したときの応答。まだ決まっていなければ空でよい
+      render: text
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      description: 確かめられる形で書く。テストで確かめるものはそう書く
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: undecided
+    attributes:
+      label: 未決の項目
+      description: 仕様の「未決:」の行のうち、この Issue に関わるもの。「決まるまでの実装」が書いてあればそのとおりに作り、書いていなければ作らない
+  - type: textarea
+    id: adr
+    attributes:
+      label: 関係する ADR
+      description: docs/adr/ のファイル名。新しく決めることがあれば、その ADR を同じ PR に入れる
+  - type: textarea
+    id: depends
+    attributes:
+      label: 先に要る Issue
+      placeholder: "#12"

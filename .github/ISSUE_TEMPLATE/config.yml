@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 仕様書とデザイン（Figma）
+    url: https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=75-697
+    about: プロダクトの仕様はリンク先を正とする。Issue を立てる前に、関係する md を読む
+  - name: 技術的な決定（ADR）
+    url: https://github.com/p2hacks2026/post-01/tree/main/docs/adr
+    about: 実装の前に、関係する ADR を確かめる
