@@ -20,7 +20,7 @@
 | 層 | 技術 | 決定 |
 | --- | --- | --- |
 | 実行基盤 | Cloudflare Workers | [001](docs/adr/001-run-on-cloudflare-workers.md) |
-| Git フック | lefthook | [002](docs/adr/002-block-commits-to-main-with-lefthook.md) |
+| Git フック | lefthook | [007](docs/adr/007-block-commits-to-main-with-lefthook.md) |
 
 ## 開発環境の準備
 
