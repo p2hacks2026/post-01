@@ -14,7 +14,27 @@
     "bindings": [{ "name": "PRESENTATION", "class_name": "Presentation" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Presentation"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "prex",
+      "database_id": "e70dab61-1065-4c45-8f37-24e789f40934",
+      "migrations_dir": "migrations",
+      "migrations_pattern": "migrations/*/migration.sql",
+    },
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "prex" }],
   "previews": {
+    "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "prex-preview" }],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "prex-preview",
+        "database_id": "d249d3f0-b4cf-4aa3-aa1b-3971966e2533",
+        "migrations_dir": "migrations",
+        "migrations_pattern": "migrations/*/migration.sql",
+      },
+    ],
     "durable_objects": {
       "bindings": [{ "name": "PRESENTATION", "class_name": "Presentation" }],
     },
