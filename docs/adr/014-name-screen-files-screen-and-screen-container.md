@@ -15,7 +15,7 @@
 | ファイル | 置くもの |
 | --- | --- |
 | `<画面名>Screen.tsx` | 表示する部分。状態とハンドラーを props で受け取って描く |
-| `<画面名>Screen.stories.tsx` | 表示する部分の stories |
+| `<画面名>Screen.stories.tsx` | 表示する部分の stories。書く画面は [027](027-write-screen-stories-only-for-states-hard-to-reproduce.md) にしたがう |
 | `<画面名>ScreenContainer.tsx` | サーバーにつなぐ部分。API を呼び、表示する部分に props を渡す |
 
 - コンポーネントの名前はファイル名と同じにする
