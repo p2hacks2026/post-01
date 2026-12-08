@@ -3,5 +3,6 @@
   "plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y", "import"],
   "categories": {
     "correctness": "error"
-  }
+  },
+  "ignorePatterns": ["src/routeTree.gen.ts"]
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { client } from "./api";
+import { client } from "../../api";
+import { HelloView } from "./HelloView";
 
-export function App() {
+export function HelloScreen() {
   const [message, setMessage] = useState("...");
 
   useEffect(() => {
@@ -17,5 +18,5 @@ export function App() {
     };
   }, []);
 
-  return <h1>{message}</h1>;
+  return <HelloView message={message} />;
 }
