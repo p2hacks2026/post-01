@@ -7,22 +7,22 @@ function fileOf(content: string, size: number) {
   return { size, slice: blob.slice.bind(blob) };
 }
 
-test("上限ちょうどの PDF は受け付ける", async () => {
+test("大きさが上限ちょうどのとき null を返す", async () => {
   expect(await validatePdfFile(fileOf("%PDF-1.7", PDF_MAX_BYTES))).toBeNull();
 });
 
-test("上限を1バイト超えた PDF は too-large を返す", async () => {
+test("大きさが上限を1バイト超えたとき too-large を返す", async () => {
   expect(await validatePdfFile(fileOf("%PDF-1.7", PDF_MAX_BYTES + 1))).toBe("too-large");
 });
 
-test("先頭が %PDF- でないファイルは not-pdf を返す", async () => {
+test("先頭が %PDF- でないとき not-pdf を返す", async () => {
   expect(await validatePdfFile(fileOf("\u0089PNG", 4))).toBe("not-pdf");
 });
 
-test("空のファイルは not-pdf を返す", async () => {
+test("空のファイルのとき not-pdf を返す", async () => {
   expect(await validatePdfFile(fileOf("", 0))).toBe("not-pdf");
 });
 
-test("上限を超えた PDF 以外のファイルは not-pdf を返す", async () => {
+test("先頭が %PDF- でなく上限も超えているとき not-pdf を返す", async () => {
   expect(await validatePdfFile(fileOf("ftypmp42", PDF_MAX_BYTES + 1))).toBe("not-pdf");
 });
