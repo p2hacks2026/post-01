@@ -25,3 +25,16 @@
   --color-reaction-naruhodo: #67dd30;
   --color-reaction-kininaru: #cb6be9;
 }
+
+/* Base UI の Quick start にある設定（https://base-ui.com/react/overview/quick-start） */
+@layer base {
+  /* Base UI のポップアップが、ページの z-index に関係なく前面に出るようにする */
+  #root {
+    isolation: isolate;
+  }
+
+  /* iOS 26 以降の Safari で、ダイアログの背景が画面全体を覆うようにする */
+  body {
+    position: relative;
+  }
+}
