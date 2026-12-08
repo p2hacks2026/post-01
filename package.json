@@ -43,6 +43,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
+    "vite-plugin-static-copy": "^4.1.1",
     "vitest": "^5.1.2",
     "wrangler": "^4.171.1"
   },

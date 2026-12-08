@@ -7,6 +7,9 @@ GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
+// vite.config.ts が pdfjs-dist からコピーして配信する
+const PDFJS_ASSETS = "/pdfjs/";
+
 export type LoadPdfResult =
   | { ok: true; pdf: PDFDocumentProxy }
   | { ok: false; reason: PdfFileRejection | "webp-unsupported" | "unreadable" };
@@ -23,10 +26,19 @@ export async function loadPdf(file: File): Promise<LoadPdfResult> {
   const rejection = await validatePdfFile(file);
   if (rejection) return { ok: false, reason: rejection };
   if (!(await canExportWebp())) return { ok: false, reason: "webp-unsupported" };
+  // 渡さないと、フォントを埋め込んでいない日本語と JPEG 2000 の画像が、エラーにならずに欠ける
+  const task = getDocument({
+    data: await file.arrayBuffer(),
+    cMapUrl: `${PDFJS_ASSETS}cmaps/`,
+    iccUrl: `${PDFJS_ASSETS}iccs/`,
+    standardFontDataUrl: `${PDFJS_ASSETS}standard_fonts/`,
+    wasmUrl: `${PDFJS_ASSETS}wasm/`,
+  });
   try {
-    const pdf = await getDocument({ data: await file.arrayBuffer() }).promise;
-    return { ok: true, pdf };
+    return { ok: true, pdf: await task.promise };
   } catch {
+    // 読み込みに失敗しても、PDF.js はワーカーを閉じない
+    await task.destroy();
     return { ok: false, reason: "unreadable" };
   }
 }
