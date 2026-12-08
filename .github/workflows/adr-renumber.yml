@@ -1,0 +1,30 @@
+name: ADR の番号を振り直す
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [docs/adr/**, .github/workflows/adr-renumber.yml, .github/scripts/adr-renumber.sh]
+  push:
+    branches: [main]
+    paths: [docs/adr/**, .github/workflows/adr-renumber.yml, .github/scripts/adr-renumber.sh]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency: adr-renumber-${{ github.head_ref || github.ref }}
+
+jobs:
+  renumber:
+    if: github.event_name == 'push' || !github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 被っている番号を振り直して push する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: .github/scripts/adr-renumber.sh
