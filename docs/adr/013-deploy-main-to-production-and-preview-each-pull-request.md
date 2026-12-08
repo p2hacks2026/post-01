@@ -29,8 +29,8 @@ Cloudflare Workers で本番とは別にデプロイする方法には、Preview
 - 無料プランで持てる Preview は Worker 1つにつき100個までで、超えると、デプロイされてから最も時間がたった Preview が自動で消される（[Previews](https://developers.cloudflare.com/workers/previews/)）。使い終わった Preview を残さないよう、PR が閉じられたときに消す
 - Preview の URL は、既定で誰でも開ける。`workers.dev` の Preview の URL の応答には、検索エンジンに登録させないための `X-Robots-Tag: noindex` ヘッダーが付く。アクセスを制限するには、Cloudflare Access を設定する（[Previews](https://developers.cloudflare.com/workers/previews/)）
 - Cloudflare Vite plugin がビルドで出力する設定ファイルに `previews` ブロックが残ることを確かめた。`wrangler.jsonc` に `previews` ブロックを足して `vite build` を実行し、`dist/prex/wrangler.json` を見た
-- `wrangler preview` コマンドは、使っている wrangler 4.171.1 では open beta と表示される。このコマンドでのデプロイは、まだ確かめていない
-- ドキュメントによると、本番にデプロイしていない Worker でも Preview を作れる（[Get started](https://developers.cloudflare.com/workers/previews/get-started/)）。これは確かめていない
+- `wrangler preview` コマンドは、使っている wrangler 4.171.1 では open beta と表示される。このコマンドで、Cloudflare Vite plugin のビルドの出力から Preview を作れることを確かめた
+- 本番にデプロイしていない Worker でも Preview を作れる（[Get started](https://developers.cloudflare.com/workers/previews/get-started/)）。本番にデプロイする前に Preview を作り、Preview の URL が応答を返すことを確かめた
 
 ## 検討したほかの案
 
