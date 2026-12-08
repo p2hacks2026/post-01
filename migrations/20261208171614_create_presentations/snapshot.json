@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "3c9e1aba-982f-48f4-9506-5f60ce307dde",
+  "id": "a7d192a9-9867-41f9-974d-6361cd5888b2",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -14,7 +14,7 @@
       "table": "presentations",
       "name": "id",
       "type": "text",
-      "notNull": false,
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,

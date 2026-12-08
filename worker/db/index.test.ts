@@ -20,3 +20,9 @@ test("同じ id の発表を保存したとき失敗する", async () => {
 
   await expect(db.insert(presentations).values(values)).rejects.toThrow();
 });
+
+test("id が NULL の発表を保存したとき失敗する", async () => {
+  const insert = env.DB.prepare("INSERT INTO presentations (id, created_at) VALUES (NULL, 0)");
+
+  await expect(insert.run()).rejects.toThrow("NOT NULL constraint failed");
+});
