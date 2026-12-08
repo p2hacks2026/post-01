@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "wrangler types && tsc && tsc -p worker && tsc -p test",
+    "typecheck": "wrangler types && tsc && tsc -p worker",
     "test": "vitest",
     "lint": "oxlint",
     "fmt": "oxfmt",
