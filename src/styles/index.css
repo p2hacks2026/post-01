@@ -17,6 +17,9 @@
   --color-dark-bg: #1e1e1e;
   --color-dark-text: #eeeeee;
 
+  --color-line: #c4c4c4;
+  --color-text-help: #7f7f7f;
+
   /* 「！」の色。名前は「！」の読み（ワァ、アツイ、ナイチャウ、オモシロイ、ナルホド、キニナル）のローマ字 */
   --color-reaction-wa: #ff2d42;
   --color-reaction-atsui: #ff6200;
