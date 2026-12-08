@@ -16,7 +16,7 @@ export default defineConfig({
     })),
   ],
   test: {
-    include: ["worker/**/*.test.ts", "shared/**/*.test.ts"],
+    include: ["{src,worker,shared}/**/*.test.{ts,tsx}"],
     setupFiles: ["./worker/test-setup.ts"],
   },
 });
