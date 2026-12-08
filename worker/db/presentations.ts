@@ -16,6 +16,7 @@ export async function createPresentation(db: Db, newJoinCode: () => string = gen
 
   for (let attempt = 0; attempt < JOIN_CODE_MAX_ATTEMPTS; attempt++) {
     const joinCode = newJoinCode();
+    if (normalizeJoinCode(joinCode) !== joinCode) throw new Error("invalid join code");
     const rows = await db
       .insert(presentations)
       .values({ id, joinCode, presenterTokenHash, createdAt })

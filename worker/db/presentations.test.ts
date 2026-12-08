@@ -30,13 +30,14 @@ describe("createPresentation", () => {
     expect(JSON.stringify(rows)).not.toContain(created.presenterToken);
   });
 
-  test("参加リンクの文字列が発行済みと重なるとき作り直した文字列で作る", async () => {
+  test("参加リンクの文字列が4回続けて発行済みと重なるとき5回目に作り直した文字列で作る", async () => {
     const db = createDb(env.DB);
     const existing = await createPresentation(db, () => "RETRY1");
-    const codes = [existing.joinCode, existing.joinCode, "RETRY2"];
+    let calls = 0;
 
-    const created = await createPresentation(db, () => codes.shift() ?? "");
+    const created = await createPresentation(db, () => (++calls <= 4 ? "RETRY1" : "RETRY2"));
 
+    expect(calls).toBe(5);
     expect(created.joinCode).toBe("RETRY2");
     expect(await findPresentationByJoinCode(db, "RETRY1")).toEqual({
       id: existing.id,
@@ -48,12 +49,24 @@ describe("createPresentation", () => {
     });
   });
 
-  test("作り直しても重なり続けるとき失敗して発表を増やさない", async () => {
+  test("参加リンクの文字列が5回続けて発行済みと重なるとき6回目を作らずに失敗して発表を増やさない", async () => {
     const db = createDb(env.DB);
     await createPresentation(db, () => "STUCK1");
     const before = await db.$count(presentations);
+    let calls = 0;
 
-    await expect(createPresentation(db, () => "STUCK1")).rejects.toThrow("join code not available");
+    await expect(
+      createPresentation(db, () => (++calls <= 5 ? "STUCK1" : "STUCK2")),
+    ).rejects.toThrow("join code not available");
+    expect(calls).toBe(5);
+    expect(await db.$count(presentations)).toBe(before);
+  });
+
+  test("作る関数が正規化した形でない文字列を返すとき失敗して発表を増やさない", async () => {
+    const db = createDb(env.DB);
+    const before = await db.$count(presentations);
+
+    await expect(createPresentation(db, () => "abc123")).rejects.toThrow("invalid join code");
     expect(await db.$count(presentations)).toBe(before);
   });
 });
