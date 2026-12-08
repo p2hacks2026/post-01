@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[023-check-code-and-run-tests-on-github-actions.md](023-check-code-and-run-tests-on-github-actions.md) を参照）
 
 ## 背景
 
