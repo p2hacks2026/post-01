@@ -25,3 +25,7 @@
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
 | デザインの確認 | Storybook | [005](docs/adr/005-review-ui-with-storybook.md) |
 | lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
+| パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
+| API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
+| テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
+| バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
