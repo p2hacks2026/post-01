@@ -25,7 +25,7 @@
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
 | デザインの確認 | Storybook | [005](docs/adr/005-review-ui-with-storybook.md) |
 | lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
-| Git フック | lefthook | [011](docs/adr/011-block-commits-to-main-with-lefthook.md) |
+| Git フック | lefthook | [013](docs/adr/013-block-commits-to-main-with-lefthook.md) |
 
 ## 開発環境の準備
 
