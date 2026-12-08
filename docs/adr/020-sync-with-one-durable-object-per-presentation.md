@@ -27,7 +27,7 @@
 - Cloudflare のドキュメントは、新しく作るクラスには、ストレージが SQLite の Durable Objects を勧めている（[Storage options](https://developers.cloudflare.com/workers/platform/storage-options/)）。Workers の無料プランで使えるのも、ストレージが SQLite の Durable Objects だけである（[Pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)）
 - Durable Object のクラスを1つ作り、開発サーバーとテストのそれぞれで、WebSocket の接続を受けてメッセージを送れることを確かめた。どちらも手元の workerd で動く（[002](002-build-frontend-as-vite-react-spa.md)、[009](009-test-with-vitest.md)）
 - Previews のドキュメントは、Durable Object を使う設定には、Worker から export したクラスと `migrations` が要ると書いている。バインディングを `env` から読むコードでは、`previews` ブロックにもバインディングを書くように書いている（[Resources and isolation](https://developers.cloudflare.com/workers/previews/resources/)）
-- `previews` ブロックに書いたバインディングが、ビルドで出力される設定ファイルに残ることを確かめた。Preview で Durable Object が動くことは、手元では確かめていない
+- `previews` ブロックに書いたバインディングが、ビルドで出力される設定ファイルに残ることを確かめた。この設定でデプロイした Preview に WebSocket をつなぎ、Durable Object からメッセージが届くことも確かめた
 
 ## 検討したほかの案
 
