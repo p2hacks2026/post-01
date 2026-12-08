@@ -64,6 +64,7 @@ bun run dev
 | 同期 | Durable Objects。発表1つにつき1つ作る | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md) |
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
+| テストの書き方 | テストファイルは対象の隣に `.test` を付けて置く。名前は日本語、`test` で書く | [028](docs/adr/028-name-test-files-after-target-and-place-them-beside-it.md)、[022](docs/adr/022-write-test-names-in-japanese.md)、[029](docs/adr/029-write-tests-with-test-and-import-from-vitest.md)、[030](docs/adr/030-test-branches-boundaries-and-behaviors-worth-noticing.md) |
 | バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
 | フォント | LINE Seed JP。Fontsource のパッケージで取り込み、Worker から配信する | [024](docs/adr/024-self-host-line-seed-jp-with-fontsource.md) |
 | デプロイ | GitHub Actions から実行する。PR ごとに Workers Previews で確認用の環境を作る | [016](docs/adr/016-deploy-main-to-production-and-preview-each-pull-request.md)、[017](docs/adr/017-deploy-with-github-actions.md) |
