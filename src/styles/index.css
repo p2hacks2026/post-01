@@ -2,8 +2,8 @@
 
 /* 色の仕様は Figma の「色」の md（node 233:3420）にある */
 @theme {
-  --color-main: #ff2d42;
-  --color-sub: #1b9cf2;
+  --color-primary: #ff2d42;
+  --color-secondary: #1b9cf2;
 
   /* light は発表準備画面・振り返り画面、dark は発表ツール画面・コメント画面で使う */
   --color-light-bg: #ffffff;
