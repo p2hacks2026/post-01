@@ -54,6 +54,7 @@ bun run dev
 | フロントエンドの構成 | Vite + React + TanStack Router の SPA。API と同じ Worker から配信する | [002](docs/adr/002-build-frontend-as-vite-react-spa.md) |
 | スタイル | Tailwind CSS | [003](docs/adr/003-style-with-tailwind-css.md) |
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
+| アイコン | Tabler Icons | [025](docs/adr/025-use-tabler-icons.md) |
 | デザインの確認 | Storybook | [005](docs/adr/005-review-ui-with-storybook.md) |
 | lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
@@ -62,4 +63,5 @@ bun run dev
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
 | バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
+| フォント | LINE Seed JP。Fontsource のパッケージで取り込み、Worker から配信する | [024](docs/adr/024-self-host-line-seed-jp-with-fontsource.md) |
 | デプロイ | GitHub Actions から実行する。PR ごとに Workers Previews で確認用の環境を作る | [016](docs/adr/016-deploy-main-to-production-and-preview-each-pull-request.md)、[017](docs/adr/017-deploy-with-github-actions.md) |
