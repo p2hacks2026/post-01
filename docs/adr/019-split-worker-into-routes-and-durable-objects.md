@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[031-split-worker-and-put-shared-code-in-shared.md](031-split-worker-and-put-shared-code-in-shared.md) を参照）
 
 ## 背景
 
