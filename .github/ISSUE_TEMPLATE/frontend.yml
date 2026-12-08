@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        仕様の本文はこの Issue に書き写さず、Figma の md とフレームへのリンクを貼る。仕様の正は [Figma の「デザイン + 仕様書」ページ](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=75-697) にある。
+        仕様の本文はこの Issue に書き写さず、Figma の md とフレームへのリンクを貼る。仕様は [Figma の「デザイン + 仕様書」ページ](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=75-697) を正とする。
         優先度とマイルストーンは Project 側で付ける。
   - type: dropdown
     id: screen
@@ -20,7 +20,7 @@ body:
         - コメント画面
         - 振り返り画面
         - HTML 出力
-        - 共通（ルーティング、状態での画面の切り替え、部品など）
+        - 共通（ルーティング、状態による画面の切り替え、部品など）
     validations:
       required: true
   - type: input
