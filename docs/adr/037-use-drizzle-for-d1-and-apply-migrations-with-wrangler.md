@@ -6,7 +6,7 @@
 
 ## 背景
 
-発表のデータは D1 に保存する（[035](035-store-presentation-data-in-d1.md)）。D1 のマイグレーションをいつどのデータベースに適用するかは、先に決めてある（[015](015-share-preview-resources-and-migrate-d1-on-main.md)）。
+発表のデータは D1 に保存する（[036](036-store-presentation-data-in-d1.md)）。D1 のマイグレーションをいつどのデータベースに適用するかは、先に決めてある（[015](015-share-preview-resources-and-migrate-d1-on-main.md)）。
 
 決める必要があったのは次の3つである。
 

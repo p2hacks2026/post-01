@@ -6,7 +6,7 @@
 
 ## 背景
 
-スライドは、ページごとの WebP の画像で配信する（[032](032-deliver-slides-as-per-page-webp-images.md)）。PDF からこの画像をどこで、何を使って作るかを決める必要があった。
+スライドは、ページごとの WebP の画像で配信する（[033](033-deliver-slides-as-per-page-webp-images.md)）。PDF からこの画像をどこで、何を使って作るかを決める必要があった。
 
 API は Cloudflare Workers で動かしている（[001](001-run-on-cloudflare-workers.md)）。Workers のプランは無料プランである。
 
@@ -20,7 +20,7 @@ API は Cloudflare Workers で動かしている（[001](001-run-on-cloudflare-w
 ## 理由
 
 - PDF.js の例は、PDF のページをブラウザーの canvas に描いている（[Examples](https://mozilla.github.io/pdf.js/examples/)）
-- Chrome 158 のヘッドレスモードと PDF.js 6.5.438 で、[032](032-deliver-slides-as-per-page-webp-images.md) で大きさを測った2つの PDF のページを長辺1920pxの canvas に描き、`toBlob` で WebP に書き出した。どのページも、書き出した結果の形式は `image/webp` だった
+- Chrome 158 のヘッドレスモードと PDF.js 6.5.438 で、[033](033-deliver-slides-as-per-page-webp-images.md) で大きさを測った2つの PDF のページを長辺1920pxの canvas に描き、`toBlob` で WebP に書き出した。どのページも、書き出した結果の形式は `image/webp` だった
 - このとき、73ページの PDF から表示用と一覧用の2段階を作るのに、約9秒かかった。描画が約1秒、書き出しが約8秒だった。手元の Mac 1台で測った値である
 - Chrome で作った4ページの日本語の PDF を同じ方法で画像にした。漢字、かな、半角カナ、丸数字、明朝体が描けていることを、書き出した画像を見て確かめた。この PDF はフォントを埋め込んでいる。フォントを埋め込んでいない PDF は試していない
 - `toBlob` は、指定した形式に対応していないと、PNG で書き出す（[HTMLCanvasElement: toBlob()](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob)）。MDN の互換性のデータでは、`image/webp` の指定に Chrome 50 と Firefox 96 以降が対応していて、Safari は対応していない（[browser-compat-data](https://github.com/mdn/browser-compat-data/blob/main/api/HTMLCanvasElement.json)）。Firefox と Safari では試していない

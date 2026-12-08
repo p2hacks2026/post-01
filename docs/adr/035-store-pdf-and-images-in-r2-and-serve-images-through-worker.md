@@ -6,11 +6,11 @@
 
 ## 背景
 
-スライドはページごとの WebP の画像で配信し、元の PDF も保存する（[032](032-deliver-slides-as-per-page-webp-images.md)）。画像は発表者のブラウザーが作る（[033](033-generate-slide-images-in-presenter-browser-with-pdfjs.md)）。PDF と画像をどこに保存し、画像をどの経路で画面に返すかを決める必要があった。
+スライドはページごとの WebP の画像で配信し、元の PDF も保存する（[033](033-deliver-slides-as-per-page-webp-images.md)）。画像は発表者のブラウザーが作る（[034](034-generate-slide-images-in-presenter-browser-with-pdfjs.md)）。PDF と画像をどこに保存し、画像をどの経路で画面に返すかを決める必要があった。
 
 Worker は無料プランで動かしていて、URL は `workers.dev` のものである（[デプロイの流れ](../deployment.md)）。独自ドメインは使っていない。
 
-見積もりには、[032](032-deliver-slides-as-per-page-webp-images.md) と同じ条件を使った。
+見積もりには、[033](033-deliver-slides-as-per-page-webp-images.md) と同じ条件を使った。
 
 ## 決めたこと
 
@@ -46,7 +46,7 @@ Worker は無料プランで動かしていて、URL は `workers.dev` のもの
 
 ### 先読み
 
-- スライドが切り替わった瞬間に画像を取りに行くと、200人の画面のリクエストが同じ時刻に集まる。表示用の画像の中央値で見積もると、約17MBの通信になる（[032](032-deliver-slides-as-per-page-webp-images.md)）
+- スライドが切り替わった瞬間に画像を取りに行くと、200人の画面のリクエストが同じ時刻に集まる。表示用の画像の中央値で見積もると、約17MBの通信になる（[033](033-deliver-slides-as-per-page-webp-images.md)）
 - 先に読んであれば、切り替わった瞬間には通信が要らない。3枚先まで読んでおけば、スライドが短い間隔で続けて切り替わっても、切り替えた先の画像が先に届いていると見込んだ。試してはいない
 - 発表が始まるときに現在のスライドと3枚先までを一度に取ると、200人で約68MBの通信になる。待機中から読み始め、取りに行く時刻をばらつかせれば、この通信が同じ時刻に集まらないと判断した
 - 1つのアクセスポイントが、200人の通信をどれだけ通せるかは確かめていない
