@@ -1,0 +1,65 @@
+name: フロントエンド（画面）
+description: 画面1つ分、または画面をまたぐ共通部分の実装
+labels: ["frontend"]
+projects: ["p2hacks2026/9"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        仕様の本文はこの Issue に書き写さず、Figma の md とフレームへのリンクを貼る。仕様は [Figma の「デザイン + 仕様書」ページ](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=75-697) を正とする。
+        優先度とマイルストーンは Project 側で付ける。
+  - type: dropdown
+    id: screen
+    attributes:
+      label: 画面
+      options:
+        - 発表準備画面
+        - スタート画面
+        - 発表者ツール画面
+        - 発表画面に映る画面
+        - コメント画面
+        - 振り返り画面
+        - HTML 出力
+        - 共通（ルーティング、状態による画面の切り替え、部品など）
+    validations:
+      required: true
+  - type: input
+    id: spec
+    attributes:
+      label: 仕様書（md）のリンク
+      description: Figma で md を選び、リンクをコピーして貼る
+      placeholder: https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=
+    validations:
+      required: true
+  - type: input
+    id: design
+    attributes:
+      label: デザインのフレームのリンク
+      placeholder: https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=
+  - type: textarea
+    id: scope
+    attributes:
+      label: この Issue で作る範囲
+      description: 仕様の一部だけを作るときは、どこまでを作り、どこを別の Issue に回すかを書く
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      description: 確かめられる形で書く。PR のレビューでこの一覧を見る
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: undecided
+    attributes:
+      label: 未決の項目
+      description: 仕様の「未決:」の行のうち、この Issue に関わるもの。「決まるまでの実装」が書いてあればそのとおりに作り、書いていなければ作らない
+  - type: textarea
+    id: depends
+    attributes:
+      label: 先に要る Issue
+      description: 使う API やほかの画面の Issue 番号
+      placeholder: "#12"

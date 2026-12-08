@@ -1,0 +1,47 @@
+name: 提出物
+description: アピールシート、コミュニケーション成果物、発表資料など、大会に出すもの
+labels: ["提出物"]
+projects: ["p2hacks2026/9"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        締め切りと提出先は [ルールブック](https://github.com/p2hacks2026/regulation) の最新の内容で確かめる。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 提出物
+      options:
+        - アピールシート（README.md）
+        - コミュニケーション成果物
+        - 発表資料
+        - デモ動画
+        - その他
+    validations:
+      required: true
+  - type: input
+    id: deadline
+    attributes:
+      label: 締め切り
+      placeholder: 2026-12-12 17:00
+    validations:
+      required: true
+  - type: input
+    id: destination
+    attributes:
+      label: 提出先
+      description: main の README.md、Google フォーム、Google Drive の共有フォルダなど
+  - type: textarea
+    id: todo
+    attributes:
+      label: やること
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: 完了条件
+      value: |
+        - [ ] 
+    validations:
+      required: true
