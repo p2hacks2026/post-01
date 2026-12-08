@@ -3,12 +3,6 @@ description: スライドのインポートや描画など、画面の見た目�
 labels: ["frontend"]
 projects: ["p2hacks2026/9"]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        1つの Issue には1つの機能だけを書く。大きいときは分ける。画面の実装は「フロントエンド（画面）」のテンプレートを使う。
-        仕様の本文はこの Issue に書き写さず、Figma の md へのリンクを貼る。仕様は [Figma の「デザイン + 仕様書」ページ](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=75-697) を正とする。
-        優先度とマイルストーンは Project 側で付ける。
   - type: textarea
     id: summary
     attributes:
@@ -20,43 +14,18 @@ body:
     id: spec
     attributes:
       label: 仕様書（md）のリンク
-      description: Figma で md を選び、リンクをコピーして貼る。md がない機能は空でよい
+      description: Figma の md のリンク。なければ空でよい
       placeholder: https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=
-  - type: textarea
-    id: scope
-    attributes:
-      label: この Issue で作る範囲
-      description: 仕様の一部だけを作るときは、どこまでを作り、どこを別の Issue に回すかを書く。対応する入力（ファイルの形式など）に限りがあれば、それも書く
-    validations:
-      required: true
-  - type: textarea
-    id: interface
-    attributes:
-      label: 画面から使う形
-      description: 画面に渡す関数、フック、コンポーネントの名前と、受け取るもの、返すもの、失敗したときの動き。まだ決まっていなければ空でよい
-      render: text
   - type: textarea
     id: done
     attributes:
       label: 完了条件
-      description: 確かめられる形で書く。テストで確かめるものはそう書く
       value: |
         - [ ]
     validations:
       required: true
-  - type: textarea
-    id: undecided
-    attributes:
-      label: 未決の項目
-      description: 仕様の「未決:」の行のうち、この Issue に関わるもの。「決まるまでの実装」が書いてあればそのとおりに作り、書いていなければ作らない
-  - type: textarea
-    id: adr
-    attributes:
-      label: 関係する ADR
-      description: docs/adr/ のファイル名。ライブラリの選定など新しく決めることがあれば、その ADR を同じ PR に入れる
-  - type: textarea
+  - type: input
     id: depends
     attributes:
       label: 先に要る Issue
-      description: 使う API やほかの機能の Issue 番号
       placeholder: "#12"
