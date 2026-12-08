@@ -48,7 +48,7 @@ Preview は、本番と同じ Worker の下に作られる PR ごとの環境で
 | 環境変数 | 最上位の `vars` | `previews.vars` |
 | シークレット | `wrangler secret put` で入れる | `wrangler preview base-config secret put` で入れる |
 
-Durable Objects、D1、R2 を使うかどうかは、まだ決めていない。この表は、使うことにしたときの分かれ方である。
+Durable Objects は同期に使う（[020](adr/020-sync-with-one-durable-object-per-presentation.md)）。D1 と R2 を使うかどうかは、まだ決めていない。表の D1 と R2 の行は、使うことにしたときの分かれ方である。
 
 Preview 用の D1 のデータベースと R2 のバケットには、動作の確認で作られたデータが入る。PR が閉じられても残るので、要らなくなったら消す。
 

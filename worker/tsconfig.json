@@ -4,5 +4,5 @@
     "lib": ["ES2023"],
     "types": []
   },
-  "include": [".", "../worker-configuration.d.ts"]
+  "include": [".", "../shared", "../worker-configuration.d.ts"]
 }
