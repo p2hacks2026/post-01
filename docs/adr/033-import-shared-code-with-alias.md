@@ -21,7 +21,8 @@
   - `src/` の型チェックと `worker/` の型チェックが通る
   - Vitest で、`src/` に置いたテストと `worker/` に置いたテストのどちらからも `@shared/limits` の値を import できる
   - `vite build` で、ブラウザー向けの出力と Worker 向けの出力のどちらにも `@shared/limits` の値が入る
-- Storybook は `vite.config.ts` を読まない設定にしているので、`.storybook/main.ts` にも `resolve.tsconfigPaths` を書いた。Storybook のビルドは通るが、`shared/` を import する stories がないので、Storybook でエイリアスが解決されることは確かめていない
+  - 開発サーバーで、ブラウザーに返すコードの `@shared/limits` が `shared/limits.ts` に解決され、Worker の応答にも `@shared/limits` の値が入る
+- Storybook は `vite.config.ts` を読まない設定にしているので、`.storybook/main.ts` にも `resolve.tsconfigPaths` を書いた。`@shared/limits` を import する stories を置いて Storybook をビルドし、出力にその値が入ることを確かめた。Storybook の開発サーバーでは確かめていない
 
 ## 検討したほかの案
 
