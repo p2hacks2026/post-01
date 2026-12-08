@@ -19,6 +19,9 @@
   --color-light-text-muted: #7f7f7f;
   --color-dark-bg: #1e1e1e;
   --color-dark-text: #eeeeee;
+  /* Figma での名前は、dark-surface が「黒背景」、dark-border が「base」 */
+  --color-dark-surface: #2c2c2c;
+  --color-dark-border: #3e3d45;
 
   /* 「！」の色。名前は「！」の読み（ワァ、アツイ、ナイチャウ、オモシロイ、ナルホド、キニナル）のローマ字 */
   --color-reaction-wa: #ff2d42;
