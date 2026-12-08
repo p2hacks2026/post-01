@@ -50,7 +50,7 @@ Preview は、本番と同じ Worker の下に作られる PR ごとの環境で
 | 環境変数 | 最上位の `vars` | `previews.vars` |
 | シークレット | `wrangler secret put` で入れる | `wrangler preview base-config secret put` で入れる |
 
-Durable Objects は同期に使う（[020](adr/020-sync-with-one-durable-object-per-presentation.md)）。D1 と R2 を使うかどうかは、まだ決めていない。表の D1 と R2 の行は、使うことにしたときの分かれ方である。
+Durable Objects は同期に使う（[020](adr/020-sync-with-one-durable-object-per-presentation.md)）。D1 には発表のデータを保存する（[037](adr/037-store-presentation-data-in-d1.md)）。D1 のデータベースは、本番用が `prex`、Preview 用が `prex-preview` である。R2 には元の PDF とスライドの画像を保存する（[036](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)）。R2 のバケットも、本番用が `prex`、Preview 用が `prex-preview` である。
 
 Preview 用の D1 のデータベースと R2 のバケットには、動作の確認で作られたデータが入る。PR が閉じられても残るので、要らなくなったら消す。
 
@@ -58,14 +58,18 @@ Preview 用のシークレットを入れ直しても、すでにある Preview 
 
 ## D1 のマイグレーション
 
-D1 を使うことにしたら、マイグレーションは次のように適用する。
+表の定義は `worker/db/schema.ts` に書く。定義を変えたら `bun run db:generate` を実行し、`migrations/` にできた SQL を一緒にコミットする。手元のデータベースには `bun run db:migrate` で適用する。
+
+本番用と Preview 用のデータベースには、GitHub Actions が次のように適用する。
 
 | いつ | 適用する先 | 方法 |
 | --- | --- | --- |
 | `main` に push されたとき | 本番用のデータベース | 自動。Worker をデプロイする前に適用する |
 | `main` に push されたとき | Preview 用のデータベース | 自動 |
-| PR のマイグレーションを Preview で確かめたいとき | Preview 用のデータベース | 手動。GitHub Actions の画面でブランチを選んで実行する |
-| Preview 用のデータベースを `main` の状態に戻したいとき | Preview 用のデータベース | 手動。テーブルをすべて消して、`main` のマイグレーションを適用し直す |
+| PR のマイグレーションを Preview で確かめたいとき | Preview 用のデータベース | 手動。「Preview database」のワークフローで、ブランチと `apply` を選んで実行する |
+| Preview 用のデータベースを `main` の状態に戻したいとき | Preview 用のデータベース | 手動。「Preview database」のワークフローで `reset` を選んで実行する。テーブルをすべて消して、`main` のマイグレーションを適用し直す |
+
+自動の適用は `.github/workflows/deploy.yml` に、手動の適用は `.github/workflows/preview-database.yml` にある。
 
 PR に push しただけでは、マイグレーションは適用されない。Preview 用のデータベースは全 PR で共有しているので、ある PR のマイグレーションを手動で適用すると、ほかの PR の Preview もそのスキーマで動く。確かめ終わったら、Preview 用のデータベースを `main` の状態に戻す。戻すと、Preview 用のデータベースのデータは消える。
 
@@ -83,4 +87,7 @@ PR に push しただけでは、マイグレーションは適用されない�
 - [本番は `main` に push されたときにデプロイし、PR ごとに Workers Previews で確認用の環境を作る](adr/016-deploy-main-to-production-and-preview-each-pull-request.md)
 - [デプロイは GitHub Actions で実行する](adr/017-deploy-with-github-actions.md)
 - [Preview 用のリソースは1組を全 PR で共有し、D1 のマイグレーションは `main` に追従させる](adr/015-share-preview-resources-and-migrate-d1-on-main.md)
+- [発表のデータは D1 に保存し、Durable Object は配信だけに使う](adr/037-store-presentation-data-in-d1.md)
+- [D1 は Drizzle ORM で読み書きし、マイグレーションは drizzle-kit で作って Wrangler で適用する](adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md)
+- [PDF と画像は R2 に保存し、画像は Worker を通して返す](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)
 - [手元の開発で使う値は `.env` に置き、Worker に渡すシークレットの名前は `secrets.required` に書く](adr/012-keep-local-values-in-dotenv.md)
