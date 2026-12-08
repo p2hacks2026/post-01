@@ -61,12 +61,14 @@ jobs:
           echo "$url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
+      # Storybook の手順が失敗しても、アプリの Preview ができていれば URL をコメントする
       - name: Comment preview URL on pull request
+        if: ${{ !cancelled() && steps.preview.outputs.url != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
-          STORYBOOK_URL: ${{ steps.storybook.outputs.url }}
+          STORYBOOK_URL: ${{ steps.storybook.outputs.url || '作成に失敗しました。ワークフローのログを確認してください' }}
         run: |
           gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "$(printf 'Preview: %s\nStorybook: %s' "$PREVIEW_URL" "$STORYBOOK_URL")"
 
@@ -93,7 +95,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation
 
+      # Storybook の Preview を作る前から開いていた PR などでは、消す Preview がなく失敗する。
+      # 消し損ねた Preview は、上限の 100 個を超えると古いものから自動で消える
       - name: Delete Storybook preview
+        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
