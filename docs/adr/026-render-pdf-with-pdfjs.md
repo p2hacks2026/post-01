@@ -21,7 +21,7 @@
 
 - ページ数の取得（`numPages`）、大きさを指定した描画（`getViewport` と `render`）、読み込めない PDF で失敗する Promise があり、必要なことが `pdfjs-dist` だけでできる。`pdfjs-dist` の型定義で確かめた
 - `pdfjs-dist` の本体（`pdf.min.mjs`）は 464KB、worker（`pdf.worker.min.mjs`）は 1.2MB である。worker のファイルがビルドの出力に入り、その URL が pdf.js に渡ることは、`bun run build` の出力で確かめた。開発サーバーでも URL が `node_modules` の中のファイルを指すことを確かめた
-- 描画が実際のブラウザーで動くことは確かめていない
+- 3 ページの PDF を開発サーバーの画面で読み込み、ページ数の取得、幅を変えた描画、ページの切り替えが動くことを確かめた。確かめたブラウザーは Chromium だけである
 
 ## 検討したほかの案
 
