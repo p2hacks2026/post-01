@@ -14,6 +14,7 @@
 ```bash
 cp .env.example .env
 bun install
+bun run db:migrate
 bun run dev
 ```
 
@@ -31,6 +32,8 @@ bun run dev
 | `bun run lint` | oxlint で検査する |
 | `bun run fmt` | oxfmt で整形する |
 | `bun run fmt:check` | 整形されているかを確かめる。ファイルは書き換えない |
+| `bun run db:generate` | `worker/db/schema.ts` の定義から、マイグレーションの SQL を `migrations/` に作る |
+| `bun run db:migrate` | 手元のデータベースにマイグレーションを適用する |
 
 ## 情報の場所
 
@@ -60,6 +63,9 @@ bun run dev
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
 | 同期 | Durable Objects。発表1つにつき1つ作る | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md) |
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
+| データベース | D1。発表のデータを保存する。Drizzle ORM で読み書きする | [024](docs/adr/024-store-presentation-data-in-d1.md)、[025](docs/adr/025-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md) |
+| ファイルの保存 | R2。元の PDF とスライドの画像を保存する。画像は Worker を通して返す | [028](docs/adr/028-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) |
+| スライドの画像 | PDF.js。PDF を取り込むときに、発表者のブラウザーでページごとの WebP にする | [026](docs/adr/026-deliver-slides-as-per-page-webp-images.md)、[027](docs/adr/027-generate-slide-images-in-presenter-browser-with-pdfjs.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
 | バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
 | デプロイ | GitHub Actions から実行する。PR ごとに Workers Previews で確認用の環境を作る | [016](docs/adr/016-deploy-main-to-production-and-preview-each-pull-request.md)、[017](docs/adr/017-deploy-with-github-actions.md) |
