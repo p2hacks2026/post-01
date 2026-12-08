@@ -1,4 +1,4 @@
-export const PDF_MAX_BYTES = 50 * 1024 * 1024;
+import { PDF_MAX_BYTES } from "../../../shared/limits";
 
 export type PdfFileRejection = "not-pdf" | "too-large";
 
