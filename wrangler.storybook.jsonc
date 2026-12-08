@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prex-storybook",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./storybook-static",
+  },
+  // wrangler preview は previews ブロックがないと失敗する。Storybook の Preview に足すバインディングはないので空にする
+  "previews": {},
+}
