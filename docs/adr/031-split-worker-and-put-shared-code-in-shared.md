@@ -8,7 +8,7 @@
 
 Worker で動くコードは `worker/` に置き、入口は `worker/index.ts` にしている（[011](011-split-code-into-src-and-worker.md)）。API は Hono で書き、ルートをチェーンでつないで、その型をフロントエンドに export する（[008](008-build-api-with-hono.md)）。Durable Object のクラスは、Hono のアプリと同じ Worker から export できる（[008](008-build-api-with-hono.md)）。テストは Vitest で書き、Worker のコードは workerd の中で動かす（[009](009-test-with-vitest.md)）。
 
-`worker/` の中の分け方、フロントエンドと Worker の両方が使うコードの置き場所、Worker のテストの置き場所は、[019](019-split-worker-into-routes-and-durable-objects.md) で決めていた。019 は Worker のコードのテストを `test/` に置くと決め、テストを対象のファイルの隣に置く案を採用しなかった。その後、1 つのファイルを対象にするテストは対象の隣に置くと決めた（[028](028-name-test-files-after-target-and-place-them-beside-it.md)）。019 のテストの置き場所の決定を外して、残りを決め直す必要があった。
+`worker/` の中の分け方、フロントエンドと Worker の両方が使うコードの置き場所、Worker のテストの置き場所は、[019](019-split-worker-into-routes-and-durable-objects.md) で決めていた。019 は Worker のコードのテストを `test/` に置くと決め、テストを対象のファイルの隣に置く案を採用しなかった。その後、テストは対象のファイルの隣に置くと決めた（[028](028-name-test-files-after-target-and-place-them-beside-it.md)）。019 のテストの置き場所の決定を外して、残りを決め直す必要があった。
 
 決める必要があったのは次の3つである。
 
@@ -35,7 +35,7 @@ Worker で動くコードは `worker/` に置き、入口は `worker/index.ts` �
 - `src/` が `worker/` から import するのは型だけにする。`worker/` は `src/` を import しない
 - Vitest の設定は `vitest.config.ts` に書き、`vite.config.ts` と分ける
 - データを保存するコードの置き場所は、この ADR では決めない
-- テストの置き場所は、この ADR では決めない。1 つのファイルを対象にするテストの置き場所は [028](028-name-test-files-after-target-and-place-them-beside-it.md) にある
+- テストの置き場所は、この ADR では決めない。テストの置き場所は [028](028-name-test-files-after-target-and-place-them-beside-it.md) にある
 
 ## 理由
 
