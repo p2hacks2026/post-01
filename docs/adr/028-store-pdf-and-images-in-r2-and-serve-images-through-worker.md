@@ -32,7 +32,7 @@ Worker は無料プランで動かしていて、URL は `workers.dev` のもの
 - PDF の保存には、Cloudflare のサービスを先に検討することにしていた（[001](001-run-on-cloudflare-workers.md)）
 - R2 は、Worker からバインディングで読み書きできる（[Workers API reference](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)）
 - R2 の無料枠は、保存が10GB、書き込みなどの Class A の操作が月100万回、読み出しなどの Class B の操作が月1000万回である。外への転送には料金がかからない（[Pricing](https://developers.cloudflare.com/r2/pricing/)）
-- 1つの発表で保存する量を、PDF を20MB、100ページの画像を約10MBとして、合計約30MBと見積もった。10GBには約340件が入る
+- 1つの発表で保存する量を、PDF を上限の50MB、画像を100ページで約10MBとして、合計約60MBと見積もった。10GBには約170件が入る。ページ数には上限がないので、100ページは見積もりのために置いた値である
 - テストで、Worker のコードから R2 に保存して読み出せることを確かめた。テストは手元の workerd で動く（[009](009-test-with-vitest.md)）
 
 ### 返す経路
@@ -41,7 +41,7 @@ Worker は無料プランで動かしていて、URL は `workers.dev` のもの
 - R2 のバケットを独自ドメインで公開するには、そのドメインを同じアカウントの zone として追加する必要がある。`r2.dev` の URL での公開は開発用で、レート制限がある（[Public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/)）
 - Worker は、応答の `Cache-Control` でブラウザーのキャッシュを指定できる（[How the Cache works](https://developers.cloudflare.com/workers/reference/how-the-cache-works/)）。画像の URL が取り込みのたびに変われば、長い期間キャッシュさせても、PDF を入れ直したあとに古い画像が出ることはないと判断した。Worker のルートから画像を返すことと、ブラウザーが画像を取り直さなくなることは、試していない
 - Workers の無料プランのリクエストは、1日10万回までである（[Limits](https://developers.cloudflare.com/workers/platform/limits/)）。`run_worker_first` に書いたパスへのリクエストは必ず Worker を起動し、上限を超えると状態コード429の応答が返る（[Billing and Limitations](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)）
-- 200人が100ページの画像を1回ずつ取ると、リクエストは2万回で、1日の上限の2割になる。画像のリクエストと API のリクエストは、同じ上限に数えられる
+- 100ページの PDF で、200人が全ページの画像を1回ずつ取ると、リクエストは2万回で、1日の上限の2割になる。ページ数には上限がなく、500ページの PDF では10万回になって上限に届く。画像のリクエストと API のリクエストは、同じ上限に数えられる
 - 有料プランは月5ドルからで、月1000万回のリクエストを含む（[Pricing](https://developers.cloudflare.com/workers/platform/pricing/)）
 
 ### 先読み
@@ -55,7 +55,7 @@ Worker は無料プランで動かしていて、URL は `workers.dev` のもの
 
 ### R2 の署名付き URL を使い、ブラウザーが R2 から直接読む
 
-Worker のリクエストを使わずに済む。署名付き URL は Worker のバインディングでは作れず、R2 の API トークンと S3 のクライアントが要る。独自ドメインでは使えない（[Presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/)）。見積もったリクエストは1日の上限の2割なので、採用しなかった。
+Worker のリクエストを使わずに済む。署名付き URL は Worker のバインディングでは作れず、R2 の API トークンと S3 のクライアントが要る。独自ドメインでは使えない（[Presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/)）。100ページの PDF で見積もったリクエストは1日の上限の2割なので、採用しなかった。
 
 ### R2 のバケットを公開する
 
