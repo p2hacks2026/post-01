@@ -16,6 +16,7 @@
     "@tabler/icons-react": "^3.55.0",
     "@tanstack/react-router": "^1.170.46",
     "hono": "^5.0.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
