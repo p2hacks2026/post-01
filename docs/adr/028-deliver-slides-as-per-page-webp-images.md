@@ -6,7 +6,7 @@
 
 ## 背景
 
-発表者が取り込んだ PDF のスライドを、発表につないだすべての画面に出す。画面に何を配信するかを決める必要があった。PDF の保存先は、別の ADR で決めることにしていた（[029](029-store-presentation-data-in-d1.md)）。
+発表者が取り込んだ PDF のスライドを、発表につないだすべての画面に出す。画面に何を配信するかを決める必要があった。PDF の保存先は、別の ADR で決めることにしていた（[031](031-store-presentation-data-in-d1.md)）。
 
 見積もりには、次の条件を使った。
 
@@ -23,12 +23,12 @@
 - この2段階のどちらとも違う大きさの画像が要る場面では、ブラウザーで表示用の画像を縮めて使う。縮めた画像は保存しない
 - 元の PDF は保存する。画面には配信しない
 - WebP の品質の値は、この ADR では決めない
-- 画像をどこで作るかは [027](027-generate-slide-images-in-presenter-browser-with-pdfjs.md) で、どこに保存してどう返すかは [028](028-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) で決める
+- 画像をどこで作るかは [029](029-generate-slide-images-in-presenter-browser-with-pdfjs.md) で、どこに保存してどう返すかは [030](030-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) で決める
 
 ## 理由
 
 - PDF をそのまま配信すると、200人が参加するときに、最大で10GB（200人 × 50MB）の通信が同じアクセスポイントに集まる
-- PDF.js は、サーバーが部分的な取得に対応していれば、PDF を分割して読む。1回に読む大きさの既定は65,536バイトである（[PDF.js API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib.html)）。50MBの PDF を最後まで分割して読むと、1つの画面のリクエストは約800回になる。リクエストの数は Worker の1日の上限に関わる（[028](028-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)）
+- PDF.js は、サーバーが部分的な取得に対応していれば、PDF を分割して読む。1回に読む大きさの既定は65,536バイトである（[PDF.js API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib.html)）。50MBの PDF を最後まで分割して読むと、1つの画面のリクエストは約800回になる。リクエストの数は Worker の1日の上限に関わる（[030](030-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)）
 - 公開されている講義のスライドの PDF 2つ（73ページと40ページ）を、Chrome で PDF.js を動かして WebP にし、大きさを測った。品質には0.8を指定した。表示用は、1ページの中央値が82〜88KB、最大が約356KBだった。一覧用は、中央値が約10KB、最大が約21KBだった。どちらの PDF も文字が中心である。写真の多いスライドでは測っていない
 - この中央値で見積もると、200人の画面が表示用を1枚ずつ取るときの通信は約17MBになる。100ページの PDF なら、1つの画面が全ページを取っても約8MBである
 - 73ページの PDF では、表示用の合計が約6.2MB、一覧用の合計が約0.7MBだった。全ページを並べる画面に表示用を使うと、その画面を開くたびに全ページの表示用を読むことになる
