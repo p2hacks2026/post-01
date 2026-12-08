@@ -6,7 +6,7 @@
 
 ## 背景
 
-linter と formatter を決める必要があった。スタイルは Tailwind CSS で書くので（[004](004-style-with-tailwind-css.md)）、クラスを多く書く。動作の速さと、Tailwind のクラスの並べ替えに対応していることを重視する。
+linter と formatter を決める必要があった。スタイルは Tailwind CSS で書くので（[003](003-style-with-tailwind-css.md)）、クラスを多く書く。動作の速さと、Tailwind のクラスの並べ替えに対応していることを重視する。
 
 ## 決めたこと
 
