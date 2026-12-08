@@ -18,7 +18,7 @@
 - 複数のファイルをまとめて確かめるテストは、テストが直接呼ぶ入口のファイルを対象にする。Worker に `fetch` を送るテストは、そのリクエストを受けるルートのファイルを対象にする
 - 1 つのテストファイルだけで使うヘルパーは、そのテストファイルの中に書く
 - テストだけを置くディレクトリは作らない
-- `src/routes/` にはテストファイルを置かない。テストが要る処理は `src/screens/` か `src/features/` に書き、そこにテストを置く
+- `src/routes/` にはテストファイルを置かない。テストが要る処理は `src/screens/` か `src/features/` に書き、そこにテストを置く。oxlint で、`src/routes/` のファイルが `vitest` を import するとエラーにする
 
 | 対象 | テスト |
 | --- | --- |
@@ -34,6 +34,7 @@
 - Worker に `fetch` を送るテストをルートのファイルの隣に置き、`test/` と `test/tsconfig.json` を消して、型チェックとテストが通ることを確かめた。テストファイルは `worker/tsconfig.json` で型チェックされる
 - 置き場所を対象の隣の 1 つにすると、テストを書くときにどこに置くかを判断しなくて済む
 - `src/routes/` の中のファイルは、TanStack Router がルートのファイルとして読む。`src/routes/index.test.ts` を置いてビルドすると、ルートを export していないという警告が出ることを確かめた。ビルドは通り、ルートの一覧は変わらなかった
+- Vitest の関数は `vitest` から import する（[029](029-write-tests-with-test-and-import-from-vitest.md)）ので、テストファイルは必ず `vitest` を import する。`src/routes/` にテストファイルを置くと oxlint がエラーを出し、`src/features/` に置いたテストではエラーが出ないことを確かめた
 - `src/routes/` には URL に関することだけを書く（[013](013-split-frontend-into-routes-screens-features-components.md)）。テストが要る処理は `src/routes/` の外に置くことになる
 
 ## 検討したほかの案
