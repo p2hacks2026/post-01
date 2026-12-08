@@ -18,7 +18,7 @@
 
 - Base UI は見た目を持たない（[Quick start](https://base-ui.com/react/overview/quick-start)）。見た目が付いた部品を Figma に合わせて書き直す手間がない
 - 部品が Trigger、Backdrop、Popup のように細かく分かれていて、描画する要素を `render` で差し替えられる（[Composition](https://base-ui.com/react/handbook/composition)）。Figma のレイヤーと対応させやすいとみている。1 つの部品が 1 つの DOM 要素になることは、ドキュメントでは確かめていない
-- 開閉の動きは CSS の transition で書け、Motion と組み合わせる方法もドキュメントにある（[Animation](https://base-ui.com/react/handbook/animation)）
+- 開閉の動きは CSS の transition で書ける（[Animation](https://base-ui.com/react/handbook/animation)）
 
 ## 検討したほかの案
 
