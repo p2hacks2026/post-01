@@ -14,7 +14,11 @@ const config: StorybookConfig = {
       options: { viteConfigPath: null },
     },
   },
-  viteFinal: (config) => mergeConfig(config, { plugins: [react(), tailwindcss()] }),
+  viteFinal: (config) =>
+    mergeConfig(config, {
+      plugins: [react(), tailwindcss()],
+      resolve: { tsconfigPaths: true },
+    }),
 };
 
 export default config;
