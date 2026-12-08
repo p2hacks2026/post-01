@@ -68,7 +68,7 @@ bun run dev
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
 | データベース | D1。発表のデータを保存する。Drizzle ORM で読み書きする | [037](docs/adr/037-store-presentation-data-in-d1.md)、[038](docs/adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md) |
 | ファイルの保存 | R2。元の PDF とスライドの画像を保存する。画像は Worker を通して返す | [036](docs/adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) |
-| スライドの画像 | PDF.js。PDF を取り込むときに、発表者のブラウザーでページごとの WebP にする | [034](docs/adr/034-deliver-slides-as-per-page-webp-images.md)、[035](docs/adr/035-generate-slide-images-in-presenter-browser-with-pdfjs.md) |
+| スライドの画像 | PDF.js。PDF を取り込むときに、発表者のブラウザーでページごとの WebP にする | [034](docs/adr/034-deliver-slides-as-per-page-webp-images.md)、[035](docs/adr/035-generate-slide-images-in-presenter-browser-with-pdfjs.md)、[039](docs/adr/039-serve-pdfjs-runtime-files-copied-at-build.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
 | テストの書き方 | テストファイルは対象の隣に `.test` を付けて置く。名前は日本語、`test` で書く | [028](docs/adr/028-name-test-files-after-target-and-place-them-beside-it.md)、[022](docs/adr/022-write-test-names-in-japanese.md)、[029](docs/adr/029-write-tests-with-test-and-import-from-vitest.md)、[030](docs/adr/030-test-branches-boundaries-and-behaviors-worth-noticing.md) |
 | バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
