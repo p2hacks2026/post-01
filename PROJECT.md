@@ -1,6 +1,35 @@
 # PROJECT.md
 
-このリポジトリの技術構成と、作業の前提になる情報の場所をまとめる。プロダクトの仕様は Figma にあり、ここには書かない。
+このリポジトリの開発の始め方、技術構成、作業の前提になる情報の場所をまとめる
+
+## 開発の始め方
+
+### 必要な環境
+
+- Node.js: [.node-version](.node-version) に書いたバージョン
+- bun: [package.json](package.json) の `packageManager` に書いたバージョン
+
+### セットアップ
+
+```bash
+cp .env.example .env
+bun install
+bun run dev
+```
+
+開発サーバーは `.env` の `PORT` で起動する
+規定は `http://localhost:8100` になる
+
+## 開発コマンド
+
+| コマンド | 説明 |
+| --- | --- |
+| `bun run dev` | 開発サーバーを起動する。Worker のコードも手元の workerd で動く |
+| `bun run build` | 本番用にビルドする。出力先は `dist/` |
+| `bun run typecheck` | Workers の型を生成してから型チェックをする |
+| `bun run lint` | oxlint で検査する |
+| `bun run fmt` | oxfmt で整形する |
+| `bun run fmt:check` | 整形されているかを確かめる。ファイルは書き換えない |
 
 ## 情報の場所
 
