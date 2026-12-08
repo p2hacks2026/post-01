@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [lint, fmt:check, typecheck, build]
+        task: [lint, fmt:check, typecheck, build, test]
     steps:
       - uses: actions/checkout@v7
 
