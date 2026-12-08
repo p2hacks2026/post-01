@@ -6,7 +6,7 @@
 
 ## 背景
 
-本番のデプロイと、PR ごとの Preview の作成と削除（[013](013-deploy-main-to-production-and-preview-each-pull-request.md)）を、push や PR をきっかけに自動で実行したい。実行する場所の候補は、GitHub Actions と Cloudflare の Workers Builds だった。
+本番のデプロイと、PR ごとの Preview の作成と削除（[016](016-deploy-main-to-production-and-preview-each-pull-request.md)）を、push や PR をきっかけに自動で実行したい。実行する場所の候補は、GitHub Actions と Cloudflare の Workers Builds だった。
 
 ## 決めたこと
 

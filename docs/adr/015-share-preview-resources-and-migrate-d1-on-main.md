@@ -6,7 +6,7 @@
 
 ## 背景
 
-PR ごとに Preview を作る（[013](013-deploy-main-to-production-and-preview-each-pull-request.md)）。Preview のバインディングは本番から継承されず、どのリソースにつなぐかを `previews` ブロックで決める。D1 や R2 は、同じリソースにつないだ Preview どうしでデータを共有する。Durable Objects は、Preview ごとに名前空間とストレージが自動で分かれる（[Resources and isolation](https://developers.cloudflare.com/workers/previews/resources/)）。
+PR ごとに Preview を作る（[016](016-deploy-main-to-production-and-preview-each-pull-request.md)）。Preview のバインディングは本番から継承されず、どのリソースにつなぐかを `previews` ブロックで決める。D1 や R2 は、同じリソースにつないだ Preview どうしでデータを共有する。Durable Objects は、Preview ごとに名前空間とストレージが自動で分かれる（[Resources and isolation](https://developers.cloudflare.com/workers/previews/resources/)）。
 
 Durable Objects、D1、R2 を使うかどうかは、まだ決めていない（[001](001-run-on-cloudflare-workers.md)）。使うことにしたときに Preview 用のリソースをいくつ用意するかと、D1 のマイグレーションをいつどのデータベースに適用するかは、デプロイの手順に関わる。そのため、これらを使うと決める前に決めておく必要があった。
 

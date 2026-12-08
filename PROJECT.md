@@ -59,4 +59,4 @@ bun run dev
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
 | バージョンの固定 | bun は `packageManager`、Node.js は `.node-version` | [010](docs/adr/010-pin-bun-and-node-versions.md) |
-| デプロイ | GitHub Actions から実行する。PR ごとに Workers Previews で確認用の環境を作る | [013](docs/adr/013-deploy-main-to-production-and-preview-each-pull-request.md)、[014](docs/adr/014-deploy-with-github-actions.md) |
+| デプロイ | GitHub Actions から実行する。PR ごとに Workers Previews で確認用の環境を作る | [016](docs/adr/016-deploy-main-to-production-and-preview-each-pull-request.md)、[017](docs/adr/017-deploy-with-github-actions.md) |

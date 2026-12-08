@@ -78,7 +78,7 @@ PR に push しただけでは、マイグレーションは適用されない�
 
 ## 関係する決定
 
-- [本番は `main` に push されたときにデプロイし、PR ごとに Workers Previews で確認用の環境を作る](adr/013-deploy-main-to-production-and-preview-each-pull-request.md)
-- [デプロイは GitHub Actions で実行する](adr/014-deploy-with-github-actions.md)
+- [本番は `main` に push されたときにデプロイし、PR ごとに Workers Previews で確認用の環境を作る](adr/016-deploy-main-to-production-and-preview-each-pull-request.md)
+- [デプロイは GitHub Actions で実行する](adr/017-deploy-with-github-actions.md)
 - [Preview 用のリソースは1組を全 PR で共有し、D1 のマイグレーションは `main` に追従させる](adr/015-share-preview-resources-and-migrate-d1-on-main.md)
 - [手元の開発で使う値は `.env` に置き、Worker に渡すシークレットの名前は `secrets.required` に書く](adr/012-keep-local-values-in-dotenv.md)
