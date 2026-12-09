@@ -37,7 +37,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 仮の値を返すルート
 
-発表を引く3つのルートと、開始と終了のルートは、D1 と Durable Object の値を読み書きする。そのほかのルートには、仮の値を返すものがある。仮の値を返すルートでも、入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
+発表を引く3つのルートは D1 と Durable Object から読んだ値を返し、開始、終了、スライドを切り替えるルートは Durable Object の値を書き換える。そのほかのルートには、仮の値を返すものがある。仮の値を返すルートでも、入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
 
 ## ルートの一覧
 
@@ -71,6 +71,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 - 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
 - 発表中の発表への開始と、終了した発表への終了も、409と `invalid_state` を返す。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる（[061](adr/061-reject-repeated-start-and-end-with-invalid-state.md)）
+- スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、画像の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
 - 経過時間を始める操作と0:00に戻す操作を受け付けるのは、発表中の発表だけである
 - 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
@@ -213,7 +214,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 経過時間の表示は、`GET /api/presenter/:presenterToken/timer` の応答と `timer_changed` で変える。経過時間を始める操作と0:00に戻す操作の応答は、成否を画面に出すことにだけ使う（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。
 
-いまの Durable Object が送るのは、つないだ直後の `snapshot` と、開始と終了のときの `state_changed` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。
+いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed` である。ほかのメッセージは型を定義しただけで、まだ送っていない。
 
 ### 画面からつなぐ
 

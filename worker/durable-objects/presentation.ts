@@ -78,6 +78,19 @@ export class Presentation extends DurableObject<Env> {
     return this.changeState({ ...progress, state: "ended" });
   }
 
+  switchSlide(
+    slideNumber: number,
+    pageCount: number,
+  ): ChangeResult<"invalid_state" | "slide_not_found"> {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
+    if (slideNumber > pageCount) return { ok: false, error: "slide_not_found" };
+    const maxShownSlide = Math.max(progress.maxShownSlide, slideNumber);
+    this.saveProgress({ ...progress, currentSlide: slideNumber, maxShownSlide });
+    this.broadcast({ type: "current_slide_changed", currentSlide: slideNumber });
+    return { ok: true, progress: { state: progress.state, currentSlide: slideNumber } };
+  }
+
   broadcast(message: ServerMessage, kinds: readonly ConnectionKind[] = CONNECTION_KINDS): void {
     for (const kind of kinds) {
       for (const ws of this.ctx.getWebSockets(kind)) {
