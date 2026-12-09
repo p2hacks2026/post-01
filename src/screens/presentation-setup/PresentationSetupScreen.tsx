@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
+import { SettingsCard } from "./SettingsCard";
 import { SlideList } from "./SlideList";
 import { StartButton } from "./StartButton";
 
@@ -20,10 +21,13 @@ export type PresentationSetupScreenProps =
       importing: boolean;
       importError?: ImportError;
       onFileSelect: (file: File) => void;
+      onRetryUpload?: () => void;
     }
   | {
       slides: readonly Slide[];
       scriptSaveFailed: boolean;
+      starting?: boolean;
+      startFailed?: boolean;
       onScriptChange: (slideIndex: number, script: string) => void;
       onStart: () => void;
     };
@@ -31,6 +35,10 @@ export type PresentationSetupScreenProps =
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const [leftColumnWidth, setLeftColumnWidth] = useState(280);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  // TODO: #143 で、#161 の発表名と発表者名を保存する API につなぐ。PDF を取り込む前に入力した値を、発表を作ったあとに保存するのも #143 で行う。
+  // それまでは画面の中だけで持ち、開き直すと消える
+  const [title, setTitle] = useState("");
+  const [presenterName, setPresenterName] = useState("");
 
   let slideList: ReactNode = null;
   let slideArea: ReactNode;
@@ -43,6 +51,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         importing={props.importing}
         importError={props.importError}
         onFileSelect={props.onFileSelect}
+        onRetryUpload={props.onRetryUpload}
       />
     );
   } else {
@@ -66,12 +75,13 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       <textarea
         aria-label={`スライド ${selectedIndex + 1} の台本`}
         value={selectedSlide.script}
+        readOnly={props.starting}
         onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
         className="size-full resize-none bg-transparent px-6 py-4 text-xl leading-snug font-bold tracking-wider text-[#4b4b4b]"
       />
     );
     scriptSaveFailed = props.scriptSaveFailed;
-    onStart = props.onStart;
+    onStart = props.starting ? undefined : props.onStart;
   }
 
   return (
@@ -80,7 +90,20 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         className="relative flex shrink-0 flex-col border-r border-primary"
         style={{ width: leftColumnWidth }}
       >
-        <div className="flex h-16 shrink-0 items-center border-b border-primary px-6" />
+        <div className="flex h-16 shrink-0 items-center gap-1 border-b border-primary px-6">
+          <div className="min-w-0 flex-1 font-bold">
+            <p className="min-h-lh truncate text-xl text-black">{title}</p>
+            <p className="truncate text-[#5c5c5c]">{presenterName}</p>
+          </div>
+          <SettingsCard
+            title={title}
+            presenterName={presenterName}
+            onSave={(newTitle, newPresenterName) => {
+              setTitle(newTitle);
+              setPresenterName(newPresenterName);
+            }}
+          />
+        </div>
         <div className="flex-1 overflow-y-auto">{slideList}</div>
         <div
           // hr は lint が操作できない要素として扱い、tabIndex とハンドラーを付けられない
@@ -123,6 +146,11 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
               {scriptSaveFailed && (
                 <p role="alert" className="text-sm font-bold text-primary">
                   台本を保存できませんでした
+                </p>
+              )}
+              {props.slides && props.startFailed && (
+                <p role="alert" className="text-sm font-bold text-primary">
+                  発表を開始できませんでした。もう一度お試しください
                 </p>
               )}
             </div>

@@ -4,10 +4,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
 import type { PresenterPresentation } from "@shared/presentation";
+import type { ExclamationList } from "@shared/exclamation";
+import type { PresenterTimer } from "@shared/timer";
 import { createDb } from "../db";
 import { presentations } from "../db/schema";
 import app from "../index";
-import { createTestPresentation, saveTestProgress } from "../test-helpers";
+import { createTestPresentation, saveTestExclamation, saveTestProgress } from "../test-helpers";
 import { SLIDE_IMAGES_BODY_MAX_BYTES } from "../validators";
 
 const url = (token: string, path = "") => `http://example.com/api/presenter/${token}${path}`;
@@ -32,6 +34,21 @@ async function scripts(token: string) {
   return body.slides.map((slide) => slide.script);
 }
 
+async function names(token: string) {
+  const res = await exports.default.fetch(url(token));
+  const { presentationName, presenterName }: PresenterPresentation = await res.json();
+  return { presentationName, presenterName };
+}
+
+function post(token: string, path: string) {
+  return exports.default.fetch(url(token, path), { method: "POST" });
+}
+
+async function timer(token: string): Promise<PresenterTimer> {
+  const res = await exports.default.fetch(url(token, "/timer"));
+  return res.json();
+}
+
 async function durableObjectIds() {
   const ids = await listDurableObjectIds(env.PRESENTATION);
   return ids.map((id) => id.toString());
@@ -53,7 +70,7 @@ test("参加リンクの文字列で引いたとき404で presentation_not_found
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("準備中の発表を発表者用の文字列で引いたとき200でファイル名とスライドごとの画像の URL と台本を返す", async () => {
+test("準備中の発表を発表者用の文字列で引いたとき200で発表名と発表者名とスライドごとの画像の URL と台本を返す", async () => {
   const db = createDb(env.DB);
   const { id, presenterToken, joinCode } = await createTestPresentation(db, { pageCount: 2 });
   await db
@@ -67,8 +84,11 @@ test("準備中の発表を発表者用の文字列で引いたとき200でフ�
   expect(await res.json()).toEqual({
     state: "preparing",
     currentSlide: null,
+    startedAt: null,
+    endedAt: null,
     joinCode,
-    pdfFilename: "slides.pdf",
+    presentationName: "slides",
+    presenterName: "",
     slides: [
       {
         thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
@@ -92,6 +112,34 @@ test("発表中の値が保存されている発表を発表者用の文字列�
 
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({ state: "presenting", currentSlide: 2 });
+});
+
+test.each([
+  ["発表中", { state: "presenting", currentSlide: 2, maxShownSlide: 3, startedAt: 1 }, 1, null],
+  ["終了", { state: "ended", currentSlide: 2, maxShownSlide: 3, startedAt: 1, endedAt: 2 }, 1, 2],
+] as const)(
+  "%sの発表を発表者用の文字列で引いたとき200で開始と終了の時刻を返す",
+  async (_, progress, startedAt, endedAt) => {
+    const { id, presenterToken } = await create();
+    await saveTestProgress(id, progress);
+
+    const res = await exports.default.fetch(url(presenterToken));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ startedAt, endedAt });
+  },
+);
+
+test("発表を開始して終了したあとに発表者用の文字列で引くと開始より後の終了の時刻を返す", async () => {
+  const { presenterToken } = await create();
+  await exports.default.fetch(url(presenterToken, "/start"), { method: "POST" });
+  await exports.default.fetch(url(presenterToken, "/end"), { method: "POST" });
+
+  const res = await exports.default.fetch(url(presenterToken));
+
+  const body: PresenterPresentation = await res.json();
+  expect(body.startedAt).toEqual(expect.any(Number));
+  expect(body.endedAt).toBeGreaterThanOrEqual(body.startedAt ?? Infinity);
 });
 
 test("準備中の発表に台本を保存したとき204を返し発表を引くと改行を残した台本が返る", async () => {
@@ -200,6 +248,119 @@ test("台本が文字列でないとき400で invalid_input を返す", async ()
 
   expect(res.status).toBe(400);
   expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("準備中の発表に発表名と発表者名を保存したとき204を返し発表を引くとその値が返る", async () => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/names", {
+    presentationName: "最終発表",
+    presenterName: "発表 太郎",
+  });
+
+  expect(res.status).toBe(204);
+  expect(await names(presenterToken)).toEqual({
+    presentationName: "最終発表",
+    presenterName: "発表 太郎",
+  });
+});
+
+test("発表名と発表者名を2回保存したとき後の値になり、空の発表者名で保存すると発表者名が空に戻る", async () => {
+  const { presenterToken } = await create();
+  await put(presenterToken, "/names", {
+    presentationName: "前の発表名",
+    presenterName: "前の名前",
+  });
+
+  const res = await put(presenterToken, "/names", {
+    presentationName: "後の発表名",
+    presenterName: "",
+  });
+
+  expect(res.status).toBe(204);
+  expect(await names(presenterToken)).toEqual({
+    presentationName: "後の発表名",
+    presenterName: "",
+  });
+});
+
+test.each([
+  ["発表中", "presenting"],
+  ["終了", "ended"],
+] as const)(
+  "%sの発表に発表名と発表者名を保存したとき409で invalid_state を返し値を変えない",
+  async (_, state) => {
+    const { id, presenterToken } = await create();
+    await saveTestProgress(id, { state, currentSlide: 1, maxShownSlide: 1 });
+
+    const res = await put(presenterToken, "/names", {
+      presentationName: "新しい発表名",
+      presenterName: "名前",
+    });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "invalid_state" });
+    expect(await names(presenterToken)).toEqual({ presentationName: "slides", presenterName: "" });
+  },
+);
+
+test("参加リンクの文字列で発表名と発表者名を保存したとき404で presentation_not_found を返し値を変えない", async () => {
+  const { presenterToken, joinCode } = await create();
+
+  const res = await put(joinCode, "/names", { presentationName: "発表名", presenterName: "名前" });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+  expect(await names(presenterToken)).toEqual({ presentationName: "slides", presenterName: "" });
+});
+
+test("画像がそろう前の発表に発表名と発表者名を保存したとき404で presentation_not_found を返す", async () => {
+  const { presenterToken } = await createTestPresentation(createDb(env.DB), {
+    slidesCompleted: false,
+  });
+
+  const res = await put(presenterToken, "/names", {
+    presentationName: "発表名",
+    presenterName: "名前",
+  });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+test("空の発表名を保存したとき400で invalid_input を返し値を変えない", async () => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/names", { presentationName: "", presenterName: "名前" });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+  expect(await names(presenterToken)).toEqual({ presentationName: "slides", presenterName: "" });
+});
+
+test.each([
+  ["発表者名がない", { presentationName: "発表名" }],
+  ["発表名がない", { presenterName: "名前" }],
+  ["発表名が文字列でない", { presentationName: 1, presenterName: "名前" }],
+])("%sとき400で invalid_input を返す", async (_, body) => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/names", body);
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("発表名と発表者名を保存しても、表示用と参加リンクで引いた応答には入らない", async () => {
+  const { presenterToken, joinCode } = await create();
+  await put(presenterToken, "/names", { presentationName: "発表名", presenterName: "名前" });
+
+  for (const kind of ["screen", "join"]) {
+    const res = await exports.default.fetch(`http://example.com/api/${kind}/${joinCode}`);
+    const body = await res.json();
+    expect(body).not.toHaveProperty("presentationName");
+    expect(body).not.toHaveProperty("presenterName");
+  }
 });
 
 test("スライド番号が整数でないとき400で invalid_input を返す", async () => {
@@ -601,13 +762,27 @@ test("参加リンクの文字列で経過時間を取ったとき404で present
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("発表者用の文字列で経過時間を取ったとき200で止まっている状態を返す", async () => {
+test("開始した直後の発表で経過時間を取ったとき200で止まっている状態を返す", async () => {
   const { presenterToken } = await create();
+  await post(presenterToken, "/start");
 
   const res = await exports.default.fetch(url(presenterToken, "/timer"));
 
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ timerStartedAt: null });
+});
+
+test.each([
+  ["発表中", "presenting"],
+  ["終了した", "ended"],
+] as const)("%sの発表で経過時間を取ったとき200で保存してある時刻を返す", async (_, state) => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, { state, currentSlide: 1, maxShownSlide: 1, timerStartedAt: 5 });
+
+  const res = await exports.default.fetch(url(presenterToken, "/timer"));
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ timerStartedAt: 5 });
 });
 
 test("参加リンクの文字列で経過時間を始めたとき404で presentation_not_found を返す", async () => {
@@ -619,14 +794,39 @@ test("参加リンクの文字列で経過時間を始めたとき404で present
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("発表者用の文字列で経過時間を始めたとき200で始めた時刻を返す", async () => {
+test("発表中の発表で経過時間を始めたとき200で始めた時刻を返して保存する", async () => {
   const { presenterToken } = await create();
+  await post(presenterToken, "/start");
+  const before = Date.now();
 
-  const res = await exports.default.fetch(url(presenterToken, "/timer/start"), { method: "POST" });
+  const res = await post(presenterToken, "/timer/start");
 
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ timerStartedAt: expect.any(Number) });
+  const { timerStartedAt }: PresenterTimer = await res.json();
+  expect(timerStartedAt).toBeGreaterThanOrEqual(before);
+  expect(timerStartedAt).toBeLessThanOrEqual(Date.now());
+  expect(await timer(presenterToken)).toEqual({ timerStartedAt });
 });
+
+test.each([
+  ["動いている経過時間をもう一度始めた", "presenting", 5, "/timer/start"],
+  ["準備中の発表で経過時間を始めた", "preparing", null, "/timer/start"],
+  ["終了した発表で経過時間を始めた", "ended", null, "/timer/start"],
+  ["準備中の発表で経過時間を0:00に戻した", "preparing", null, "/timer/reset"],
+  ["終了した発表で経過時間を0:00に戻した", "ended", 5, "/timer/reset"],
+] as const)(
+  "%sとき409で invalid_state を返して経過時間を変えない",
+  async (_, state, timerStartedAt, path) => {
+    const { id, presenterToken } = await create();
+    await saveTestProgress(id, { state, timerStartedAt });
+
+    const res = await post(presenterToken, path);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "invalid_state" });
+    expect(await timer(presenterToken)).toEqual({ timerStartedAt });
+  },
+);
 
 test("参加リンクの文字列で経過時間を0:00に戻したとき404で presentation_not_found を返す", async () => {
   const { joinCode } = await create();
@@ -637,11 +837,93 @@ test("参加リンクの文字列で経過時間を0:00に戻したとき404で 
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("発表者用の文字列で経過時間を0:00に戻したとき200で止まっている状態を返す", async () => {
-  const { presenterToken } = await create();
+test("動いている経過時間を0:00に戻したとき200で止まっている状態を返して保存する", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    timerStartedAt: 5,
+  });
 
-  const res = await exports.default.fetch(url(presenterToken, "/timer/reset"), { method: "POST" });
+  const res = await post(presenterToken, "/timer/reset");
 
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ timerStartedAt: null });
+  expect(await timer(presenterToken)).toEqual({ timerStartedAt: null });
+});
+
+const STARTED_AT = 1_765_000_000_000;
+const TIMER_STARTED_AT = 1_765_000_060_000;
+
+async function listExclamations(token: string) {
+  const res = await exports.default.fetch(url(token, "/exclamations"));
+  return { status: res.status, body: await res.json<ExclamationList>() };
+}
+
+test("経過時間を始めていない発表中の発表で「！」の一覧を取ったとき200で送信時刻の古い順の「！」と発表中になった時刻を起点に返す", async () => {
+  const db = createDb(env.DB);
+  const { id, presenterToken } = await createTestPresentation(db);
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    startedAt: STARTED_AT,
+  });
+  const later = await saveTestExclamation(db, id, { sentAt: STARTED_AT + 2000 });
+  const earlier = await saveTestExclamation(db, id, { text: "すごい", sentAt: STARTED_AT + 1000 });
+
+  expect(await listExclamations(presenterToken)).toEqual({
+    status: 200,
+    body: { exclamations: [earlier, later], timeOrigin: STARTED_AT },
+  });
+});
+
+test("経過時間を始めている発表中の発表で「！」の一覧を取ったとき起点に経過時間を始めた時刻を返す", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    startedAt: STARTED_AT,
+    timerStartedAt: TIMER_STARTED_AT,
+  });
+
+  const { body } = await listExclamations(presenterToken);
+
+  expect(body.timeOrigin).toBe(TIMER_STARTED_AT);
+});
+
+test("経過時間を始めている発表を終了したあとに「！」の一覧を取ったとき起点に経過時間を始めた時刻を返す", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    startedAt: STARTED_AT,
+    timerStartedAt: TIMER_STARTED_AT,
+  });
+  await exports.default.fetch(url(presenterToken, "/end"), { method: "POST" });
+
+  const { body } = await listExclamations(presenterToken);
+
+  expect(body.timeOrigin).toBe(TIMER_STARTED_AT);
+});
+
+test("準備中の発表で「！」の一覧を取ったとき200で空の一覧と null の起点を返す", async () => {
+  const { presenterToken } = await create();
+
+  expect(await listExclamations(presenterToken)).toEqual({
+    status: 200,
+    body: { exclamations: [], timeOrigin: null },
+  });
+});
+
+test("参加リンクの文字列で「！」の一覧を取ったとき404で presentation_not_found を返す", async () => {
+  const { joinCode } = await create();
+
+  expect(await listExclamations(joinCode)).toEqual({
+    status: 404,
+    body: { error: "presentation_not_found" },
+  });
 });
