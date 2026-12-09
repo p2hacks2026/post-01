@@ -286,5 +286,5 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
-- [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/060-change-durable-object-values-with-one-sync-method-per-operation.md)
-- [発表中の発表への開始と、終了した発表への終了は、409と `invalid_state` で断る](adr/061-reject-repeated-start-and-end-with-invalid-state.md)
+- [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
+- [発表中の発表への開始と、終了した発表への終了は、409と `invalid_state` で断る](adr/062-reject-repeated-start-and-end-with-invalid-state.md)
