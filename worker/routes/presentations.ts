@@ -1,12 +1,31 @@
 import { Hono } from "hono";
 import type { CreatedPresentation } from "@shared/presentation";
 import { createDb } from "../db";
-import { createPresentation } from "../db/presentations";
+import { createPresentation, newPresentationId } from "../db/presentations";
 import { pdfUpload } from "../validators";
 
-// PDF はまだ保存しない
 export const presentations = new Hono<{ Bindings: Env }>().post("/", pdfUpload, async (c) => {
-  const { presenterToken, joinCode } = await createPresentation(createDb(c.env.DB));
-  const body: CreatedPresentation = { presenterToken, joinCode };
+  const { filename, pageCount } = c.req.valid("query");
+  const id = newPresentationId();
+  const key = `pdfs/${id}.pdf`;
+
+  await c.env.BUCKET.put(key, c.req.raw.body, {
+    httpMetadata: { contentType: "application/pdf" },
+  });
+
+  // 発表の行を作れなかったら PDF だけを残さない
+  const created = await createPresentation(createDb(c.env.DB), {
+    id,
+    pdfFilename: filename,
+    pageCount,
+  }).catch(async (error: unknown) => {
+    await c.env.BUCKET.delete(key).catch((deleteError: unknown) => console.error(deleteError));
+    throw error;
+  });
+
+  const body: CreatedPresentation = {
+    presenterToken: created.presenterToken,
+    joinCode: created.joinCode,
+  };
   return c.json(body, 201);
 });

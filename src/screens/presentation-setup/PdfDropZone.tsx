@@ -1,0 +1,82 @@
+import { PDF_MAX_BYTES } from "@shared/limits";
+import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
+import { useRef } from "react";
+
+export type ImportError = "not-pdf" | "too-large" | "unsupported-browser" | "failed";
+
+const PDF_MAX_MEGABYTES = PDF_MAX_BYTES / 1024 / 1024;
+
+const IMPORT_ERROR_MESSAGES: Record<ImportError, string> = {
+  "not-pdf": "PDF ファイルを選んでください",
+  "too-large": `${PDF_MAX_MEGABYTES}MB 以下の PDF を選んでください`,
+  "unsupported-browser": "このブラウザでは PDF を取り込めません",
+  failed: "PDF を取り込めませんでした。もう一度お試しください",
+};
+
+export function PdfDropZone({
+  importing,
+  importError,
+  onFileSelect,
+}: {
+  importing: boolean;
+  importError?: ImportError;
+  onFileSelect: (file: File) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div
+      aria-busy={importing}
+      className="flex size-full flex-col items-center justify-center gap-6 rounded-[5px] border-4 border-dashed border-light-border bg-[#f7f7f7]"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        // 既定の動きのままだと、ブラウザが置かれたファイルを開いて画面から離れる
+        event.preventDefault();
+        const file = event.dataTransfer.files[0];
+        if (!importing && file) onFileSelect(file);
+      }}
+    >
+      {importing ? (
+        <>
+          <IconLoader2 className="size-20 animate-spin text-primary" />
+          <p className="text-xl font-bold">PDF を取り込んでいます</p>
+        </>
+      ) : (
+        <>
+          <IconFileUpload className="size-20 text-primary" stroke={1.5} />
+          <p className="text-xl font-bold">ここにファイルをドラッグして置くか</p>
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              className="h-16 rounded-[5px] bg-white px-9 text-xl font-bold text-primary shadow-md"
+              onClick={() => inputRef.current?.click()}
+            >
+              ファイルを選ぶ
+            </button>
+            <p className="flex gap-2.5 text-xs text-light-text-muted">
+              <span>PDF</span>
+              <span>1ファイル {PDF_MAX_MEGABYTES}MBまで</span>
+            </p>
+            {importError && (
+              <p role="alert" className="text-sm font-bold text-primary">
+                {IMPORT_ERROR_MESSAGES[importError]}
+              </p>
+            )}
+          </div>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="application/pdf"
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              // 値を空にしないと、取り込めなかったあとに同じファイルを選び直したとき change が起きない
+              event.currentTarget.value = "";
+              if (file) onFileSelect(file);
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}

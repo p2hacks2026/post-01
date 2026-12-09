@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { type ImportError, PdfDropZone } from "./PdfDropZone";
+import { SlideList } from "./SlideList";
+import { StartButton } from "./StartButton";
 
 const LEFT_COLUMN_MIN_WIDTH = 200;
 const LEFT_COLUMN_MAX_WIDTH = 480;
@@ -8,8 +11,68 @@ function clampLeftColumnWidth(width: number) {
   return Math.min(LEFT_COLUMN_MAX_WIDTH, Math.max(LEFT_COLUMN_MIN_WIDTH, width));
 }
 
-export function PresentationSetupScreen() {
+export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
+
+// slides がないときは PDF を取り込む前、あるときは準備中の発表として描く
+export type PresentationSetupScreenProps =
+  | {
+      slides?: undefined;
+      importing: boolean;
+      importError?: ImportError;
+      onFileSelect: (file: File) => void;
+    }
+  | {
+      slides: readonly Slide[];
+      scriptSaveFailed: boolean;
+      onScriptChange: (slideIndex: number, script: string) => void;
+      onStart: () => void;
+    };
+
+export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const [leftColumnWidth, setLeftColumnWidth] = useState(280);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  let slideList: ReactNode = null;
+  let slideArea: ReactNode;
+  let script: ReactNode = null;
+  let scriptSaveFailed = false;
+  let onStart: (() => void) | undefined;
+  if (props.slides === undefined) {
+    slideArea = (
+      <PdfDropZone
+        importing={props.importing}
+        importError={props.importError}
+        onFileSelect={props.onFileSelect}
+      />
+    );
+  } else {
+    const { slides, onScriptChange } = props;
+    const selectedSlide = slides[selectedIndex];
+    slideList = (
+      <SlideList
+        thumbnailUrls={slides.map((slide) => slide.thumbnailUrl)}
+        selectedIndex={selectedIndex}
+        onSelect={setSelectedIndex}
+      />
+    );
+    slideArea = selectedSlide && (
+      <img
+        src={selectedSlide.imageUrl}
+        alt={`スライド ${selectedIndex + 1}`}
+        className="size-full rounded-[10px] object-contain shadow-sm"
+      />
+    );
+    script = selectedSlide && (
+      <textarea
+        aria-label={`スライド ${selectedIndex + 1} の台本`}
+        value={selectedSlide.script}
+        onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
+        className="size-full resize-none bg-transparent px-6 py-4 text-xl leading-snug font-bold tracking-wider text-[#4b4b4b]"
+      />
+    );
+    scriptSaveFailed = props.scriptSaveFailed;
+    onStart = props.onStart;
+  }
 
   return (
     <main className="flex h-dvh bg-light-bg text-light-text">
@@ -18,7 +81,7 @@ export function PresentationSetupScreen() {
         style={{ width: leftColumnWidth }}
       >
         <div className="flex h-16 shrink-0 items-center border-b border-primary px-6" />
-        <div className="flex-1 overflow-y-auto" />
+        <div className="flex-1 overflow-y-auto">{slideList}</div>
         <div
           // hr は lint が操作できない要素として扱い、tabIndex とハンドラーを付けられない
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
@@ -53,10 +116,17 @@ export function PresentationSetupScreen() {
         {/* justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない */}
         <div className="m-auto flex w-full max-w-5xl flex-col gap-8">
           {/* PDF を取り込む前とあとで下の行が動かないよう、中身がなくても 16:9 の高さを取る */}
-          <div className="aspect-video" />
+          <div className="aspect-video">{slideArea}</div>
           <div className="flex gap-10">
-            <div className="h-40 min-w-0 flex-1 rounded-lg bg-neutral-200" />
-            <div className="size-40 shrink-0" />
+            <div className="flex h-40 min-w-0 flex-1 flex-col gap-1">
+              <div className="min-h-0 flex-1 rounded-lg bg-neutral-200">{script}</div>
+              {scriptSaveFailed && (
+                <p role="alert" className="text-sm font-bold text-primary">
+                  台本を保存できませんでした
+                </p>
+              )}
+            </div>
+            <StartButton onStart={onStart} />
           </div>
         </div>
       </div>

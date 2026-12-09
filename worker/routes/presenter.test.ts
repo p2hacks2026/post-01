@@ -1,12 +1,14 @@
 import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
+import { eq } from "drizzle-orm";
 import { createDb } from "../db";
-import { createPresentation } from "../db/presentations";
+import { presentations } from "../db/schema";
+import { createTestPresentation, saveTestProgress } from "../test-helpers";
 
 const url = (token: string, path = "") => `http://example.com/api/presenter/${token}${path}`;
 const upgrade = { headers: { Upgrade: "websocket" } };
-const create = () => createPresentation(createDb(env.DB));
+const create = () => createTestPresentation(createDb(env.DB));
 
 function put(token: string, path: string, body: unknown) {
   return exports.default.fetch(url(token, path), {
@@ -37,15 +39,45 @@ test("参加リンクの文字列で引いたとき404で presentation_not_found
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("発表者用の文字列で引いたとき200でその発表の参加リンクの文字列と台本を返す", async () => {
-  const { presenterToken, joinCode } = await create();
+test("準備中の発表を発表者用の文字列で引いたとき200でファイル名とスライドごとの画像の URL と台本を返す", async () => {
+  const db = createDb(env.DB);
+  const { id, presenterToken, joinCode } = await createTestPresentation(db, { pageCount: 2 });
+  await db
+    .update(presentations)
+    .set({ scripts: { "2": "2枚目の台本" } })
+    .where(eq(presentations.id, id));
 
   const res = await exports.default.fetch(url(presenterToken));
 
   expect(res.status).toBe(200);
-  const body = (await res.json()) as { joinCode: string; slides: object[] };
-  expect(body.joinCode).toBe(joinCode);
-  expect(body.slides[0]).toHaveProperty("script");
+  expect(await res.json()).toEqual({
+    state: "preparing",
+    currentSlide: null,
+    joinCode,
+    pdfFilename: "slides.pdf",
+    slides: [
+      {
+        thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/1/image.webp`,
+        script: "",
+      },
+      {
+        thumbnailUrl: `/api/slide-images/${joinCode}/2/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/2/image.webp`,
+        script: "2枚目の台本",
+      },
+    ],
+  });
+});
+
+test("発表中の値が保存されている発表を発表者用の文字列で引いたとき200でその状態と現在のスライドを返す", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 2, maxShownSlide: 3 });
+
+  const res = await exports.default.fetch(url(presenterToken));
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({ state: "presenting", currentSlide: 2 });
 });
 
 test("1枚目の台本を保存したとき204を返す", async () => {

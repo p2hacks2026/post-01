@@ -4,14 +4,18 @@ import type { ScreenPresentation } from "@shared/presentation";
 import { withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
 import { findPresentationByJoinCode } from "../db/presentations";
-import { stubPresentation } from "../stub";
+import { slideImageUrls } from "../slides";
 
 export const screen = new Hono<{ Bindings: Env }>()
   .get("/:joinCode", async (c) => {
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const { state, currentSlide, slides } = stubPresentation();
-    const body: ScreenPresentation = { state, currentSlide, slides };
+    const { state, currentSlide } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    const body: ScreenPresentation = {
+      state,
+      currentSlide,
+      slides: slideImageUrls(found.joinCode, found.pageCount),
+    };
     return c.json(body, 200);
   })
   .get("/:joinCode/ws", async (c) => {

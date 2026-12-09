@@ -11,7 +11,11 @@ import type {
 import type { PresenterTimer } from "@shared/timer";
 import { withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
-import { findPresentationByPresenterToken } from "../db/presentations";
+import {
+  findPresentationByPresenterToken,
+  findPresentationWithScriptsByPresenterToken,
+} from "../db/presentations";
+import { slideImageUrls } from "../slides";
 import { stubPresentation, type StubPresentation } from "../stub";
 import { jsonInput, pdfUpload, slideImagesForm } from "../validators";
 
@@ -33,15 +37,22 @@ const scriptSchema = z.object({ script: z.string() });
 
 export const presenter = new Hono<{ Bindings: Env }>()
   .get("/:presenterToken", async (c) => {
-    const found = await find(c.env.DB, c.req.param("presenterToken"));
+    const found = await findPresentationWithScriptsByPresenterToken(
+      createDb(c.env.DB),
+      c.req.param("presenterToken"),
+    );
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation();
-    const { state, currentSlide } = presentation;
+    const { joinCode, pdfFilename, pageCount, scripts } = found;
+    const { state, currentSlide } = await c.env.PRESENTATION.getByName(found.id).getProgress();
     const body: PresenterPresentation = {
       state,
       currentSlide,
-      joinCode: found.joinCode,
-      slides: withScripts(presentation),
+      joinCode,
+      pdfFilename,
+      slides: slideImageUrls(joinCode, pageCount).map((slide, index) => ({
+        ...slide,
+        script: scripts[index + 1] ?? "",
+      })),
     };
     return c.json(body, 200);
   })

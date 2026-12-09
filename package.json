@@ -23,6 +23,7 @@
     "class-variance-authority": "^0.7.1",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
@@ -43,6 +44,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
+    "vite-plugin-static-copy": "^4.1.1",
     "vitest": "^5.1.2",
     "wrangler": "^4.171.1"
   },
