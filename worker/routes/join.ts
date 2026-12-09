@@ -9,9 +9,9 @@ import {
 import type { AudiencePresentation } from "@shared/presentation";
 import { withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
+import { insertExclamation, newExclamationId } from "../db/exclamations";
 import { findPresentationByJoinCode } from "../db/presentations";
 import { slideImageUrls } from "../slides";
-import { stubPresentation } from "../stub";
 import { jsonInput } from "../validators";
 
 export const join = new Hono<{ Bindings: Env }>()
@@ -36,22 +36,28 @@ export const join = new Hono<{ Bindings: Env }>()
     return c.json(body, 200);
   })
   .post("/:joinCode/exclamations", jsonInput(newExclamationSchema), async (c) => {
-    const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
+    const sentAt = Date.now();
+    const db = createDb(c.env.DB);
+    const found = await findPresentationByJoinCode(db, c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("presenting");
-    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
+    const presentation = c.env.PRESENTATION.getByName(found.id);
+    const { state, maxShownSlide } = await presentation.getProgress();
+    if (state !== "presenting") return c.json(apiError("invalid_state"), 409);
     const { slideNumber, position, kind, text, username } = c.req.valid("json");
-    if (slideNumber > presentation.slides.length) return c.json(apiError("slide_not_found"), 404);
-    const body: Exclamation = {
-      id: crypto.randomUUID(),
+    // 出した中で最大のスライド番号はスライドの枚数を超えない
+    if (slideNumber > maxShownSlide) return c.json(apiError("slide_not_found"), 404);
+    const exclamation: Exclamation = {
+      id: newExclamationId(),
       slideNumber,
       position,
       kind,
       text: blankToNull(text),
       username: blankToNull(username),
-      sentAt: Date.now(),
+      sentAt,
     };
-    return c.json(body, 201);
+    await insertExclamation(db, found.id, exclamation);
+    await presentation.broadcast({ type: "exclamation_added", exclamation });
+    return c.json(exclamation, 201);
   })
   .get("/:joinCode/ws", async (c) => {
     if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") {

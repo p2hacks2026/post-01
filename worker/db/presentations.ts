@@ -73,7 +73,7 @@ export async function findPresentationWithScriptsByPresenterToken(db: Db, presen
   return rows[0];
 }
 
-function randomToken(): string {
+export function randomToken(): string {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
 }
 
