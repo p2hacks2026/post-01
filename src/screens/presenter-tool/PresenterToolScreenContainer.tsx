@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useElapsedTime } from "./elapsed-time";
 import { mergeExclamations, toScreenExclamations } from "./exclamations";
 import {
@@ -16,6 +16,11 @@ import {
 import { PresenterToolScreen } from "./PresenterToolScreen";
 
 export function PresenterToolScreenContainer({ presenterToken }: { presenterToken: string }) {
+  // 別の発表に替わったときに、前の発表の状態を持ち越さない
+  return <ConnectedPresenterToolScreen key={presenterToken} presenterToken={presenterToken} />;
+}
+
+function ConnectedPresenterToolScreen({ presenterToken }: { presenterToken: string }) {
   const [presentation, setPresentation] = useState<PresenterPresentation | null>(null);
   const [currentSlide, setCurrentSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<Exclamation[]>([]);
@@ -23,6 +28,8 @@ export function PresenterToolScreenContainer({ presenterToken }: { presenterToke
   const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const elapsedTime = useElapsedTime(timerStartedAt);
+  // WebSocket で現在のスライドと経過時間が届いた回数。HTTP の応答を待つ間に配信が届いたら、応答の値は古いので使わない
+  const deliveryCounts = useRef({ currentSlide: 0, timer: 0 });
 
   useEffect(() => {
     let ignore = false;
@@ -42,23 +49,30 @@ export function PresenterToolScreenContainer({ presenterToken }: { presenterToke
           setExclamations((current) => mergeExclamations(current, list.exclamations));
           setTimeOrigin(list.timeOrigin);
         });
+        const timerCount = deliveryCounts.current.timer;
         getTimer(presenterToken).then((timer) => {
-          if (!ignore) setTimerStartedAt(timer.startedAt);
+          if (!ignore && deliveryCounts.current.timer === timerCount) {
+            setTimerStartedAt(timer.startedAt);
+          }
         });
       },
       onMessage: (message) => {
         switch (message.type) {
           case "snapshot":
           case "state_changed":
-            if (message.currentSlide !== null) setCurrentSlide(message.currentSlide);
+            if (message.currentSlide === null) break;
+            deliveryCounts.current.currentSlide++;
+            setCurrentSlide(message.currentSlide);
             break;
           case "current_slide_changed":
+            deliveryCounts.current.currentSlide++;
             setCurrentSlide(message.currentSlide);
             break;
           case "exclamation_added":
             setExclamations((current) => mergeExclamations(current, [message.exclamation]));
             break;
           case "timer_changed":
+            deliveryCounts.current.timer++;
             setTimerStartedAt(message.startedAt);
             break;
         }
@@ -75,21 +89,25 @@ export function PresenterToolScreenContainer({ presenterToken }: { presenterToke
 
   // 失敗したときは画面を変えない。現在のスライドと経過時間は、サーバーが受け取ってから応答で替える
   async function changeSlide(slideNumber: number) {
+    const count = deliveryCounts.current.currentSlide;
     try {
       const result = await putCurrentSlide(presenterToken, slideNumber);
-      setCurrentSlide(result.currentSlide);
+      if (deliveryCounts.current.currentSlide === count) setCurrentSlide(result.currentSlide);
       setErrorMessage(null);
-    } catch {
+    } catch (error) {
+      console.error(error);
       setErrorMessage("スライドを切り替えられませんでした");
     }
   }
 
   async function changeTimer(request: typeof startTimer, failedMessage: string) {
+    const count = deliveryCounts.current.timer;
     try {
       const timer = await request(presenterToken);
-      setTimerStartedAt(timer.startedAt);
+      if (deliveryCounts.current.timer === count) setTimerStartedAt(timer.startedAt);
       setErrorMessage(null);
-    } catch {
+    } catch (error) {
+      console.error(error);
       setErrorMessage(failedMessage);
     }
   }
