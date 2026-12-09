@@ -10,12 +10,11 @@ function positionStyle({ position }: Exclamation) {
   return { left: `${position.x * 100}%`, top: `${position.y * 100}%` };
 }
 
-// TODO: 「○」の色は種類ごとに変えるかが md にない。決まるまではフレームのとおり1色で出す
 function Marker({ exclamation }: { exclamation: Exclamation }) {
   return (
     <span
-      className={`absolute size-4 -translate-1/2 rounded-full bg-primary ${SHADOW}`}
-      style={positionStyle(exclamation)}
+      className={`absolute size-4 -translate-1/2 rounded-full ${SHADOW}`}
+      style={{ ...positionStyle(exclamation), backgroundColor: kindOf(exclamation.kind).color }}
     />
   );
 }
@@ -31,7 +30,7 @@ function Callout({ exclamation }: { exclamation: Exclamation }) {
     >
       <div className="flex shrink-0 flex-col items-center gap-2.5">
         <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt={kind.name} className="size-15" />
-        <span className="size-4 rounded-full bg-primary" />
+        <span className="size-4 rounded-full" style={{ backgroundColor: kind.color }} />
       </div>
       {/* TODO: 文章のない「！」を押したときの見た目は md にない。決まるまではアイコンだけを出す */}
       {exclamation.text !== null && (
