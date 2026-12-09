@@ -1,9 +1,7 @@
 import { USERNAME_MAX_LENGTH } from "@shared/limits";
 import { useState, type ReactNode } from "react";
 
-export type StartScreenProps =
-  | { view: "form"; onJoin: (username: string) => void }
-  | { view: "waiting" };
+type StartScreenProps = { view: "form"; onJoin: (username: string) => void } | { view: "waiting" };
 
 export function StartScreen(props: StartScreenProps) {
   return (
@@ -15,7 +13,7 @@ export function StartScreen(props: StartScreenProps) {
 }
 
 function ExclamationBackdrop() {
-  // デザインのフレーム（1440×900）での位置を、画面の中央からの距離に直してある。画面の大きさが変わっても、カードとの位置の関係が変わらない
+  // デザインのフレーム（1440×900）での位置を、画面の中央からの距離に直してある
   return (
     <svg
       aria-hidden="true"
@@ -44,9 +42,9 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
 
   return (
     <Card className="gap-12 rounded-[20px]">
-      {/* TODO: デザインのフレームの見出しが仮の「Service Title」なので、サービス名が決まったら差し替える */}
+      {/* TODO: サービス名が決まったら、仮の見出しを差し替える */}
       <h1 className="text-[40px] font-bold text-black">Service Title</h1>
-      {/* 入力欄で Enter を押したときの送信は、form の暗黙の送信に任せる。日本語の変換を確定する Enter では送信されない */}
+      {/* Enter での送信は form に任せる（日本語の変換を確定する Enter では送信されない） */}
       <form
         className="flex w-full flex-col items-center gap-12"
         onSubmit={(event) => {

@@ -11,8 +11,7 @@
   --color-primary: #ff2d42;
   --color-secondary: #1b9cf2;
 
-  /* スタート画面の背景。「色」の md になく、スタート画面のデザインのフレームにある。Figma での名前は「base」
-     --color-base にすると、Tailwind の text-base が文字サイズではなくこの色を出すようになるので、-bg を付ける */
+  /* Figma での名前は「base」（--color-base だと text-base が文字サイズではなく色を出すので -bg を付ける） */
   --color-base-bg: #3e3d45;
 
   /* light は発表準備画面・振り返り画面・スタート画面のカード、dark は発表ツール画面・コメント画面で使う */
@@ -21,7 +20,7 @@
   /* Figma での名前は、light-border が「line」、light-text-muted が「text/help」 */
   --color-light-border: #c4c4c4;
   --color-light-text-muted: #7f7f7f;
-  /* 「色」の md になく、スタート画面のデザインのフレームにある。Figma での名前は「text/input_example」 */
+  /* Figma での名前は「text/input_example」 */
   --color-light-text-placeholder: #b0b0b0;
   --color-dark-bg: #1e1e1e;
   --color-dark-text: #eeeeee;

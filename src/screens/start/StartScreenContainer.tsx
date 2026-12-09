@@ -1,22 +1,17 @@
-import type { PresentationState } from "@shared/presentation";
 import { useState } from "react";
-import { readJoinRecord, saveJoinRecord, type JoinRecord } from "./join-record";
+import { readJoinRecord, saveJoinRecord } from "./join-record";
 import { StartScreen } from "./StartScreen";
 
-type StartScreenContainerProps = {
+// 終了した発表はルートが閲覧専用のコメント画面を出すので、state に終了は来ない
+// TODO: 参加リンクのルートに組み込み、サーバーから取った発表の状態を渡す
+export function StartScreenContainer({
+  joinCode,
+  state,
+}: {
   joinCode: string;
-  // 終了した発表は、ルートが閲覧専用のコメント画面を出すので、この画面には来ない
-  // TODO(#131): 参加リンクのルートに組み込み、サーバーから取った発表の状態を渡す
-  state: Exclude<PresentationState, "ended">;
-};
-
-export function StartScreenContainer({ joinCode, state }: StartScreenContainerProps) {
-  // 別の発表に替わったとき、参加の記録を読み直し、入力欄を空から始めるために作り直す
-  return <JoinFlow key={joinCode} joinCode={joinCode} state={state} />;
-}
-
-function JoinFlow({ joinCode, state }: StartScreenContainerProps) {
-  const [record, setRecord] = useState<JoinRecord | null>(() => readJoinRecord(joinCode));
+  state: "preparing" | "presenting";
+}) {
+  const [record, setRecord] = useState(() => readJoinRecord(joinCode));
 
   if (record === null) {
     return (
@@ -34,7 +29,7 @@ function JoinFlow({ joinCode, state }: StartScreenContainerProps) {
   return <CommentScreenPlaceholder username={record.username} />;
 }
 
-// TODO(#93): コメント画面に差し替える。ユーザーネームは空のまま参加すると空の文字列になる
+// TODO: コメント画面に差し替える
 function CommentScreenPlaceholder({ username }: { username: string }) {
   return (
     <main className="min-h-dvh bg-light-bg p-4 text-light-text">

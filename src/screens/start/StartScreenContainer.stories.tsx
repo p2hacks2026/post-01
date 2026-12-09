@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StartScreenContainer } from "./StartScreenContainer";
 
-// Controls で state と joinCode を変えて、出し分けを確かめる。参加の記録は localStorage に残る
+// Controls で state を変えて出し分けを確かめる（参加の記録は localStorage に残る）
 const meta = {
   component: StartScreenContainer,
   parameters: { layout: "fullscreen" },
