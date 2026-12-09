@@ -7,7 +7,8 @@ export type ImportError =
   | "too-large"
   | "unsupported-browser"
   | "failed"
-  | "upload-failed";
+  | "upload-failed"
+  | "names-save-failed";
 
 const PDF_MAX_MEGABYTES = PDF_MAX_BYTES / 1024 / 1024;
 
@@ -17,6 +18,7 @@ const IMPORT_ERROR_MESSAGES: Record<ImportError, string> = {
   "unsupported-browser": "このブラウザでは PDF を取り込めません",
   failed: "PDF を取り込めませんでした。もう一度お試しください",
   "upload-failed": "スライドの画像を送信できませんでした",
+  "names-save-failed": "スライドタイトルとユーザーネームを保存できませんでした",
 };
 
 export function PdfDropZone({
@@ -76,7 +78,7 @@ export function PdfDropZone({
                 className="font-bold text-primary underline"
                 onClick={onRetryUpload}
               >
-                画像の送信を再試行
+                {importError === "names-save-failed" ? "保存を再試行" : "画像の送信を再試行"}
               </button>
             )}
           </div>

@@ -13,3 +13,7 @@ export type ExclamationKind = (typeof EXCLAMATION_KINDS)[number];
 export type ExclamationKindId = ExclamationKind["id"];
 
 export const EXCLAMATION_KIND_IDS = EXCLAMATION_KINDS.map((kind) => kind.id);
+
+export function getExclamationKind(id: ExclamationKindId): ExclamationKind {
+  return EXCLAMATION_KINDS.find((kind) => kind.id === id)!;
+}
