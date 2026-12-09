@@ -11,7 +11,7 @@ function clampLeftColumnWidth(width: number) {
   return Math.min(LEFT_COLUMN_MAX_WIDTH, Math.max(LEFT_COLUMN_MIN_WIDTH, width));
 }
 
-export type Slide = { imageUrl: string; script: string };
+export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
 
 // slides がないときは PDF を取り込む前、あるときは準備中の発表として描く
 export type PresentationSetupScreenProps =
@@ -50,7 +50,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
     const selectedSlide = slides[selectedIndex];
     slideList = (
       <SlideList
-        imageUrls={slides.map((slide) => slide.imageUrl)}
+        thumbnailUrls={slides.map((slide) => slide.thumbnailUrl)}
         selectedIndex={selectedIndex}
         onSelect={setSelectedIndex}
       />

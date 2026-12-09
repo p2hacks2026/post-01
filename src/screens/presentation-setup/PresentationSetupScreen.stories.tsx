@@ -9,12 +9,16 @@ import {
 
 // 本物のスライドの画像は R2 にある WebP。stories では番号を書いた SVG で代える
 function mockSlides(count: number): Slide[] {
-  return Array.from({ length: count }, (_, index) => ({
-    imageUrl: `data:image/svg+xml,${encodeURIComponent(
+  return Array.from({ length: count }, (_, index) => {
+    const imageUrl = `data:image/svg+xml,${encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#d9d9d9"/><text x="800" y="480" font-size="120" text-anchor="middle" fill="#4b4b4b">スライド ${index + 1}</text></svg>`,
-    )}`,
-    script: index === 0 ? "" : `スライド ${index + 1} の台本です。\n改行もできます。`,
-  }));
+    )}`;
+    return {
+      thumbnailUrl: imageUrl,
+      imageUrl,
+      script: index === 0 ? "" : `スライド ${index + 1} の台本です。\n改行もできます。`,
+    };
+  });
 }
 
 // 台本を書き換えたら slides も書き換え、入力した文字が入力欄に残るようにする。
