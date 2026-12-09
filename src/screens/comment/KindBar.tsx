@@ -27,20 +27,15 @@ export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
             aria-pressed={selected}
             disabled={disabled}
             onClick={() => onSelect(kind.id)}
-            className={
-              selected
-                ? `flex min-w-px flex-1 flex-col items-center gap-[7px] ${corners} bg-base-bg px-1 pt-[7px] pb-0.5`
-                : "flex h-14 w-12 shrink-0 items-start justify-center rounded-[14px] p-1"
-            }
+            // 選択が変わってもアイコンが動かないよう、どのボタンも同じ大きさにし、点の場所も取っておく
+            className={`flex min-w-px flex-1 flex-col items-center gap-[7px] px-1 pt-[7px] pb-0.5 ${corners} ${selected ? "bg-base-bg" : ""}`}
           >
             <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt="" className="size-10" />
-            {selected && (
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full"
-                style={{ backgroundColor: kind.color }}
-              />
-            )}
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full"
+              style={selected ? { backgroundColor: kind.color } : undefined}
+            />
           </button>
         );
       })}
