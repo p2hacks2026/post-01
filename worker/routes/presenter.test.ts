@@ -179,6 +179,58 @@ test("WebP でない画像を送ったとき415で unsupported_file_type を返�
   expect(await res.json()).toEqual({ error: "unsupported_file_type" });
 });
 
+test.each(["/start", "/end"])(
+  "参加リンクの文字列で %s を呼んだとき404で presentation_not_found を返して Durable Object を作らない",
+  async (path) => {
+    const { joinCode } = await create();
+    const before = await durableObjectIds();
+
+    const res = await exports.default.fetch(url(joinCode, path), { method: "POST" });
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "presentation_not_found" });
+    expect(await durableObjectIds()).toEqual(before);
+  },
+);
+
+test("準備中の発表を開始したとき200で発表中と1枚目を返す", async () => {
+  const { presenterToken } = await create();
+
+  const res = await exports.default.fetch(url(presenterToken, "/start"), { method: "POST" });
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ state: "presenting", currentSlide: 1 });
+});
+
+test("開始した発表をもう一度開始したとき409で invalid_state を返す", async () => {
+  const { presenterToken } = await create();
+  await exports.default.fetch(url(presenterToken, "/start"), { method: "POST" });
+
+  const res = await exports.default.fetch(url(presenterToken, "/start"), { method: "POST" });
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+});
+
+test("発表中の発表を終了したとき200で終了と最後に出していたスライドを返す", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 3, maxShownSlide: 3 });
+
+  const res = await exports.default.fetch(url(presenterToken, "/end"), { method: "POST" });
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ state: "ended", currentSlide: 3 });
+});
+
+test("準備中の発表を終了したとき409で invalid_state を返す", async () => {
+  const { presenterToken } = await create();
+
+  const res = await exports.default.fetch(url(presenterToken, "/end"), { method: "POST" });
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+});
+
 test("参加リンクの文字列でつなごうとしたとき404を返して Durable Object を作らない", async () => {
   const { joinCode } = await create();
   const before = await durableObjectIds();
