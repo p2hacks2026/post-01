@@ -40,7 +40,7 @@ function ByState({
           <ConnectionLostNotice status={status} />
           <PresentationSetupScreenContainer
             presenterToken={presenterToken}
-            slides={presentation.slides}
+            presentation={presentation}
           />
         </>
       );
