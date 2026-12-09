@@ -1,6 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
-import { EXCLAMATION_KIND_CHARACTERS } from "../../features/exclamation/kind-characters";
+import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 
 // #63 が現在のスライドだけを新着順に選び、起点と送信時刻から「分:秒」か「開始前」を渡す。
 export type RecentExclamation = Pick<Exclamation, "id" | "kind" | "text" | "username"> & {
@@ -22,7 +22,7 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
           return (
             <li key={item.id} className="flex items-center gap-3">
               <img
-                src={EXCLAMATION_KIND_CHARACTERS[kind.id]}
+                src={EXCLAMATION_KIND_ICONS[kind.id]}
                 alt={kind.name}
                 title={kind.name}
                 className="size-9 shrink-0"

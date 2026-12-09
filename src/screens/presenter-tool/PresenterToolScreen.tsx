@@ -45,10 +45,11 @@ export function PresenterToolScreen({
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing)
       return;
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== " ") return;
-    // フォーカス中のボタンに Space が届く前に止める。メニュー・確認中は背後のスライドも動かさない。
+    // フォーカス中のボタンに Space が届く前に止める。メニュー・確認中は止めず、背後のスライドも動かさない。
+    if (overlayOpen) return;
     event.preventDefault();
     event.stopPropagation();
-    if (event.type === "keydown" && !overlayOpen) {
+    if (event.type === "keydown") {
       if (event.key === "ArrowLeft") previousSlide?.();
       else nextSlide?.();
     }
