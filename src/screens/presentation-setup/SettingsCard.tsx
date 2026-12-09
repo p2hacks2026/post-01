@@ -21,9 +21,11 @@ export function SettingsCard({
   const [error, setError] = useState<string>();
 
   async function save(form: FormData) {
+    const presentationName = form.get("presentationName");
+    const presenterName = form.get("presenterName");
     const newNames = {
-      presentationName: String(form.get("presentationName")).trim(),
-      presenterName: String(form.get("presenterName")).trim(),
+      presentationName: typeof presentationName === "string" ? presentationName.trim() : "",
+      presenterName: typeof presenterName === "string" ? presenterName.trim() : "",
     };
     if (presentationNameRequired && newNames.presentationName === "") {
       setError("スライドタイトルを入力してください");
