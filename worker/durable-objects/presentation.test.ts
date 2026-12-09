@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
 import type { Presentation } from "./presentation";
-import { createTestPresentation } from "../test-helpers";
+import { createTestPresentation, saveTestProgress } from "../test-helpers";
 
 const message: ServerMessage = { type: "current_slide_changed", currentSlide: 2 };
 const another: ServerMessage = { type: "current_slide_changed", currentSlide: 3 };
@@ -41,12 +41,6 @@ async function setUp() {
   return { id, stub: env.PRESENTATION.getByName(id), presenter, screen, join };
 }
 
-function saveProgress(id: string, value: object) {
-  return runInDurableObject(env.PRESENTATION.getByName(id), (_, state) => {
-    state.storage.sql.exec("INSERT INTO progress (id, value) VALUES (1, ?)", JSON.stringify(value));
-  });
-}
-
 test("値がまだ保存されていない発表につないだとき準備中の snapshot が届く", async () => {
   const { presenterToken, joinCode } = await createTestPresentation(createDb(env.DB));
 
@@ -63,7 +57,7 @@ test("値がまだ保存されていない発表につないだとき準備中�
 
 test("値が保存されている発表につないだとき表の状態と現在のスライドの snapshot が届く", async () => {
   const { id, joinCode } = await createTestPresentation(createDb(env.DB));
-  await saveProgress(id, {
+  await saveTestProgress(id, {
     state: "presenting",
     currentSlide: 3,
     maxShownSlide: 4,
@@ -91,7 +85,7 @@ test("値がまだ保存されていないとき getProgress は準備中の既�
 
 test("保存した JSON にないキーを getProgress は既定値で補う", async () => {
   const { id } = await createTestPresentation(createDb(env.DB));
-  await saveProgress(id, { state: "ended", currentSlide: 5 });
+  await saveTestProgress(id, { state: "ended", currentSlide: 5 });
 
   expect(await env.PRESENTATION.getByName(id).getProgress()).toEqual({
     state: "ended",
@@ -140,7 +134,7 @@ test("画面が種類のヘッダーを送ってもルートが決めた種類�
 
 test("Hibernation のあとも接続の種類と保存した値が残る", async () => {
   const { id, stub, presenter, screen, join } = await setUp();
-  await saveProgress(id, { state: "presenting", currentSlide: 2 });
+  await saveTestProgress(id, { state: "presenting", currentSlide: 2 });
 
   await evictDurableObject(stub);
   await stub.broadcast(message, ["screen"]);

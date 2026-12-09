@@ -11,6 +11,7 @@ export type PresenterSlide = Slide & { script: string };
 
 export type PresenterPresentation = PresentationProgress & {
   joinCode: string;
+  pdfFilename: string;
   slides: PresenterSlide[];
 };
 
@@ -18,7 +19,8 @@ export type ScreenPresentation = PresentationProgress & { slides: Slide[] };
 
 export type AudiencePresentation = PresentationProgress & {
   slides: Slide[];
-  shownSlides: number[];
+  // 発表者が出した中で最大のスライド番号で、準備中は0
+  maxShownSlide: number;
 };
 
 export type CreatedPresentation = { presenterToken: string; joinCode: string };
