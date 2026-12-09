@@ -137,8 +137,8 @@ describe("openConnection", () => {
     const { messages, latest } = setup();
     latest().open();
     latest().receive("not json");
-    latest().receive(JSON.stringify({ type: "connected" }));
-    expect(messages).toEqual([{ type: "connected" }]);
+    latest().receive(JSON.stringify({ type: "current_slide_changed", currentSlide: 1 }));
+    expect(messages).toEqual([{ type: "current_slide_changed", currentSlide: 1 }]);
   });
 
   test("閉じたとき接続を閉じ、そのあと切れてもつなぎ直さない", () => {
