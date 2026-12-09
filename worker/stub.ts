@@ -1,4 +1,5 @@
 import type { PresentationProgress, PresentationState, Slide } from "@shared/presentation";
+import { stubImagesBase64 } from "./stub-images";
 
 // 仮の応答に使う値で、各ルートを実装するときに D1 と R2 の読み書きに置き換える
 
@@ -24,7 +25,8 @@ export function stubPresentation(state: PresentationState = "preparing"): StubPr
   return { slides, scripts, state, currentSlide: 1, shownSlides: [1] };
 }
 
-export const stubImage = Uint8Array.from(
-  atob("UklGRh4AAABXRUJQVlA4TBEAAAAvDwACAAdQ4hKXuP+BiOh/AAA="),
-  (char) => char.charCodeAt(0),
-);
+export function stubImage(key: string) {
+  const base64 = stubImagesBase64.get(key.slice(STUB_IMAGE_KEY_PREFIX.length));
+  if (base64 === undefined) return undefined;
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}

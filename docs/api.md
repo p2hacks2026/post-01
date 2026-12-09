@@ -93,7 +93,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 | メソッドとパス | すること | 入力 | 成功 | 失敗 |
 | --- | --- | --- | --- | --- |
-| `GET /api/slide-images/<キー>` | スライドの画像を返す | なし | 200、`Content-Type` は `image/webp` | 404 `slide_image_not_found` |
+| `GET /api/slide-images/<キー>` | スライドの画像を返す | なし | 200、`Content-Type` は `image/webp`、`Cache-Control` は `private, max-age=31536000, immutable` | 404 `slide_image_not_found`、`Cache-Control` は `no-store` |
 
 - 画面は発表を引いたときの応答に入っている URL をそのまま使う。画面で URL を組み立てない（[040](adr/040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）
 - `<キー>` の形は [データの置き場所と構造](data.md) の「R2」にある
