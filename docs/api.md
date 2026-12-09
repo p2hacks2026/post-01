@@ -209,4 +209,6 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 画面は、発表の状態と現在のスライドをこのメッセージだけで変える。値を変える操作の HTTP の応答は、成否を画面に出すことにだけ使う（[047](adr/047-update-screens-only-from-websocket-messages.md)）。
 
+経過時間の表示は、`GET /api/presenter/:presenterToken/timer` の応答と `timer_changed` で変える。経過時間を始める操作と0:00に戻す操作の応答は、成否を画面に出すことにだけ使う（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。
+
 いまの Durable Object が送るのは、つないだ直後の `snapshot` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。

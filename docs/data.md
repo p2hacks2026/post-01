@@ -244,6 +244,7 @@ sequenceDiagram
 | 終了する | | `state` を書く | |
 | スライドを切り替える | `page_count` を読む | `currentSlide`、`maxShownSlide` を書く | |
 | 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
+| 経過時間の状態を取る | | `timerStartedAt` を読む | |
 | 「！」を送る | `page_count` を読み、`exclamations` に書く | 発表中かを読む。配信する | |
 | 「！」の一覧を返す | `exclamations` を読む | `startedAt`、`timerStartedAt` を読む | |
 | スライドの画像を返す | | 呼ばない | `slides/` から読む |
