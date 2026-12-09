@@ -139,8 +139,8 @@ CREATE TABLE IF NOT EXISTS progress (
 | 開始する | 準備中である | `state`、`currentSlide`（1にする）、`maxShownSlide`（1にする）、`startedAt` | `state_changed` |
 | 終了する | 発表中である | `state` | `state_changed` |
 | スライドを切り替える | 発表中で、切り替える先がスライドの枚数以下である | `currentSlide`、`maxShownSlide` | `current_slide_changed` |
-| 経過時間を始める | 発表中である | `timerStartedAt` | 経過時間が変わったことを知らせるメッセージ |
-| 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | 経過時間が変わったことを知らせるメッセージ |
+| 経過時間を始める | 発表中である | `timerStartedAt` | `timer_changed` |
+| 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | `timer_changed` |
 
 「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。
 
