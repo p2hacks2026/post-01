@@ -14,6 +14,8 @@ export type CommentState = {
 
 export type CommentAction =
   | { type: "slidePressed"; position: SlidePosition }
+  // スライドの外（画面の余白）を押したとき。種類のバーを押したときは送らない
+  | { type: "outsidePressed" }
   | { type: "exclamationPressed"; exclamation: Exclamation }
   | { type: "sendStarted" }
   | { type: "sendSucceeded"; exclamation: Exclamation }
@@ -34,6 +36,9 @@ export function commentReducer(state: CommentState, action: CommentAction): Comm
         ...state,
         draft: { position: action.position, status: "editing" },
       };
+    case "outsidePressed":
+      if (state.draft?.status === "sending") return state;
+      return { ...state, draft: null, pinnedId: null };
     case "exclamationPressed":
       if (state.draft?.status === "sending") return state;
       if (state.draft !== null) return { ...state, draft: null };

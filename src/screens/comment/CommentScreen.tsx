@@ -19,7 +19,8 @@ type Props = {
   exclamations: Exclamation[];
   // 送った「！」で解決し、失敗したら reject する。解決するまで、入力の枠と種類のバーを操作できない
   onSend: (input: ExclamationInput) => Promise<Exclamation>;
-  // 入力の枠を出したときと閉じたときに呼ぶ。枠が出ている間は、呼ぶ側が slideImageUrl を切り替えない
+  // 入力の枠が出ているかどうかを、画面を開いたときと開閉したときに呼ぶ。開いたときは false で呼ぶので、同じ値が続くことがある。
+  // 枠が出ている間は、呼ぶ側が slideImageUrl を切り替えない
   onInputOpenChange: (open: boolean) => void;
 };
 
@@ -64,7 +65,19 @@ export function CommentScreen({ slideImageUrl, exclamations, onSend, onInputOpen
       : [...exclamations, justSent];
 
   return (
-    <main className="flex h-dvh items-center justify-center overflow-hidden bg-dark-bg p-6 text-dark-text">
+    // 押した要素が main かスライドと種類のバーを囲む div のときだけ、スライドの外の余白を押したことにする
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <main
+      className="flex h-dvh items-center justify-center overflow-hidden bg-dark-bg p-6 text-dark-text"
+      onClick={(event) => {
+        if (
+          event.target === event.currentTarget ||
+          event.target === event.currentTarget.firstChild
+        ) {
+          dispatch({ type: "outsidePressed" });
+        }
+      }}
+    >
       {/*
         スライドの幅は、画面の幅、max-w-5xl、画面の高さから決まる幅のうち一番狭いものにする。
         10rem は上下の p-6、スライドと種類のバーの間の gap-12、種類のバーの h-16 を足した高さで、これらを変えたら合わせる

@@ -6,7 +6,8 @@ const PANEL_FROM_DOT = 50;
 export type MarkerPlacement = {
   // 点の上にアイコンを出すと画面の上端からはみ出すときは、点の下に出す
   iconBelow: boolean;
-  // 吹き出しと入力欄をアイコンの右に出すと画面の右端からはみ出すときは、左に出す
+  // 吹き出しと入力欄をアイコンの右に出すと画面の右端からはみ出すときは、左に出す。
+  // 左もはみ出すとき（狭い画面）は、はみ出しが少ない側に出す
   panelLeft: boolean;
 };
 
@@ -16,8 +17,9 @@ export function placeMarker(
   panelWidth: number,
   viewportWidth: number,
 ): MarkerPlacement {
+  const rightOverflow = dot.x + PANEL_FROM_DOT + panelWidth - viewportWidth;
   return {
     iconBelow: dot.y < ICON_TOP_FROM_DOT,
-    panelLeft: dot.x + PANEL_FROM_DOT + panelWidth > viewportWidth,
+    panelLeft: rightOverflow > 0 && dot.x - PANEL_FROM_DOT - panelWidth > -rightOverflow,
   };
 }

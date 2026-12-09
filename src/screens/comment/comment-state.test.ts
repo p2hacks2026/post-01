@@ -39,6 +39,16 @@ test("送信の結果を待っている間は、スライドを押しても枠�
   expect(commentReducer(sending, { type: "slidePressed", position })).toBe(sending);
 });
 
+test("スライドの外を押すと、入力の枠と押して出した吹き出しを閉じる", () => {
+  const next = commentReducer({ ...withDraft, pinnedId: "a" }, { type: "outsidePressed" });
+  expect(next.draft).toBeNull();
+  expect(next.pinnedId).toBeNull();
+});
+
+test("送信の結果を待っている間は、スライドの外を押しても枠を閉じない", () => {
+  expect(commentReducer(sending, { type: "outsidePressed" })).toBe(sending);
+});
+
 test("文章のある「！」を押すと、その吹き出しを出す", () => {
   expect(
     commentReducer(initialCommentState, {

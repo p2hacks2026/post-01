@@ -9,6 +9,11 @@ test("右に出した入力欄が画面の右端から1pxはみ出すときは�
   expect(placeMarker({ x: 663, y: 400 }, 288, 1000).panelLeft).toBe(true);
 });
 
+test("左右どちらもはみ出すときは、はみ出しが少ない側に出す", () => {
+  expect(placeMarker({ x: 150, y: 400 }, 288, 375).panelLeft).toBe(false);
+  expect(placeMarker({ x: 250, y: 400 }, 288, 375).panelLeft).toBe(true);
+});
+
 test("吹き出しが短いときは、入力欄なら左に出す位置でも右に出す", () => {
   expect(placeMarker({ x: 800, y: 400 }, 120, 1000).panelLeft).toBe(false);
 });
