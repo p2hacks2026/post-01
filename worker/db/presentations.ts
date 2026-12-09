@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { generateJoinCode, normalizeJoinCode } from "@shared/join-code";
 import type { Db } from "./index";
 import { presentations } from "./schema";
@@ -16,6 +16,8 @@ const foundWithScripts = {
   pdfFilename: presentations.pdfFilename,
   scripts: presentations.scripts,
 };
+const foundForImport = { ...found, slidesCompletedAt: presentations.slidesCompletedAt };
+const slidesCompleted = isNotNull(presentations.slidesCompletedAt);
 
 type NewPresentation = { id: string; pdfFilename: string; pageCount: number };
 
@@ -51,7 +53,7 @@ export async function findPresentationByJoinCode(db: Db, input: string) {
   const rows = await db
     .select(found)
     .from(presentations)
-    .where(eq(presentations.joinCode, joinCode));
+    .where(and(eq(presentations.joinCode, joinCode), slidesCompleted));
   return rows[0];
 }
 
@@ -60,7 +62,7 @@ export async function findPresentationByPresenterToken(db: Db, presenterToken: s
   const rows = await db
     .select(found)
     .from(presentations)
-    .where(eq(presentations.presenterTokenHash, presenterTokenHash));
+    .where(and(eq(presentations.presenterTokenHash, presenterTokenHash), slidesCompleted));
   return rows[0];
 }
 
@@ -69,8 +71,25 @@ export async function findPresentationWithScriptsByPresenterToken(db: Db, presen
   const rows = await db
     .select(foundWithScripts)
     .from(presentations)
+    .where(and(eq(presentations.presenterTokenHash, presenterTokenHash), slidesCompleted));
+  return rows[0];
+}
+
+// 画像を取り込むルートだけが、画像がそろう前の発表も引く
+export async function findPresentationForImportByPresenterToken(db: Db, presenterToken: string) {
+  const presenterTokenHash = await hashPresenterToken(presenterToken);
+  const rows = await db
+    .select(foundForImport)
+    .from(presentations)
     .where(eq(presentations.presenterTokenHash, presenterTokenHash));
   return rows[0];
+}
+
+export async function completeSlides(db: Db, id: string) {
+  await db
+    .update(presentations)
+    .set({ slidesCompletedAt: new Date() })
+    .where(and(eq(presentations.id, id), isNull(presentations.slidesCompletedAt)));
 }
 
 export async function saveScript(db: Db, id: string, slideNumber: number, script: string) {

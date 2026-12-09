@@ -1,11 +1,14 @@
 import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
+import { SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
 import type { PresenterPresentation } from "@shared/presentation";
 import { createDb } from "../db";
 import { presentations } from "../db/schema";
+import app from "../index";
 import { createTestPresentation, saveTestProgress } from "../test-helpers";
+import { SLIDE_IMAGES_BODY_MAX_BYTES } from "../validators";
 
 const url = (token: string, path = "") => `http://example.com/api/presenter/${token}${path}`;
 const upgrade = { headers: { Upgrade: "websocket" } };
@@ -18,6 +21,10 @@ function put(token: string, path: string, body: unknown) {
     body: JSON.stringify(body),
   });
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 async function scripts(token: string) {
   const res = await exports.default.fetch(url(token));
@@ -254,19 +261,260 @@ test("参加リンクの文字列でスライドを切り替えたとき404で p
   expect((await env.PRESENTATION.getByName(id).getProgress()).currentSlide).toBe(1);
 });
 
-test("WebP でない画像を送ったとき415で unsupported_file_type を返す", async () => {
-  const { presenterToken } = await create();
-  const body = new FormData();
-  body.set("thumbnail", new File(["a"], "1.webp", { type: "image/webp" }));
-  body.set("image", new File(["a"], "1.png", { type: "image/png" }));
+const RIFF_WEBP = { riff: [0x52, 0x49, 0x46, 0x46], webp: [0x57, 0x45, 0x42, 0x50] };
 
-  const res = await exports.default.fetch(url(presenterToken, "/slides/1/images"), {
+function webpBytes(size = 16) {
+  const bytes = new Uint8Array(size);
+  bytes.set(RIFF_WEBP.riff, 0);
+  bytes.set(RIFF_WEBP.webp, 8);
+  for (let i = 12; i < size; i++) bytes[i] = i % 251;
+  return bytes;
+}
+
+const webpFile = (bytes = webpBytes(), type = "image/webp") =>
+  new File([bytes], "slide.webp", { type });
+
+// 本文の長さが決まった形で送る
+async function imagesInit(files: { thumbnail?: File; image?: File }) {
+  const form = new FormData();
+  if (files.thumbnail) form.set("thumbnail", files.thumbnail);
+  if (files.image) form.set("image", files.image);
+  const request = new Request("http://example.com", { method: "PUT", body: form });
+  const body = await request.arrayBuffer();
+  return {
     method: "PUT",
+    headers: {
+      "Content-Type": request.headers.get("Content-Type") ?? "",
+      "Content-Length": String(body.byteLength),
+    },
     body,
+  };
+}
+
+async function putImages(
+  token: string,
+  slideNumber: number | string,
+  files: { thumbnail?: File; image?: File } = { thumbnail: webpFile(), image: webpFile() },
+) {
+  return exports.default.fetch(
+    url(token, `/slides/${slideNumber}/images`),
+    await imagesInit(files),
+  );
+}
+
+const createImporting = (pageCount = 2) =>
+  createTestPresentation(createDb(env.DB), { pageCount, slidesCompleted: false });
+
+async function storedKeys(joinCode: string) {
+  const listed = await env.BUCKET.list({ prefix: `slides/${joinCode}/` });
+  return listed.objects.map((object) => object.key).sort();
+}
+
+test("画像がそろう前の発表に2枚を送ったとき204を返し、決まったキーに WebP として保存する", async () => {
+  const { presenterToken, joinCode } = await createImporting();
+  const thumbnail = webpBytes(20);
+  const image = webpBytes(40);
+
+  const res = await putImages(presenterToken, 2, {
+    thumbnail: webpFile(thumbnail),
+    image: webpFile(image),
+  });
+
+  expect(res.status).toBe(204);
+  const savedThumbnail = await env.BUCKET.get(`slides/${joinCode}/2/thumbnail.webp`);
+  const savedImage = await env.BUCKET.get(`slides/${joinCode}/2/image.webp`);
+  expect(savedThumbnail?.httpMetadata?.contentType).toBe("image/webp");
+  expect(new Uint8Array((await savedThumbnail?.arrayBuffer()) ?? [])).toEqual(thumbnail);
+  expect(savedImage?.httpMetadata?.contentType).toBe("image/webp");
+  expect(new Uint8Array((await savedImage?.arrayBuffer()) ?? [])).toEqual(image);
+});
+
+test("同じスライドに2回送ったとき後に送った画像で上書きする", async () => {
+  const { presenterToken, joinCode } = await createImporting();
+  await putImages(presenterToken, 1, { thumbnail: webpFile(webpBytes(20)), image: webpFile() });
+
+  const res = await putImages(presenterToken, 1, {
+    thumbnail: webpFile(webpBytes(30)),
+    image: webpFile(),
+  });
+
+  expect(res.status).toBe(204);
+  const saved = await env.BUCKET.get(`slides/${joinCode}/1/thumbnail.webp`);
+  expect(new Uint8Array((await saved?.arrayBuffer()) ?? [])).toEqual(webpBytes(30));
+});
+
+test("形式を image/png と名乗る画像を送ったとき415を返して何も保存しない", async () => {
+  const { presenterToken, joinCode } = await createImporting();
+
+  const res = await putImages(presenterToken, 1, {
+    thumbnail: webpFile(),
+    image: webpFile(webpBytes(), "image/png"),
   });
 
   expect(res.status).toBe(415);
   expect(await res.json()).toEqual({ error: "unsupported_file_type" });
+  expect(await storedKeys(joinCode)).toEqual([]);
+});
+
+test("image/webp と名乗っても先頭が WebP でない画像を送ったとき415を返して何も保存しない", async () => {
+  const { presenterToken, joinCode } = await createImporting();
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+  const res = await putImages(presenterToken, 1, {
+    thumbnail: webpFile(png),
+    image: webpFile(),
+  });
+
+  expect(res.status).toBe(415);
+  expect(await res.json()).toEqual({ error: "unsupported_file_type" });
+  expect(await storedKeys(joinCode)).toEqual([]);
+});
+
+test("上限ちょうどの画像を送ったとき204を返す", async () => {
+  const { presenterToken } = await createImporting();
+
+  const res = await putImages(presenterToken, 1, {
+    thumbnail: webpFile(webpBytes(SLIDE_IMAGE_MAX_BYTES)),
+    image: webpFile(webpBytes(SLIDE_IMAGE_MAX_BYTES)),
+  });
+
+  expect(res.status).toBe(204);
+});
+
+test("上限を1バイト超えた画像を送ったとき413を返して何も保存しない", async () => {
+  const { presenterToken, joinCode } = await createImporting();
+
+  const res = await putImages(presenterToken, 1, {
+    thumbnail: webpFile(),
+    image: webpFile(webpBytes(SLIDE_IMAGE_MAX_BYTES + 1)),
+  });
+
+  expect(res.status).toBe(413);
+  expect(await res.json()).toEqual({ error: "file_too_large" });
+  expect(await storedKeys(joinCode)).toEqual([]);
+});
+
+test("Content-Length が2枚分の上限を超えているとき、本文を読まずに413を返す", async () => {
+  const { presenterToken } = await createImporting();
+  const init = await imagesInit({ thumbnail: webpFile(), image: webpFile() });
+
+  const res = await app.request(
+    `/api/presenter/${presenterToken}/slides/1/images`,
+    {
+      ...init,
+      headers: { ...init.headers, "Content-Length": String(SLIDE_IMAGES_BODY_MAX_BYTES + 1) },
+    },
+    env,
+  );
+
+  expect(res.status).toBe(413);
+  expect(await res.json()).toEqual({ error: "file_too_large" });
+});
+
+test("表示用の画像がないとき400で invalid_input を返す", async () => {
+  const { presenterToken } = await createImporting();
+
+  const res = await putImages(presenterToken, 1, { thumbnail: webpFile() });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("スライド番号がページ数を超えるときと0のとき404で slide_not_found を返す", async () => {
+  const { presenterToken } = await createImporting(2);
+
+  for (const slideNumber of [3, 0]) {
+    const res = await putImages(presenterToken, slideNumber);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "slide_not_found" });
+  }
+});
+
+test("画像がそろったあとの発表に送ったとき409で invalid_state を返して保存しない", async () => {
+  const { presenterToken, joinCode } = await create();
+
+  const res = await putImages(presenterToken, 1);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await storedKeys(joinCode)).toEqual([]);
+});
+
+test("参加リンクの文字列で画像を送ったとき404で presentation_not_found を返す", async () => {
+  const { joinCode } = await createImporting();
+
+  const res = await putImages(joinCode, 1);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+test("R2 への保存に失敗したとき500で internal_error を返す", async () => {
+  const { presenterToken } = await createImporting();
+  const brokenBucket = {
+    put() {
+      return Promise.reject(new Error("R2 unavailable"));
+    },
+  } as unknown as R2Bucket;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  const res = await app.request(
+    `/api/presenter/${presenterToken}/slides/1/images`,
+    await imagesInit({ thumbnail: webpFile(), image: webpFile() }),
+    { ...env, BUCKET: brokenBucket },
+  );
+
+  expect(res.status).toBe(500);
+  expect(await res.json()).toEqual({ error: "internal_error" });
+});
+
+test("全ページの画像を送ってから完了を送ると204を返し、3種類の URL で発表を引けるようになる", async () => {
+  const { presenterToken, joinCode } = await createImporting(2);
+  await putImages(presenterToken, 1);
+  await putImages(presenterToken, 2);
+
+  const res = await exports.default.fetch(url(presenterToken, "/slides/complete"), {
+    method: "POST",
+  });
+
+  expect(res.status).toBe(204);
+  expect((await exports.default.fetch(url(presenterToken))).status).toBe(200);
+  expect((await exports.default.fetch(`http://example.com/api/join/${joinCode}`)).status).toBe(200);
+  expect((await exports.default.fetch(`http://example.com/api/screen/${joinCode}`)).status).toBe(
+    200,
+  );
+});
+
+test("画像が1枚でも足りないとき完了は409を返し、発表は引けないままになる", async () => {
+  const { presenterToken } = await createImporting(2);
+  await putImages(presenterToken, 1);
+
+  const res = await exports.default.fetch(url(presenterToken, "/slides/complete"), {
+    method: "POST",
+  });
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect((await exports.default.fetch(url(presenterToken))).status).toBe(404);
+});
+
+test("画像がそろったあとの発表に完了を送ったとき204を返す", async () => {
+  const { presenterToken } = await create();
+
+  const res = await exports.default.fetch(url(presenterToken, "/slides/complete"), {
+    method: "POST",
+  });
+
+  expect(res.status).toBe(204);
+});
+
+test("参加リンクの文字列で完了を送ったとき404で presentation_not_found を返す", async () => {
+  const { joinCode } = await createImporting();
+
+  const res = await exports.default.fetch(url(joinCode, "/slides/complete"), { method: "POST" });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
 test.each(["/start", "/end"])(
