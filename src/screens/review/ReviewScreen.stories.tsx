@@ -1,0 +1,98 @@
+import type { Exclamation } from "@shared/exclamation";
+import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamation-kinds";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
+import { ReviewScreen, type ReviewSlide } from "./ReviewScreen";
+
+const STARTED_AT = new Date(2026, 11, 13, 12, 45).getTime();
+const ENDED_AT = new Date(2026, 11, 13, 12, 52).getTime();
+const TIME_ORIGIN = STARTED_AT + 30_000;
+
+const TEXTS = [
+  "プロセの完成度ではない",
+  "ガチで何を言っているの？？？",
+  "可愛くなれて嬉しいナ😍",
+  null,
+  "この視点はなかった！",
+  "スライドの右下の図がとても分かりやすくて、ここだけ何度も見返したくなりました。説明の順番も自然でした",
+];
+const USERNAMES = ["びっくりくん", "お兄さん", "おじさん", null];
+
+// 本物のスライドの画像は R2 にある WebP。stories では番号を書いた SVG で代える
+function slideImage(slideNumber: number) {
+  return `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#f1f1f1"/><text x="800" y="480" font-size="120" text-anchor="middle" fill="#4b4b4b">スライド ${slideNumber}</text></svg>`,
+  )}`;
+}
+
+// 同じ引数からは同じ「！」を作る。1件目は起点より前に送った「！」にする
+function mockExclamations(slideNumber: number, count: number): Exclamation[] {
+  return Array.from({ length: count }, (_, index) => {
+    const seed = slideNumber * 31 + index * 7;
+    return {
+      id: `${slideNumber}-${index}`,
+      slideNumber,
+      position: { x: ((seed * 13) % 90) / 100 + 0.05, y: ((seed * 29) % 80) / 100 + 0.1 },
+      kind: EXCLAMATION_KIND_IDS[seed % EXCLAMATION_KIND_IDS.length] ?? "wa",
+      text: TEXTS[seed % TEXTS.length] ?? null,
+      username: USERNAMES[seed % USERNAMES.length] ?? null,
+      sentAt: TIME_ORIGIN + (slideNumber - 1) * 45_000 + index * 4_000 - (index === 0 ? 40_000 : 0),
+    };
+  });
+}
+
+function mockSlides(exclamationCounts: readonly number[]): ReviewSlide[] {
+  return exclamationCounts.map((count, index) => {
+    const image = slideImage(index + 1);
+    return {
+      thumbnailUrl: image,
+      imageUrl: image,
+      exclamations: mockExclamations(index + 1, count),
+    };
+  });
+}
+
+function countByKind(slides: readonly ReviewSlide[]) {
+  const counts = Object.fromEntries(EXCLAMATION_KIND_IDS.map((id) => [id, 0])) as Record<
+    ExclamationKindId,
+    number
+  >;
+  for (const exclamation of slides.flatMap((slide) => slide.exclamations)) {
+    counts[exclamation.kind] += 1;
+  }
+  return counts;
+}
+
+function argsFor(exclamationCounts: readonly number[]) {
+  const slides = mockSlides(exclamationCounts);
+  return {
+    presentationName: "P2HACKS2026",
+    presenterName: "FUtureNova",
+    startedAt: STARTED_AT,
+    endedAt: ENDED_AT,
+    slides,
+    timeOrigin: TIME_ORIGIN,
+    exclamationCounts: countByKind(slides),
+    exportHtmlDisabled: false,
+    onExportHtml: fn(),
+  };
+}
+
+const meta = {
+  component: ReviewScreen,
+  parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof ReviewScreen>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const NoExclamations: Story = { args: argsFor([0, 0, 0, 0]) };
+
+export const FewExclamations: Story = { args: argsFor([3, 0, 2, 1, 0, 4]) };
+
+export const ManyExclamations: Story = { args: argsFor(Array.from({ length: 12 }, () => 40)) };
+
+export const ExportHtmlDisabled: Story = {
+  args: { ...argsFor([3, 0, 2]), exportHtmlDisabled: true },
+};
