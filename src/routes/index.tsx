@@ -1,7 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Placeholder } from "../screens/presentation-switch/Placeholder";
+import { PresentationSetupScreenContainer } from "../screens/presentation-setup/PresentationSetupScreenContainer";
 
-// TODO: #81 で PresentationSetupScreenContainer に差し替える
-export const Route = createFileRoute("/")({
-  component: () => <Placeholder name="発表準備画面" />,
-});
+export const Route = createFileRoute("/")({ component: TopRoute });
+
+function TopRoute() {
+  const navigate = Route.useNavigate();
+  return (
+    <PresentationSetupScreenContainer
+      onCreated={(presenterToken) =>
+        navigate({ to: "/presenter/$presenterToken", params: { presenterToken } })
+      }
+    />
+  );
+}
