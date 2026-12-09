@@ -69,6 +69,10 @@ export const UnsupportedBrowser: Story = {
 
 export const ImportFailed: Story = { args: { ...beforeImportArgs, importError: "failed" } };
 
+export const UploadFailed: Story = {
+  args: { ...beforeImportArgs, importError: "upload-failed", onRetryUpload: fn() },
+};
+
 const preparedArgs = {
   slides: mockSlides(9),
   scriptSaveFailed: false,
@@ -89,3 +93,5 @@ export const ManySlides: Story = {
 export const ScriptSaveFailed: Story = {
   args: { ...preparedArgs, scriptSaveFailed: true },
 };
+
+export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };

@@ -20,10 +20,13 @@ export type PresentationSetupScreenProps =
       importing: boolean;
       importError?: ImportError;
       onFileSelect: (file: File) => void;
+      onRetryUpload?: () => void;
     }
   | {
       slides: readonly Slide[];
       scriptSaveFailed: boolean;
+      starting?: boolean;
+      startFailed?: boolean;
       onScriptChange: (slideIndex: number, script: string) => void;
       onStart: () => void;
     };
@@ -43,6 +46,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         importing={props.importing}
         importError={props.importError}
         onFileSelect={props.onFileSelect}
+        onRetryUpload={props.onRetryUpload}
       />
     );
   } else {
@@ -66,12 +70,13 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       <textarea
         aria-label={`スライド ${selectedIndex + 1} の台本`}
         value={selectedSlide.script}
+        readOnly={props.starting}
         onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
         className="size-full resize-none bg-transparent px-6 py-4 text-xl leading-snug font-bold tracking-wider text-[#4b4b4b]"
       />
     );
     scriptSaveFailed = props.scriptSaveFailed;
-    onStart = props.onStart;
+    onStart = props.starting ? undefined : props.onStart;
   }
 
   return (
@@ -123,6 +128,11 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
               {scriptSaveFailed && (
                 <p role="alert" className="text-sm font-bold text-primary">
                   台本を保存できませんでした
+                </p>
+              )}
+              {props.slides && props.startFailed && (
+                <p role="alert" className="text-sm font-bold text-primary">
+                  発表を開始できませんでした。もう一度お試しください
                 </p>
               )}
             </div>

@@ -2,7 +2,12 @@ import { PDF_MAX_BYTES } from "@shared/limits";
 import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
 import { useRef } from "react";
 
-export type ImportError = "not-pdf" | "too-large" | "unsupported-browser" | "failed";
+export type ImportError =
+  | "not-pdf"
+  | "too-large"
+  | "unsupported-browser"
+  | "failed"
+  | "upload-failed";
 
 const PDF_MAX_MEGABYTES = PDF_MAX_BYTES / 1024 / 1024;
 
@@ -11,16 +16,19 @@ const IMPORT_ERROR_MESSAGES: Record<ImportError, string> = {
   "too-large": `${PDF_MAX_MEGABYTES}MB 以下の PDF を選んでください`,
   "unsupported-browser": "このブラウザでは PDF を取り込めません",
   failed: "PDF を取り込めませんでした。もう一度お試しください",
+  "upload-failed": "スライドの画像を送信できませんでした",
 };
 
 export function PdfDropZone({
   importing,
   importError,
   onFileSelect,
+  onRetryUpload,
 }: {
   importing: boolean;
   importError?: ImportError;
   onFileSelect: (file: File) => void;
+  onRetryUpload?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -61,6 +69,15 @@ export function PdfDropZone({
               <p role="alert" className="text-sm font-bold text-primary">
                 {IMPORT_ERROR_MESSAGES[importError]}
               </p>
+            )}
+            {onRetryUpload && (
+              <button
+                type="button"
+                className="font-bold text-primary underline"
+                onClick={onRetryUpload}
+              >
+                画像の送信を再試行
+              </button>
             )}
           </div>
           <input
