@@ -1,6 +1,7 @@
 import { Hono } from "hono";
+import type { ApplyGlobalResponse } from "hono/client";
 import { HTTPException } from "hono/http-exception";
-import { apiError } from "@shared/api-error";
+import { apiError, type ApiError } from "@shared/api-error";
 import { health } from "./routes/health";
 import { join } from "./routes/join";
 import { presentations } from "./routes/presentations";
@@ -12,7 +13,7 @@ export { Presentation } from "./durable-objects/presentation";
 
 const app = new Hono<{ Bindings: Env }>()
   .basePath("/api")
-  .get("/hello", (c) => c.json({ message: "Hello World" }))
+  .get("/hello", (c) => c.json({ message: "Hello World" }, 200))
   .route("/health", health)
   .route("/presentations", presentations)
   .route("/presenter", presenter)
@@ -30,6 +31,10 @@ app.onError((error, c) => {
   return c.json(apiError("internal_error"), 500);
 });
 
-export type AppType = typeof app;
+// onError の応答はルートの型に入らないので、ここで全ルートに足す
+export type AppType = ApplyGlobalResponse<
+  typeof app,
+  { 500: { json: ApiError<"internal_error"> } }
+>;
 
 export default app;
