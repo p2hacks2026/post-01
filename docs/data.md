@@ -31,7 +31,6 @@ flowchart LR
 | 部分 | 状況 |
 | --- | --- |
 | D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。読み書きする処理は、まだない（#48、#49、#54、#55、#84） |
-| Durable Object の表 `progress` と、値を読むメソッド | まだない（#51） |
 | Durable Object の値を変えるメソッド | まだない（#52、#53、#69） |
 | R2 への PDF と画像の保存 | まだない（#48、#85） |
 
@@ -139,14 +138,14 @@ CREATE TABLE IF NOT EXISTS progress (
 | 開始する | 準備中である | `state`、`currentSlide`（1にする）、`maxShownSlide`（1にする）、`startedAt` | `state_changed` |
 | 終了する | 発表中である | `state` | `state_changed` |
 | スライドを切り替える | 発表中で、切り替える先がスライドの枚数以下である | `currentSlide`、`maxShownSlide` | `current_slide_changed` |
-| 経過時間を始める | 発表中である | `timerStartedAt` | 経過時間が変わったことを知らせるメッセージ |
-| 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | 経過時間が変わったことを知らせるメッセージ |
+| 経過時間を始める | 発表中である | `timerStartedAt` | `timer_changed` |
+| 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | `timer_changed` |
 
 「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。
 
 ### WebSocket の接続
 
-接続は Hibernation WebSocket API で受け、ランタイムが持つ（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。配るときは `ctx.getWebSockets()` で接続を取り出して送る。つないだ直後には、表 `progress` から読んだ今の状態をその接続に送る。
+接続は Hibernation WebSocket API で受け、ランタイムが持つ（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。接続には、つないだルートの種類（`presenter`、`screen`、`join`）を tags で付ける（[049](adr/049-pass-connection-kind-in-header-and-keep-it-in-websocket-tags.md)）。配るときは、メソッド `broadcast` が `ctx.getWebSockets()` で接続を取り出して送る。種類を渡したときは、その種類の接続にだけ送る。つないだ直後には、表 `progress` から読んだ今の状態をその接続に送る。
 
 ### 中身の見方
 
@@ -245,6 +244,7 @@ sequenceDiagram
 | 終了する | | `state` を書く | |
 | スライドを切り替える | `page_count` を読む | `currentSlide`、`maxShownSlide` を書く | |
 | 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
+| 経過時間の状態を取る | | `timerStartedAt` を読む | |
 | 「！」を送る | `page_count` を読み、`exclamations` に書く | 発表中かを読む。配信する | |
 | 「！」の一覧を返す | `exclamations` を読む | `startedAt`、`timerStartedAt` を読む | |
 | スライドの画像を返す | | 呼ばない | `slides/` から読む |

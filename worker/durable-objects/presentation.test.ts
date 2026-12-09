@@ -1,0 +1,183 @@
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { expect, test } from "vitest";
+import type { ServerMessage } from "@shared/messages";
+import { createDb } from "../db";
+import { createPresentation } from "../db/presentations";
+import type { Presentation } from "./presentation";
+
+const message: ServerMessage = { type: "current_slide_changed", currentSlide: 2 };
+const another: ServerMessage = { type: "current_slide_changed", currentSlide: 3 };
+
+async function connect(path: string, headers: Record<string, string> = {}) {
+  const res = await exports.default.fetch(`http://example.com/api/${path}/ws`, {
+    headers: { Upgrade: "websocket", ...headers },
+  });
+  const ws = res.webSocket;
+  if (!ws) throw new Error("webSocket not found");
+  const received: ServerMessage[] = [];
+  const waiting: ((message: ServerMessage) => void)[] = [];
+  ws.addEventListener("message", (event) => {
+    const parsed = JSON.parse(event.data as string) as ServerMessage;
+    const resolve = waiting.shift();
+    if (resolve) resolve(parsed);
+    else received.push(parsed);
+  });
+  ws.accept();
+  const next = () => {
+    const first = received.shift();
+    if (first) return Promise.resolve(first);
+    return new Promise<ServerMessage>((resolve) => waiting.push(resolve));
+  };
+  return { ws, next };
+}
+
+async function setUp() {
+  const { id, presenterToken, joinCode } = await createPresentation(createDb(env.DB));
+  const presenter = await connect(`presenter/${presenterToken}`);
+  const screen = await connect(`screen/${joinCode}`);
+  const join = await connect(`join/${joinCode}`);
+  for (const connection of [presenter, screen, join]) await connection.next();
+  return { id, stub: env.PRESENTATION.getByName(id), presenter, screen, join };
+}
+
+function saveProgress(id: string, value: object) {
+  return runInDurableObject(env.PRESENTATION.getByName(id), (_, state) => {
+    state.storage.sql.exec("INSERT INTO progress (id, value) VALUES (1, ?)", JSON.stringify(value));
+  });
+}
+
+test("値がまだ保存されていない発表につないだとき準備中の snapshot が届く", async () => {
+  const { presenterToken, joinCode } = await createPresentation(createDb(env.DB));
+
+  for (const path of [`presenter/${presenterToken}`, `screen/${joinCode}`, `join/${joinCode}`]) {
+    const { ws, next } = await connect(path);
+    expect(await next(), path).toEqual({
+      type: "snapshot",
+      state: "preparing",
+      currentSlide: null,
+    });
+    ws.close(1000);
+  }
+});
+
+test("値が保存されている発表につないだとき表の状態と現在のスライドの snapshot が届く", async () => {
+  const { id, joinCode } = await createPresentation(createDb(env.DB));
+  await saveProgress(id, {
+    state: "presenting",
+    currentSlide: 3,
+    maxShownSlide: 4,
+    startedAt: 1,
+    timerStartedAt: null,
+  });
+
+  const { ws, next } = await connect(`join/${joinCode}`);
+
+  expect(await next()).toEqual({ type: "snapshot", state: "presenting", currentSlide: 3 });
+  ws.close(1000);
+});
+
+test("値がまだ保存されていないとき getProgress は準備中の既定値を返す", async () => {
+  const { id } = await createPresentation(createDb(env.DB));
+
+  expect(await env.PRESENTATION.getByName(id).getProgress()).toEqual({
+    state: "preparing",
+    currentSlide: null,
+    maxShownSlide: 0,
+    startedAt: null,
+    timerStartedAt: null,
+  });
+});
+
+test("保存した JSON にないキーを getProgress は既定値で補う", async () => {
+  const { id } = await createPresentation(createDb(env.DB));
+  await saveProgress(id, { state: "ended", currentSlide: 5 });
+
+  expect(await env.PRESENTATION.getByName(id).getProgress()).toEqual({
+    state: "ended",
+    currentSlide: 5,
+    maxShownSlide: 0,
+    startedAt: null,
+    timerStartedAt: null,
+  });
+});
+
+test("broadcast を呼ぶと3種類のルートからつないだすべての接続に届く", async () => {
+  const { stub, presenter, screen, join } = await setUp();
+
+  await stub.broadcast(message);
+
+  for (const connection of [presenter, screen, join]) {
+    expect(await connection.next()).toEqual(message);
+    connection.ws.close(1000);
+  }
+});
+
+test("broadcast に種類を渡すとその種類のルートからつないだ接続にだけ届く", async () => {
+  const { stub, presenter, screen, join } = await setUp();
+
+  await stub.broadcast(message, ["presenter"]);
+  await stub.broadcast(another);
+
+  expect(await presenter.next()).toEqual(message);
+  expect(await screen.next()).toEqual(another);
+  expect(await join.next()).toEqual(another);
+  for (const connection of [presenter, screen, join]) connection.ws.close(1000);
+});
+
+test("画面が種類のヘッダーを送ってもルートが決めた種類で扱う", async () => {
+  const { id, joinCode } = await createPresentation(createDb(env.DB));
+  const join = await connect(`join/${joinCode}`, { "X-Connection-Kind": "presenter" });
+  await join.next();
+  const stub = env.PRESENTATION.getByName(id);
+
+  await stub.broadcast(message, ["presenter"]);
+  await stub.broadcast(another, ["join"]);
+
+  expect(await join.next()).toEqual(another);
+  join.ws.close(1000);
+});
+
+test("Hibernation のあとも接続の種類と保存した値が残る", async () => {
+  const { id, stub, presenter, screen, join } = await setUp();
+  await saveProgress(id, { state: "presenting", currentSlide: 2 });
+
+  await evictDurableObject(stub);
+  await stub.broadcast(message, ["screen"]);
+  await stub.broadcast(another);
+
+  expect(await presenter.next()).toEqual(another);
+  expect(await screen.next()).toEqual(message);
+  expect(await join.next()).toEqual(another);
+  expect((await stub.getProgress()).currentSlide).toBe(2);
+  for (const connection of [presenter, screen, join]) connection.ws.close(1000);
+});
+
+test("閉じかけの接続があってもほかの接続に届く", async () => {
+  const { stub, presenter, screen, join } = await setUp();
+
+  await runInDurableObject(stub, (instance: Presentation, state) => {
+    for (const ws of state.getWebSockets("screen")) ws.close(1000);
+    instance.broadcast(message);
+  });
+
+  expect(await presenter.next()).toEqual(message);
+  expect(await join.next()).toEqual(message);
+  for (const connection of [presenter, screen, join]) connection.ws.close(1000);
+});
+
+test("種類のヘッダーがないリクエストではつながずに例外を投げる", async () => {
+  const { id } = await createPresentation(createDb(env.DB));
+
+  const res = env.PRESENTATION.getByName(id).fetch("http://example.com/", {
+    headers: { Upgrade: "websocket" },
+  });
+
+  await expect(res).rejects.toThrow("invalid connection kind");
+  expect(
+    await runInDurableObject(
+      env.PRESENTATION.getByName(id),
+      (_, state) => state.getWebSockets().length,
+    ),
+  ).toBe(0);
+});
