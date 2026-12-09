@@ -32,7 +32,6 @@ function Callout({ exclamation }: { exclamation: Exclamation }) {
         <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt={kind.name} className="size-15" />
         <span className="size-4 rounded-full" style={{ backgroundColor: kind.color }} />
       </div>
-      {/* TODO: 文章のない「！」を押したときの見た目は md にない。決まるまではアイコンだけを出す */}
       {exclamation.text !== null && (
         <p className="flex min-h-15 w-max max-w-80 items-center rounded-[5px] bg-dark-surface py-3 pr-4 pl-6 text-base wrap-anywhere">
           {exclamation.text}
@@ -80,13 +79,11 @@ export function SlideSection({
           ),
         )}
       </div>
-      {/* TODO: 「！」が1件もないスライドの一覧の場所に出すものは md にない。決まるまでは空の枠を出す */}
       <ol className="flex min-h-15 w-89 shrink-0 flex-col gap-4 rounded-xl border border-base-bg bg-dark-surface px-6 py-4">
         {slide.exclamations.map((exclamation) => {
           const kind = kindOf(exclamation.kind);
           return (
             <li key={exclamation.id}>
-              {/* TODO: 出した文章を消す操作は md にない。決まるまでは、同じ行をもう一度押すと消す */}
               <button
                 type="button"
                 aria-pressed={exclamation.id === selectedId}
@@ -107,7 +104,6 @@ export function SlideSection({
                       {formatExclamationTime(exclamation.sentAt, timeOrigin)}
                     </span>
                   </p>
-                  {/* TODO: 文章のない「！」の行の見た目は md にない。決まるまでは名前と時間だけを出す */}
                   {exclamation.text !== null && (
                     <p className="text-lg leading-none font-bold tracking-[0.1em] wrap-anywhere">
                       {exclamation.text}

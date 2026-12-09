@@ -30,7 +30,6 @@ export function ReviewSlideList({
               />
             </button>
             <div aria-hidden className="flex w-3 shrink-0 flex-col items-center gap-1 pt-0.5">
-              {/* TODO: スライドごとの数字は md にない。決まるまでは、そのスライドの「！」の件数を出す */}
               <span className="text-sm font-bold text-white">{slide.exclamations.length}</span>
               {kinds.map((kind) => (
                 <span

@@ -85,7 +85,7 @@ export function ReviewScreen({
           </button>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
-        {/* TODO: #60 のワードクラウドの部品が入ったら、ここに置く（#144）。言葉が1つもないときに出すものは md にない */}
+        {/* TODO: #60 のワードクラウドの部品が入ったら、ここに置く（#144） */}
         <section className="h-99.5 rounded-xl border border-dark-border bg-dark-surface p-12">
           <h2 className="text-base font-bold">みんなの注目！</h2>
         </section>
