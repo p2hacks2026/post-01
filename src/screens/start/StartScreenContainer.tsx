@@ -1,27 +1,22 @@
+import type { PresentationState } from "@shared/presentation";
 import { useState } from "react";
 import { readJoinRecord, saveJoinRecord, type JoinRecord } from "./join-record";
 import { StartScreen } from "./StartScreen";
 
-// #47 が shared/ に置く型と同じ名前と値にしてある
-export type PresentationState = "preparing" | "presenting" | "ended";
+type StartScreenContainerProps = {
+  joinCode: string;
+  // 終了した発表は、ルートが閲覧専用のコメント画面を出すので、この画面には来ない
+  // TODO(#131): 参加リンクのルートに組み込み、サーバーから取った発表の状態を渡す
+  state: Exclude<PresentationState, "ended">;
+};
 
-type StartScreenContainerProps = { joinLink: string; state: PresentationState };
-
-export function StartScreenContainer({ joinLink, state }: StartScreenContainerProps) {
-  // 終了した発表では、参加の記録の有無にかかわらず閲覧専用のコメント画面を出すので、記録を読まない
-  if (state === "ended") return <ReadOnlyCommentScreenPlaceholder />;
+export function StartScreenContainer({ joinCode, state }: StartScreenContainerProps) {
   // 別の発表に替わったとき、参加の記録を読み直し、入力欄を空から始めるために作り直す
-  return <JoinFlow key={joinLink} joinLink={joinLink} state={state} />;
+  return <JoinFlow key={joinCode} joinCode={joinCode} state={state} />;
 }
 
-function JoinFlow({
-  joinLink,
-  state,
-}: {
-  joinLink: string;
-  state: Exclude<PresentationState, "ended">;
-}) {
-  const [record, setRecord] = useState<JoinRecord | null>(() => readJoinRecord(joinLink));
+function JoinFlow({ joinCode, state }: StartScreenContainerProps) {
+  const [record, setRecord] = useState<JoinRecord | null>(() => readJoinRecord(joinCode));
 
   if (record === null) {
     return (
@@ -29,7 +24,7 @@ function JoinFlow({
         view="form"
         onJoin={(username) => {
           const joined = { username };
-          saveJoinRecord(joinLink, joined);
+          saveJoinRecord(joinCode, joined);
           setRecord(joined);
         }}
       />
@@ -39,21 +34,12 @@ function JoinFlow({
   return <CommentScreenPlaceholder username={record.username} />;
 }
 
-// コメント画面（#93）の仮の表示。ユーザーネームは空のまま参加すると空の文字列になる
+// TODO(#93): コメント画面に差し替える。ユーザーネームは空のまま参加すると空の文字列になる
 function CommentScreenPlaceholder({ username }: { username: string }) {
   return (
     <main className="min-h-dvh bg-light-bg p-4 text-light-text">
       <p>コメント画面（仮）</p>
       <p>ユーザーネーム: {username === "" ? "（空）" : username}</p>
-    </main>
-  );
-}
-
-// 閲覧専用のコメント画面（#110）の仮の表示
-function ReadOnlyCommentScreenPlaceholder() {
-  return (
-    <main className="min-h-dvh bg-light-bg p-4 text-light-text">
-      <p>閲覧専用のコメント画面（仮）</p>
     </main>
   );
 }
