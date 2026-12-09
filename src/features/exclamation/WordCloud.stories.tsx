@@ -110,6 +110,13 @@ export const Few: Story = {
   },
 };
 
+// 発表の始めのように、どの言葉も1件のとき
+export const AllSameCount: Story = {
+  args: {
+    words: countWords(sampleExclamations(SAMPLE_TEXTS.slice(0, 12).map(([text]) => [text, 1]))),
+  },
+};
+
 export const Many: Story = { args: { words: countWords(sampleExclamations(SAMPLE_TEXTS)) } };
 
 export const LongText: Story = {

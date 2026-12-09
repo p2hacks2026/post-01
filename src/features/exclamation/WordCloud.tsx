@@ -1,71 +1,119 @@
 import "@fontsource/noto-sans-jp/700.css";
 import { useEffect, useId, useRef, useState } from "react";
+import { CLOUD_FONT_FAMILY, layoutWords, type PlacedWord } from "./cloud-layout";
 import { createThrottle, type Throttle } from "./throttle";
-import { type CloudSlots, type CloudWord, placeWords, wordSizeRatio } from "./word-cloud";
+import { type CloudWord, sizeWords } from "./word-cloud";
 
-const MIN_FONT_SIZE_PX = 20;
-const MAX_FONT_SIZE_PX = 64;
 // 点滅を避けるため、表示を変えるのは1秒に1回までにする
 const UPDATE_INTERVAL_MS = 1000;
 
-// 最初に出た5語を件数順に中央、左上、右下、右上、左下へ配置する。文字が短い行には次の語も入る。
-const WORD_POSITIONS = [
-  "relative -top-0.5 order-3 min-w-1/2 ps-[2.4%] only:pt-12.5",
-  "order-1 min-h-12.5 min-w-[59.5%] pe-2",
-  "order-5 ms-auto min-w-[40.5%] pt-2.25",
-  "order-2 pt-5.25",
-  "order-4 ps-[9.5%] pt-5.25",
-];
+// 位置、大きさ、色のどれかが変わった言葉は別の要素として出し直し、不透明度だけで入れ替える
+function placedKey({ word, x, y, fontSize }: PlacedWord): string {
+  return `${word.text}\u0000${x},${y},${fontSize},${word.color}`;
+}
+
+type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
 // words は countWords が返す件数の降順。届くたびに渡してよく、表示は1秒に1回までにまとめる。
-// 出ている言葉は場所を保ち、新しい言葉は空いた場所に足す。
+// 言葉の位置は d3-cloud で決め、出ている言葉はできるだけ同じ位置に残す。
 export function WordCloud({ words }: { words: readonly CloudWord[] }) {
   const headingId = useId();
-  const [slots, setSlots] = useState<CloudSlots>(() => placeWords([], words));
-  const throttle = useRef<Throttle<readonly CloudWord[]> | null>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState<[number, number] | null>(null);
+  const [layout, setLayout] = useState<Layout>({ placed: [], leaving: [] });
+  // 画面に出している配置。次の配置は、この位置を前回の位置として決める
+  const shown = useRef<PlacedWord[]>([]);
+  const throttle = useRef<Throttle<PlacedWord[]> | null>(null);
 
   useEffect(() => {
-    const created = createThrottle<readonly CloudWord[]>(UPDATE_INTERVAL_MS, (next) =>
-      setSlots((previous) => placeWords(previous, next)),
-    );
+    const created = createThrottle<PlacedWord[]>(UPDATE_INTERVAL_MS, (placed) => {
+      const keys = new Set(placed.map(placedKey));
+      const leaving = shown.current.filter((p) => !keys.has(placedKey(p)));
+      shown.current = placed;
+      setLayout({ placed, leaving });
+    });
     throttle.current = created;
     return () => created.cancel();
   }, []);
 
   useEffect(() => {
-    throttle.current?.push(words);
-  }, [words]);
+    const element = areaRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const width = Math.floor(entry.contentRect.width);
+      const height = Math.floor(entry.contentRect.height);
+      setArea((current) =>
+        current?.[0] === width && current[1] === height ? current : [width, height],
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
-  const counts = slots.flatMap((slot) => (slot ? [slot.count] : []));
-  const maxCount = Math.max(...counts);
-  const minCount = Math.min(...counts);
+  // 届くたびに配置を決め、画面に出すのは1秒に1回までにまとめる。
+  // 書体の読み込みを待つ時間が更新ごとに違っても、出す間隔は1秒より短くならない
+  useEffect(() => {
+    if (!area) return;
+    let cancelled = false;
+    const sized = sizeWords(words);
+    const run = () => {
+      if (cancelled) return;
+      const previous = new Map(shown.current.map((p) => [p.word.text, p]));
+      throttle.current?.push(layoutWords(sized, area, previous));
+    };
+    // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
+    const text = sized.map((word) => word.label).join("") || "あ";
+    void document.fonts.load(`700 16px ${CLOUD_FONT_FAMILY}`, text).then(run, run);
+    return () => {
+      cancelled = true;
+    };
+  }, [words, area]);
 
   return (
     <section
       aria-labelledby={headingId}
-      className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3 rounded-xl border border-dark-border bg-dark-surface p-4 font-word-cloud font-bold text-dark-text antialiased"
+      className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3 rounded-xl border border-dark-border bg-dark-surface p-4 font-noto font-bold text-dark-text antialiased"
     >
       <h2 id={headingId} className="text-xs leading-[1.18]">
         みんなの注目！
       </h2>
-      {counts.length > 0 && (
-        <ul className="flex min-h-0 flex-1 flex-wrap content-start items-start overflow-y-auto leading-[1.22] wrap-anywhere">
-          {slots.map((word, index) => {
-            if (!word) return null;
-            const ratio = wordSizeRatio(word.count, minCount, maxCount);
-            const fontSize = MIN_FONT_SIZE_PX + (MAX_FONT_SIZE_PX - MIN_FONT_SIZE_PX) * ratio;
-            return (
-              <li
-                key={word.text}
-                className={`line-clamp-2 max-w-full transition-[font-size,opacity] duration-300 ease-out starting:opacity-0 ${WORD_POSITIONS[index] ?? "order-6 px-2 pt-2"}`}
-                style={{ color: word.color, fontSize }}
+      <div ref={areaRef} className="relative min-h-0 flex-1">
+        {area && (
+          <svg
+            className="absolute inset-0 size-full"
+            viewBox={`${-area[0] / 2} ${-area[1] / 2} ${area[0]} ${area[1]}`}
+          >
+            {layout.leaving.map((p) => (
+              <text
+                key={`leaving\u0000${placedKey(p)}`}
+                aria-hidden
+                x={p.x}
+                y={p.y}
+                textAnchor="middle"
+                fontSize={p.fontSize}
+                fill={p.word.color}
+                className="opacity-0 transition-opacity duration-300 ease-out starting:opacity-100"
               >
-                {word.text}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                {p.word.label}
+              </text>
+            ))}
+            {layout.placed.map((p) => (
+              <text
+                key={placedKey(p)}
+                x={p.x}
+                y={p.y}
+                textAnchor="middle"
+                fontSize={p.fontSize}
+                fill={p.word.color}
+                className="transition-opacity duration-300 ease-out starting:opacity-0"
+              >
+                {p.word.label}
+              </text>
+            ))}
+          </svg>
+        )}
+      </div>
     </section>
   );
 }

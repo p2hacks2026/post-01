@@ -1,5 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
+import { scaleLinear } from "d3-scale";
 
 // 「みんなの注目！」のワードクラウドに出す言葉。数え方、範囲、色は #138 で決めた
 export type CloudWord = {
@@ -75,35 +76,35 @@ export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
 // ワードクラウドに出す言葉の数。件数の多い順に選ぶ
 export const MAX_CLOUD_WORDS = 30;
 
-// 言葉を置く場所の並び。null は、出ていた言葉が消えて空いた場所
-export type CloudSlots = readonly (CloudWord | null)[];
+export const MIN_FONT_SIZE_PX = 20;
+const MAX_FONT_SIZE_PX = 64;
+// 一番小さい文字で1行がカードの幅に収まる文字数。超えた分は省略記号にする
+const MAX_LABEL_LENGTH = 20;
 
-// 件数の多い順に limit 語を選び、場所に割り当てる。words は countWords が返す件数の降順。
-// 前から出ている言葉は場所を変えず、新しい言葉は一番前の空いた場所に足す。
-export function placeWords(
-  previous: CloudSlots,
-  words: readonly CloudWord[],
-  limit = MAX_CLOUD_WORDS,
-): (CloudWord | null)[] {
-  const shown = new Map(words.slice(0, limit).map((word) => [word.text, word]));
-  const slots = previous.map((slot) => {
-    const word = slot && shown.get(slot.text);
-    if (!word) return null;
-    shown.delete(word.text);
-    return word;
-  });
-  // 残りは新しい言葉。件数の多い順に、前の空いた場所から埋める
-  for (const word of shown.values()) {
-    const empty = slots.indexOf(null);
-    if (empty === -1) slots.push(word);
-    else slots[empty] = word;
-  }
-  while (slots.length > 0 && slots.at(-1) === null) slots.pop();
-  return slots;
+// ワードクラウドに出す言葉と、その文字の大きさ
+export type SizedWord = CloudWord & {
+  // カードに出す文章。長い文章は省略記号で切る
+  label: string;
+  fontSize: number;
+};
+
+function truncate(text: string): string {
+  const chars = [...text];
+  if (chars.length <= MAX_LABEL_LENGTH) return text;
+  return `${chars.slice(0, MAX_LABEL_LENGTH - 1).join("")}…`;
 }
 
-// 言葉の大きさを、一番少ない件数で0、一番多い件数で1になる割合で返す
-export function wordSizeRatio(count: number, minCount: number, maxCount: number): number {
-  if (maxCount === minCount) return 1;
-  return (count - minCount) / (maxCount - minCount);
+// words は countWords が返す件数の降順。先頭の30語を選び、件数を文字の大きさに直線で割り当てる。
+// 件数がすべて同じときは d3-scale の決まりどおり、範囲の中央の大きさにする。
+export function sizeWords(words: readonly CloudWord[]): SizedWord[] {
+  const shown = words.slice(0, MAX_CLOUD_WORDS);
+  const counts = shown.map((word) => word.count);
+  const fontSize = scaleLinear()
+    .domain([Math.min(...counts), Math.max(...counts)])
+    .range([MIN_FONT_SIZE_PX, MAX_FONT_SIZE_PX]);
+  return shown.map((word) => ({
+    ...word,
+    label: truncate(word.text),
+    fontSize: fontSize(word.count),
+  }));
 }

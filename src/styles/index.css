@@ -6,7 +6,7 @@
 
 @theme {
   --font-sans: "LINE Seed JP", sans-serif;
-  --font-word-cloud: "Noto Sans JP", sans-serif;
+  --font-noto: "Noto Sans JP", sans-serif;
 
   /* 色の仕様は Figma の「色」の md（node 233:3420）にある */
   --color-primary: #ff2d42;
@@ -24,6 +24,7 @@
   /* Figma での名前は「text/input_example」 */
   --color-light-text-placeholder: #b0b0b0;
   --color-dark-bg: #1e1e1e;
+  /* Figma の「黒背景」と、発表者ツールのボタンの枠線（スタイル名なし） */
   --color-dark-surface: #2c2c2c;
   --color-dark-border: #404040;
   --color-dark-text: #eeeeee;
