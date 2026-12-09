@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { PDF_MAX_BYTES } from "@shared/limits";
 import type { CreatedPresentation } from "@shared/presentation";
 import { createDb } from "../db";
-import { findPresentationByJoinCode } from "../db/presentations";
+import { completeSlides } from "../db/presentations";
 import { presentations } from "../db/schema";
 import app from "../index";
 
@@ -87,13 +87,19 @@ test("PDF を送ったとき送ったバイト列を application/pdf で R2 に�
 
   const { joinCode } = (await res.json()) as CreatedPresentation;
   const db = createDb(env.DB);
-  const found = await findPresentationByJoinCode(db, joinCode);
   const rows = await db
-    .select({ pdfFilename: presentations.pdfFilename, pageCount: presentations.pageCount })
+    .select({
+      id: presentations.id,
+      pdfFilename: presentations.pdfFilename,
+      pageCount: presentations.pageCount,
+      slidesCompletedAt: presentations.slidesCompletedAt,
+    })
     .from(presentations)
-    .where(eq(presentations.id, found?.id ?? ""));
-  expect(rows).toEqual([{ pdfFilename: filename, pageCount: 12 }]);
-  const pdf = await env.BUCKET.get(`pdfs/${found?.id}.pdf`);
+    .where(eq(presentations.joinCode, joinCode));
+  expect(rows).toEqual([
+    { id: expect.any(String), pdfFilename: filename, pageCount: 12, slidesCompletedAt: null },
+  ]);
+  const pdf = await env.BUCKET.get(`pdfs/${rows[0]?.id}.pdf`);
   expect(pdf?.httpMetadata?.contentType).toBe("application/pdf");
   expect(new Uint8Array((await pdf?.arrayBuffer()) ?? new ArrayBuffer(0))).toEqual(body);
 });
@@ -186,12 +192,25 @@ test("ページ数が0のとき400で invalid_input を返す", async () => {
   expect(await res.json()).toEqual({ error: "invalid_input" });
 });
 
-test("作った発表の文字列で3種類の URL のどれからも発表を引けて WebSocket をつなげる", async () => {
+test("作った発表は画像がそろうまで引けず、そろったあとは3種類の URL のどれからも引けて WebSocket をつなげる", async () => {
   const res = await create();
   const { presenterToken, joinCode } = (await res.json()) as CreatedPresentation;
   const upgrade = { headers: { Upgrade: "websocket" } };
+  const paths = [`presenter/${presenterToken}`, `screen/${joinCode}`, `join/${joinCode}`];
 
-  for (const path of [`presenter/${presenterToken}`, `screen/${joinCode}`, `join/${joinCode}`]) {
+  for (const path of paths) {
+    const found = await exports.default.fetch(`http://example.com/api/${path}`);
+    expect(found.status, path).toBe(404);
+  }
+
+  const db = createDb(env.DB);
+  const [row] = await db
+    .select({ id: presentations.id })
+    .from(presentations)
+    .where(eq(presentations.joinCode, joinCode));
+  await completeSlides(db, row?.id ?? "");
+
+  for (const path of paths) {
     const found = await exports.default.fetch(`http://example.com/api/${path}`);
     expect(found.status, path).toBe(200);
 

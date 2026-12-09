@@ -186,61 +186,7 @@
                 "message": "features から routes と screens を import しない（ADR 013）"
               },
               {
-                "regex": "^(\\.\\./)+worker(/|$)",
-                "allowTypeImports": true,
-                "message": "src が worker から import するのは型だけにする（ADR 050）"
-              },
-              {
-                "regex": "^(\\.\\./)+shared(/|$)",
-                "message": "shared は @shared/ で import する（ADR 033）"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["src/features/*/*"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "regex": "(^|/)(routes|screens)(/|$)",
-                "message": "features から routes と screens を import しない（ADR 013）"
-              },
-              {
-                "regex": "^\\.\\./[^.]|(^|/)features/",
-                "message": "features の中のディレクトリどうしは import しない（ADR 013）"
-              },
-              {
-                "regex": "^(\\.\\./)+worker(/|$)",
-                "allowTypeImports": true,
-                "message": "src が worker から import するのは型だけにする（ADR 050）"
-              },
-              {
-                "regex": "^(\\.\\./)+shared(/|$)",
-                "message": "shared は @shared/ で import する（ADR 033）"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["src/features/*/*/*"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "regex": "(^|/)(routes|screens)(/|$)",
-                "message": "features から routes と screens を import しない（ADR 013）"
-              },
-              {
-                "regex": "^\\.\\./\\.\\./[^.]|(^|/)features/",
+                "regex": "^([^./][^/]*/)*features/",
                 "message": "features の中のディレクトリどうしは import しない（ADR 013）"
               },
               {

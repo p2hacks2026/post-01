@@ -7,7 +7,7 @@
     "build": "vite build",
     "typecheck": "wrangler types && tsc && tsc -p worker",
     "test": "vitest",
-    "lint": "wrangler types && oxlint",
+    "lint": "node scripts/check-feature-imports.js && wrangler types && oxlint",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "db:generate": "drizzle-kit generate",
