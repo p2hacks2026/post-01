@@ -6,6 +6,7 @@ import {
   type PresentationSetupScreenProps,
   type Slide,
 } from "./PresentationSetupScreen";
+import type { PresentationNames } from "./SettingsCard";
 
 // 本物のスライドの画像は R2 にある WebP。stories では番号を書いた SVG で代える
 function mockSlides(count: number): Slide[] {
@@ -22,16 +23,28 @@ function mockSlides(count: number): Slide[] {
 }
 
 // 台本を書き換えたら slides も書き換え、入力した文字が入力欄に残るようにする。
-// useArgs で args を書き換えると反映が非同期になり、速く打つと文字が抜ける
+// useArgs で args を書き換えると反映が非同期になり、速く打つと文字が抜ける。
+// 発表名と発表者名も、onNamesSave が true を返したら画面の左上に出す
 function ScreenWithScriptState(props: PresentationSetupScreenProps) {
   const [slides, setSlides] = useState(props.slides);
+  const [names, setNames] = useState(props.names);
+  const { onNamesSave } = props;
+  const namesProps = {
+    names,
+    onNamesSave: async (newNames: PresentationNames) => {
+      const saved = await onNamesSave(newNames);
+      if (saved) setNames(newNames);
+      return saved;
+    },
+  };
   if (props.slides === undefined || slides === undefined) {
-    return <PresentationSetupScreen {...props} />;
+    return <PresentationSetupScreen {...props} {...namesProps} />;
   }
   const { onScriptChange } = props;
   return (
     <PresentationSetupScreen
       {...props}
+      {...namesProps}
       slides={slides}
       onScriptChange={(slideIndex: number, script: string) => {
         onScriptChange(slideIndex, script);
@@ -53,7 +66,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const beforeImportArgs = { importing: false, onFileSelect: fn() };
+const emptyNames: PresentationNames = { presentationName: "", presenterName: "" };
+
+const beforeImportArgs = {
+  names: emptyNames,
+  onNamesSave: fn(async () => true),
+  importing: false,
+  onFileSelect: fn(),
+};
 
 export const BeforeImport: Story = { args: beforeImportArgs };
 
@@ -73,8 +93,17 @@ export const UploadFailed: Story = {
   args: { ...beforeImportArgs, importError: "upload-failed", onRetryUpload: fn() },
 };
 
+export const NamesSaveFailedAfterImport: Story = {
+  args: { ...beforeImportArgs, importError: "names-save-failed", onRetryUpload: fn() },
+};
+
+// 発表名の初期値は、PDF のファイル名から .pdf を外した値
 const preparedArgs = {
+  names: { presentationName: "P2HACKS2026_発表資料", presenterName: "" },
+  onNamesSave: fn(async () => true),
   slides: mockSlides(9),
+  joinUrl: "https://example.com/join/abc123",
+  displayUrl: "https://example.com/screen/abc123",
   scriptSaveFailed: false,
   onScriptChange: fn(),
   onStart: fn(),
@@ -108,8 +137,26 @@ export const SettingsSaved: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "設定" }));
     // カードは body の直下に Portal で出るので、canvas ではなく screen から探す
+    await userEvent.clear(screen.getByLabelText("スライドタイトル"));
     await userEvent.type(screen.getByLabelText("スライドタイトル"), "P2HACKS2026");
     await userEvent.type(screen.getByLabelText("ユーザーネーム"), "FUtureNova");
+    await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  },
+};
+
+export const SettingsSaveFailed: Story = {
+  args: { ...preparedArgs, onNamesSave: fn(async () => false) },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "設定" }));
+    await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  },
+};
+
+export const SettingsEmptyPresentationName: Story = {
+  args: preparedArgs,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "設定" }));
+    await userEvent.clear(screen.getByLabelText("スライドタイトル"));
     await userEvent.click(screen.getByRole("button", { name: "設定" }));
   },
 };

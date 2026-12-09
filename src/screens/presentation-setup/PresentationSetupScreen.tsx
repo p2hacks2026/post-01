@@ -1,14 +1,23 @@
+import { IconPresentation } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
+import { openDisplayWindow } from "../../features/presentation-links/open-display-window";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
-import { SettingsCard } from "./SettingsCard";
+import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { SlideList } from "./SlideList";
 import { StartButton } from "./StartButton";
+
+const linkButtonClass =
+  "flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[7px] border border-light-border bg-white p-2 font-bold text-light-text hover:border-light-text focus-visible:outline-2 focus-visible:outline-secondary";
 
 export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
 
 // slides がないときは PDF を取り込む前、あるときは準備中の発表として描く
-export type PresentationSetupScreenProps =
+export type PresentationSetupScreenProps = {
+  names: PresentationNames;
+  onNamesSave: (names: PresentationNames) => Promise<boolean>;
+} & (
   | {
       slides?: undefined;
       importing: boolean;
@@ -18,21 +27,21 @@ export type PresentationSetupScreenProps =
     }
   | {
       slides: readonly Slide[];
+      joinUrl: string;
+      displayUrl: string;
       scriptSaveFailed: boolean;
       starting?: boolean;
       startFailed?: boolean;
       onScriptChange: (slideIndex: number, script: string) => void;
       onStart: () => void;
-    };
+    }
+);
 
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
-  // TODO: #143 で、#161 の発表名と発表者名を保存する API につなぐ。PDF を取り込む前に入力した値を、発表を作ったあとに保存するのも #143 で行う。
-  // それまでは画面の中だけで持ち、開き直すと消える
-  const [title, setTitle] = useState("");
-  const [presenterName, setPresenterName] = useState("");
 
   let slideList: ReactNode = null;
+  let links: ReactNode = null;
   let slideArea: ReactNode;
   let script: ReactNode = null;
   let scriptSaveFailed = false;
@@ -72,6 +81,21 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         className="size-full resize-none bg-transparent px-6 py-4 text-xl leading-snug font-bold tracking-wider text-[#4b4b4b]"
       />
     );
+    // TODO: 参加リンクのコピーボタンと「発表画面を開く」ボタンは Figma にないので、仮に左の列の下に置いている。
+    // デザインが決まったら、置く場所と見た目を合わせる
+    links = (
+      <div className="flex shrink-0 flex-col gap-2 border-t border-primary p-4">
+        <CopyJoinLinkButton joinUrl={props.joinUrl} className={linkButtonClass} />
+        <button
+          type="button"
+          className={linkButtonClass}
+          onClick={() => openDisplayWindow(props.displayUrl)}
+        >
+          <IconPresentation aria-hidden="true" className="size-5.5" />
+          発表画面を開く
+        </button>
+      </div>
+    );
     scriptSaveFailed = props.scriptSaveFailed;
     onStart = props.starting ? undefined : props.onStart;
   }
@@ -83,20 +107,18 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       header={
         <>
           <div className="min-w-0 flex-1 font-bold">
-            <p className="min-h-lh truncate text-xl text-black">{title}</p>
-            <p className="truncate text-[#5c5c5c]">{presenterName}</p>
+            <p className="min-h-lh truncate text-xl text-black">{props.names.presentationName}</p>
+            <p className="truncate text-[#5c5c5c]">{props.names.presenterName}</p>
           </div>
           <SettingsCard
-            title={title}
-            presenterName={presenterName}
-            onSave={(newTitle, newPresenterName) => {
-              setTitle(newTitle);
-              setPresenterName(newPresenterName);
-            }}
+            names={props.names}
+            presentationNameRequired={props.slides !== undefined}
+            onSave={props.onNamesSave}
           />
         </>
       }
       sidebar={slideList}
+      sidebarFooter={links}
       contentClassName="flex p-12"
     >
       {/* justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない */}
