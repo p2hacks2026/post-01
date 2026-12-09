@@ -51,7 +51,7 @@ export function CommentInput({
       >
         <div className="flex items-end gap-1">
           {/* 裏の div と textarea を同じマスに重ねる。div が文章に合わせて高さを決め、textarea はそれに合わせて伸びる */}
-          <div className="grid min-w-0 flex-1 *:col-start-1 *:row-start-1 *:py-1 *:text-base/6 *:break-words *:whitespace-pre-wrap">
+          <div className="grid min-w-0 flex-1 *:col-start-1 *:row-start-1 *:py-1 *:text-base/6 *:wrap-anywhere *:whitespace-pre-wrap">
             <div aria-hidden="true" className="pointer-events-none text-transparent">
               {value.slice(0, maxLength)}
               <mark className="bg-error/50 text-transparent">{value.slice(maxLength)}</mark>
@@ -89,7 +89,7 @@ export function CommentInput({
             className={`flex size-8 shrink-0 items-center justify-center rounded-full ${blocked ? "bg-base-bg text-dark-surface" : "text-white"}`}
             style={blocked ? undefined : { backgroundColor: color }}
           >
-            <IconArrowUp size={24} stroke={2} />
+            <IconArrowUp className="size-6" stroke={2} />
           </button>
         </div>
         <div className="h-px bg-light-text-placeholder opacity-27" />

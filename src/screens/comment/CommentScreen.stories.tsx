@@ -39,7 +39,7 @@ const KINDS: ExclamationKindId[] = ["wa", "naichau", "naruhodo", "omoshiroi", "k
 async function openInputAt(canvasElement: HTMLElement, x: number, y: number) {
   const canvas = within(canvasElement);
   const slide = canvas.getByRole("img", { name: /スライド/ }).getBoundingClientRect();
-  fireEvent.click(canvas.getByRole("button", { name: "スライド" }), {
+  await fireEvent.click(canvas.getByRole("button", { name: "スライド" }), {
     clientX: slide.left + slide.width * x,
     clientY: slide.top + slide.height * y,
   });
@@ -100,8 +100,8 @@ export const Overlapping: Story = {
 
 async function sendText(canvasElement: HTMLElement) {
   const input = await openInputAt(canvasElement, 0.5, 0.4);
-  fireEvent.change(input, { target: { value: "この視点はなかった！" } });
-  fireEvent.keyDown(input, { key: "Enter" });
+  await fireEvent.change(input, { target: { value: "この視点はなかった！" } });
+  await fireEvent.keyDown(input, { key: "Enter" });
 }
 
 export const Sending: Story = {
@@ -121,7 +121,7 @@ export const Failed: Story = {
 export const OverLimit: Story = {
   play: async ({ canvasElement }) => {
     const input = await openInputAt(canvasElement, 0.5, 0.4);
-    fireEvent.change(input, {
+    await fireEvent.change(input, {
       target: { value: "すごい長文お気持ちすごすご".repeat(8).slice(0, 103) },
     });
   },
