@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import * as z from "zod";
 import { apiError } from "@shared/api-error";
-import type { ExclamationList } from "@shared/exclamation";
 import type {
   PresentationProgress,
   PresenterPresentation,
@@ -10,6 +9,7 @@ import type {
 } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { withConnectionKind } from "../durable-objects/presentation";
+import { exclamationList } from "../exclamation-list";
 import { createDb } from "../db";
 import {
   completeSlides,
@@ -161,8 +161,7 @@ export const presenter = new Hono<{ Bindings: Env }>()
   .get("/:presenterToken/exclamations", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const body: ExclamationList = { exclamations: [], timeOrigin: null };
-    return c.json(body, 200);
+    return c.json(await exclamationList(c.env, found.id), 200);
   })
   .get("/:presenterToken/timer", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));

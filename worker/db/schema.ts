@@ -1,4 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { ExclamationKindId } from "@shared/exclamation-kinds";
 
 export const presentations = sqliteTable(
   "presentations",
@@ -28,7 +29,7 @@ export const exclamations = sqliteTable(
     slideNumber: integer("slide_number").notNull(),
     positionX: real("position_x").notNull(),
     positionY: real("position_y").notNull(),
-    kind: text("kind").notNull(),
+    kind: text("kind").$type<ExclamationKindId>().notNull(),
     text: text("text"),
     username: text("username"),
     sentAt: integer("sent_at", { mode: "timestamp_ms" }).notNull(),

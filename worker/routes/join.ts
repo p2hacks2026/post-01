@@ -1,13 +1,9 @@
 import { Hono } from "hono";
 import { apiError } from "@shared/api-error";
-import {
-  blankToNull,
-  newExclamationSchema,
-  type Exclamation,
-  type ExclamationList,
-} from "@shared/exclamation";
+import { blankToNull, newExclamationSchema, type Exclamation } from "@shared/exclamation";
 import type { AudiencePresentation } from "@shared/presentation";
 import { withConnectionKind } from "../durable-objects/presentation";
+import { exclamationList } from "../exclamation-list";
 import { createDb } from "../db";
 import { insertExclamation, newExclamationId } from "../db/exclamations";
 import { findPresentationByJoinCode } from "../db/presentations";
@@ -32,8 +28,7 @@ export const join = new Hono<{ Bindings: Env }>()
   .get("/:joinCode/exclamations", async (c) => {
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const body: ExclamationList = { exclamations: [], timeOrigin: null };
-    return c.json(body, 200);
+    return c.json(await exclamationList(c.env, found.id), 200);
   })
   .post("/:joinCode/exclamations", jsonInput(newExclamationSchema), async (c) => {
     const sentAt = Date.now();
