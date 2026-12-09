@@ -51,16 +51,7 @@ export async function preparePresentation(
 
   const created = await client.api.presentations.$post(
     { query: { filename: file.name, pageCount: String(pages.length) } },
-    // 拡張子がなくても、PDF.js で読めたファイルを PDF の本文として送る。
-    {
-      init: {
-        body:
-          file.type === "application/pdf"
-            ? file
-            : new File([file], file.name, { type: "application/pdf" }),
-        signal,
-      },
-    },
+    { init: { body: file, signal } },
   );
   if (created.status === 413) return { ok: false, reason: "too-large" };
   if (created.status === 415) return { ok: false, reason: "not-pdf" };
