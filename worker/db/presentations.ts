@@ -6,7 +6,16 @@ import { presentations } from "./schema";
 const TOKEN_BYTES = 16;
 const JOIN_CODE_MAX_ATTEMPTS = 5;
 
-const found = { id: presentations.id, joinCode: presentations.joinCode };
+const found = {
+  id: presentations.id,
+  joinCode: presentations.joinCode,
+  pageCount: presentations.pageCount,
+};
+const foundWithScripts = {
+  ...found,
+  pdfFilename: presentations.pdfFilename,
+  scripts: presentations.scripts,
+};
 
 type NewPresentation = { id: string; pdfFilename: string; pageCount: number };
 
@@ -50,6 +59,15 @@ export async function findPresentationByPresenterToken(db: Db, presenterToken: s
   const presenterTokenHash = await hashPresenterToken(presenterToken);
   const rows = await db
     .select(found)
+    .from(presentations)
+    .where(eq(presentations.presenterTokenHash, presenterTokenHash));
+  return rows[0];
+}
+
+export async function findPresentationWithScriptsByPresenterToken(db: Db, presenterToken: string) {
+  const presenterTokenHash = await hashPresenterToken(presenterToken);
+  const rows = await db
+    .select(foundWithScripts)
     .from(presentations)
     .where(eq(presentations.presenterTokenHash, presenterTokenHash));
   return rows[0];
