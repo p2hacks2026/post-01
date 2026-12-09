@@ -23,21 +23,19 @@ test("発表を保存したとき同じ発表を読み出せる", async () => {
 
 test("同じ id の発表を保存したとき失敗する", async () => {
   const db = createDb(env.DB);
-  const createdAt = new Date();
+  const base = { id: "duplicate", createdAt: new Date(), pdfFilename: "slides.pdf", pageCount: 3 };
   await db
     .insert(presentations)
-    .values({ id: "duplicate", joinCode: "DUP111", presenterTokenHash: "hash-1", createdAt });
+    .values({ ...base, joinCode: "DUP111", presenterTokenHash: "hash-1" });
 
   await expect(
-    db
-      .insert(presentations)
-      .values({ id: "duplicate", joinCode: "DUP222", presenterTokenHash: "hash-2", createdAt }),
+    db.insert(presentations).values({ ...base, joinCode: "DUP222", presenterTokenHash: "hash-2" }),
   ).rejects.toThrow();
 });
 
 test("id が NULL の発表を保存したとき失敗する", async () => {
   const insert = env.DB.prepare(
-    "INSERT INTO presentations (id, join_code, presenter_token_hash, created_at) VALUES (NULL, 'NULL11', 'hash-null', 0)",
+    "INSERT INTO presentations (id, join_code, presenter_token_hash, created_at, pdf_filename, page_count) VALUES (NULL, 'NULL11', 'hash-null', 0, 'slides.pdf', 3)",
   );
 
   await expect(insert.run()).rejects.toThrow("NOT NULL constraint failed: presentations.id");
