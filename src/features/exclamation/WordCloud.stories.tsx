@@ -146,8 +146,9 @@ function pickText(): string {
   return LIVE_TEXTS[0] ?? "";
 }
 
-// 0.2秒ごとに「！」が届き続けるようすを再現する。表示の更新は1秒に1回までにまとまる
-function LiveWordCloud() {
+// 0.2秒ごとに「！」が届き続けるようすを再現する。表示の更新は1秒に1回までにまとまる。
+// nextText は届いた件数から次の文章を返す
+function LiveWordCloud({ nextText }: { nextText: (arrived: number) => string }) {
   const [exclamations, setExclamations] = useState<Exclamation[]>([]);
   const [running, setRunning] = useState(true);
 
@@ -161,14 +162,14 @@ function LiveWordCloud() {
           slideNumber: 1,
           position: { x: 0.5, y: 0.5 },
           kind: EXCLAMATION_KIND_IDS[previous.length % EXCLAMATION_KIND_IDS.length] ?? "wa",
-          text: pickText(),
+          text: nextText(previous.length),
           username: null,
           sentAt: previous.length,
         },
       ]);
     }, 200);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, nextText]);
 
   const words = countWords(exclamations);
 
@@ -194,5 +195,18 @@ function LiveWordCloud() {
 export const LiveUpdates: Story = {
   args: { words: [] },
   parameters: { frame: false },
-  render: () => <LiveWordCloud />,
+  render: () => <LiveWordCloud nextText={pickText} />,
+};
+
+// LIVE_TEXTS を繰り返し、2周目からは番号を付けて、どれも違う文章にする
+function nextDifferentText(arrived: number): string {
+  const round = Math.floor(arrived / LIVE_TEXTS.length);
+  return `${LIVE_TEXTS[arrived % LIVE_TEXTS.length] ?? ""}${round || ""}`;
+}
+
+// どれも違うコメントが届き続ける。件数がすべて1件でも、新しく届いた言葉に入れ替わる
+export const LiveAllDifferent: Story = {
+  args: { words: [] },
+  parameters: { frame: false },
+  render: () => <LiveWordCloud nextText={nextDifferentText} />,
 };
