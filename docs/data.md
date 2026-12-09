@@ -83,7 +83,7 @@ erDiagram
 - スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
 - 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `presentation_name` の初期値と `page_count` は、発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[071](adr/071-keep-presentation-and-presenter-names-in-presentations.md)）
+- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[072](adr/072-keep-presentation-and-presenter-names-in-presentations.md)）
 - `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[065](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
 
 ### `exclamations`
@@ -103,7 +103,7 @@ erDiagram
 | `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
 
 - `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
-- `presentation_id` に外部キーの制約は付けない（[071](adr/071-keep-presentation-and-presenter-names-in-presentations.md)）
+- `presentation_id` に外部キーの制約は付けない（[072](adr/072-keep-presentation-and-presenter-names-in-presentations.md)）
 - `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
 
 ## Durable Object
@@ -327,7 +327,7 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
 - [開始と終了の時刻は、発表者用の発表を引く応答で返す](adr/068-return-start-and-end-times-in-presenter-presentation.md)
-- [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/071-keep-presentation-and-presenter-names-in-presentations.md)
+- [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/072-keep-presentation-and-presenter-names-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
 - [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)
