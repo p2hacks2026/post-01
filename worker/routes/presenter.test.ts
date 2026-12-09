@@ -4,11 +4,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
 import type { PresenterPresentation } from "@shared/presentation";
+import type { ExclamationList } from "@shared/exclamation";
 import type { PresenterTimer } from "@shared/timer";
 import { createDb } from "../db";
 import { presentations } from "../db/schema";
 import app from "../index";
-import { createTestPresentation, saveTestProgress } from "../test-helpers";
+import { createTestPresentation, saveTestExclamation, saveTestProgress } from "../test-helpers";
 import { SLIDE_IMAGES_BODY_MAX_BYTES } from "../validators";
 
 const url = (token: string, path = "") => `http://example.com/api/presenter/${token}${path}`;
@@ -850,4 +851,79 @@ test("動いている経過時間を0:00に戻したとき200で止まってい�
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ timerStartedAt: null });
   expect(await timer(presenterToken)).toEqual({ timerStartedAt: null });
+});
+
+const STARTED_AT = 1_765_000_000_000;
+const TIMER_STARTED_AT = 1_765_000_060_000;
+
+async function listExclamations(token: string) {
+  const res = await exports.default.fetch(url(token, "/exclamations"));
+  return { status: res.status, body: await res.json<ExclamationList>() };
+}
+
+test("経過時間を始めていない発表中の発表で「！」の一覧を取ったとき200で送信時刻の古い順の「！」と発表中になった時刻を起点に返す", async () => {
+  const db = createDb(env.DB);
+  const { id, presenterToken } = await createTestPresentation(db);
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    startedAt: STARTED_AT,
+  });
+  const later = await saveTestExclamation(db, id, { sentAt: STARTED_AT + 2000 });
+  const earlier = await saveTestExclamation(db, id, { text: "すごい", sentAt: STARTED_AT + 1000 });
+
+  expect(await listExclamations(presenterToken)).toEqual({
+    status: 200,
+    body: { exclamations: [earlier, later], timeOrigin: STARTED_AT },
+  });
+});
+
+test("経過時間を始めている発表中の発表で「！」の一覧を取ったとき起点に経過時間を始めた時刻を返す", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    startedAt: STARTED_AT,
+    timerStartedAt: TIMER_STARTED_AT,
+  });
+
+  const { body } = await listExclamations(presenterToken);
+
+  expect(body.timeOrigin).toBe(TIMER_STARTED_AT);
+});
+
+test("経過時間を始めている発表を終了したあとに「！」の一覧を取ったとき起点に経過時間を始めた時刻を返す", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    startedAt: STARTED_AT,
+    timerStartedAt: TIMER_STARTED_AT,
+  });
+  await exports.default.fetch(url(presenterToken, "/end"), { method: "POST" });
+
+  const { body } = await listExclamations(presenterToken);
+
+  expect(body.timeOrigin).toBe(TIMER_STARTED_AT);
+});
+
+test("準備中の発表で「！」の一覧を取ったとき200で空の一覧と null の起点を返す", async () => {
+  const { presenterToken } = await create();
+
+  expect(await listExclamations(presenterToken)).toEqual({
+    status: 200,
+    body: { exclamations: [], timeOrigin: null },
+  });
+});
+
+test("参加リンクの文字列で「！」の一覧を取ったとき404で presentation_not_found を返す", async () => {
+  const { joinCode } = await create();
+
+  expect(await listExclamations(joinCode)).toEqual({
+    status: 404,
+    body: { error: "presentation_not_found" },
+  });
 });
