@@ -34,6 +34,7 @@ export function SidebarLayout({
   initialSidebarWidth,
   header,
   sidebar,
+  sidebarFooter,
   contentClassName,
   children,
 }: {
@@ -41,6 +42,8 @@ export function SidebarLayout({
   initialSidebarWidth: number;
   header?: ReactNode;
   sidebar: ReactNode;
+  // 左の列の下に、スクロールさせずに置く
+  sidebarFooter?: ReactNode;
   contentClassName: string;
   children: ReactNode;
 }) {
@@ -51,6 +54,7 @@ export function SidebarLayout({
       <div className={sidebarColumn({ tone })} style={{ width: sidebarWidth }}>
         <div className={sidebarHeader({ tone })}>{header}</div>
         <div className="flex-1 overflow-y-auto">{sidebar}</div>
+        {sidebarFooter}
         <div
           // hr は lint が操作できない要素として扱い、tabIndex とハンドラーを付けられない
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
