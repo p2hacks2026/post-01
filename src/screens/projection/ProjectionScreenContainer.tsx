@@ -30,7 +30,7 @@ function ConnectedProjection({
     { kind: "screen", joinCode },
     {
       onOpen: () => {}, // 再接続中に届いた「！」は取り直さない。状態とページは snapshot で追いつく。
-      // TODO: #52・#53・#55 の配信が揃ったら #140 の Preview で開始から終了まで確かめる。
+      // TODO: #52・#55 の配信が揃ったら #140 の Preview で開始から終了まで確かめる。
       onMessage: (message) => {
         const receivedAt = performance.now();
         setProjection((previous) => updateProjection(previous, message, receivedAt));
