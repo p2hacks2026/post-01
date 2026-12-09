@@ -29,7 +29,7 @@ bun run dev
 | `bun run build` | 本番用にビルドする。出力先は `dist/` |
 | `bun run typecheck` | Workers の型を生成してから型チェックをする |
 | `bun run test` | Vitest でテストをする。Worker のコードは手元の workerd で動く |
-| `bun run lint` | [機能間の import](docs/adr/063-check-relative-imports-between-features.md) を検査し、oxlint を実行する |
+| `bun run lint` | [機能間の import](docs/adr/063-check-relative-imports-between-features.md) を検査し、Workers の型を生成してから oxlint を実行する |
 | `bun run fmt` | oxfmt で整形する |
 | `bun run fmt:check` | 整形されているかを確かめる。ファイルは書き換えない |
 | `bun run db:generate` | `worker/db/schema.ts` の定義から、マイグレーションの SQL を `migrations/` に作る |
@@ -63,7 +63,7 @@ bun run dev
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
 | アイコン | Tabler Icons | [025](docs/adr/025-use-tabler-icons.md) |
 | デザインの確認 | Storybook。画面の stories は、Preview では出しにくい状態がある画面にだけ書く | [027](docs/adr/027-write-screen-stories-only-for-states-hard-to-reproduce.md) |
-| lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
+| lint と整形 | oxlint、oxfmt。型情報を使うルールも実行する | [073](docs/adr/073-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
 | 入力の検証 | zod。Hono の `validator` から呼ぶ | [042](docs/adr/042-validate-input-with-zod-in-hono-validator.md) |
