@@ -28,6 +28,10 @@
   --color-dark-surface: #2c2c2c;
   --color-dark-border: #404040;
   --color-dark-text: #eeeeee;
+  /* Figma での名前は「text/error」 */
+  --color-error: #f4222d;
+  /* コメント画面で、スライドの上に覗く前のスライドの色 */
+  --color-dark-peek: #626269;
   /* 次の 2 色は Figma の変数にない。振り返り画面の発表者名と、スライドの画像の枠に使う */
   --color-dark-text-muted: #5c5c5c;
   --color-dark-slide-border: #777777;
