@@ -12,7 +12,7 @@ export async function createTestPresentation(
 ) {
   const created = await createPresentation(db, {
     id: newPresentationId(),
-    pdfFilename: "slides.pdf",
+    presentationName: "slides",
     pageCount,
   });
   if (slidesCompleted) await completeSlides(db, created.id);

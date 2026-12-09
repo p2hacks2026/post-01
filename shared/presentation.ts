@@ -14,7 +14,9 @@ export type PresenterPresentation = PresentationProgress & {
   startedAt: number | null;
   endedAt: number | null;
   joinCode: string;
-  pdfFilename: string;
+  presentationName: string;
+  // 入力していないときは空の文字列
+  presenterName: string;
   slides: PresenterSlide[];
 };
 
