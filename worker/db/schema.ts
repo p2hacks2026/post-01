@@ -7,8 +7,8 @@ export const presentations = sqliteTable(
     joinCode: text("join_code").notNull().unique(),
     presenterTokenHash: text("presenter_token_hash").notNull().unique(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    pdfFilename: text("pdf_filename"),
-    pageCount: integer("page_count"),
+    pdfFilename: text("pdf_filename").notNull(),
+    pageCount: integer("page_count").notNull(),
     // スライド番号をキーにした台本
     scripts: text("scripts", { mode: "json" })
       .$type<Record<string, string>>()

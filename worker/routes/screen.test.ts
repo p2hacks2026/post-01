@@ -2,11 +2,11 @@ import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import { createDb } from "../db";
-import { createPresentation } from "../db/presentations";
+import { createTestPresentation, saveTestProgress } from "../test-helpers";
 
 const url = (joinCode: string, path = "") => `http://example.com/api/screen/${joinCode}${path}`;
 const upgrade = { headers: { Upgrade: "websocket" } };
-const create = () => createPresentation(createDb(env.DB));
+const create = () => createTestPresentation(createDb(env.DB));
 
 async function durableObjectIds() {
   const ids = await listDurableObjectIds(env.PRESENTATION);
@@ -27,17 +27,27 @@ test("発行していない文字列で引いたとき404で presentation_not_fo
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("参加リンクの文字列で引いたとき200で表示用の中身だけを返す", async () => {
-  const { joinCode } = await create();
+test("終了した発表を参加リンクの文字列で引いたとき200で表示用の中身だけを返す", async () => {
+  const { id, joinCode } = await createTestPresentation(createDb(env.DB), { pageCount: 2 });
+  await saveTestProgress(id, { state: "ended", currentSlide: 2, maxShownSlide: 2 });
 
   const res = await exports.default.fetch(url(joinCode));
 
   expect(res.status).toBe(200);
-  expect(Object.keys((await res.json()) as object).toSorted()).toEqual([
-    "currentSlide",
-    "slides",
-    "state",
-  ]);
+  expect(await res.json()).toEqual({
+    state: "ended",
+    currentSlide: 2,
+    slides: [
+      {
+        thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/1/image.webp`,
+      },
+      {
+        thumbnailUrl: `/api/slide-images/${joinCode}/2/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/2/image.webp`,
+      },
+    ],
+  });
 });
 
 test("発表のない文字列でつなごうとしたとき404を返して Durable Object を作らない", async () => {

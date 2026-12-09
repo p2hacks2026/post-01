@@ -3,8 +3,8 @@ import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
-import { createPresentation } from "../db/presentations";
 import type { Presentation } from "./presentation";
+import { createTestPresentation, saveTestProgress } from "../test-helpers";
 
 const message: ServerMessage = { type: "current_slide_changed", currentSlide: 2 };
 const another: ServerMessage = { type: "current_slide_changed", currentSlide: 3 };
@@ -33,7 +33,7 @@ async function connect(path: string, headers: Record<string, string> = {}) {
 }
 
 async function setUp() {
-  const { id, presenterToken, joinCode } = await createPresentation(createDb(env.DB));
+  const { id, presenterToken, joinCode } = await createTestPresentation(createDb(env.DB));
   const presenter = await connect(`presenter/${presenterToken}`);
   const screen = await connect(`screen/${joinCode}`);
   const join = await connect(`join/${joinCode}`);
@@ -41,14 +41,8 @@ async function setUp() {
   return { id, stub: env.PRESENTATION.getByName(id), presenter, screen, join };
 }
 
-function saveProgress(id: string, value: object) {
-  return runInDurableObject(env.PRESENTATION.getByName(id), (_, state) => {
-    state.storage.sql.exec("INSERT INTO progress (id, value) VALUES (1, ?)", JSON.stringify(value));
-  });
-}
-
 test("値がまだ保存されていない発表につないだとき準備中の snapshot が届く", async () => {
-  const { presenterToken, joinCode } = await createPresentation(createDb(env.DB));
+  const { presenterToken, joinCode } = await createTestPresentation(createDb(env.DB));
 
   for (const path of [`presenter/${presenterToken}`, `screen/${joinCode}`, `join/${joinCode}`]) {
     const { ws, next } = await connect(path);
@@ -62,8 +56,8 @@ test("値がまだ保存されていない発表につないだとき準備中�
 });
 
 test("値が保存されている発表につないだとき表の状態と現在のスライドの snapshot が届く", async () => {
-  const { id, joinCode } = await createPresentation(createDb(env.DB));
-  await saveProgress(id, {
+  const { id, joinCode } = await createTestPresentation(createDb(env.DB));
+  await saveTestProgress(id, {
     state: "presenting",
     currentSlide: 3,
     maxShownSlide: 4,
@@ -78,7 +72,7 @@ test("値が保存されている発表につないだとき表の状態と現�
 });
 
 test("値がまだ保存されていないとき getProgress は準備中の既定値を返す", async () => {
-  const { id } = await createPresentation(createDb(env.DB));
+  const { id } = await createTestPresentation(createDb(env.DB));
 
   expect(await env.PRESENTATION.getByName(id).getProgress()).toEqual({
     state: "preparing",
@@ -90,8 +84,8 @@ test("値がまだ保存されていないとき getProgress は準備中の既�
 });
 
 test("保存した JSON にないキーを getProgress は既定値で補う", async () => {
-  const { id } = await createPresentation(createDb(env.DB));
-  await saveProgress(id, { state: "ended", currentSlide: 5 });
+  const { id } = await createTestPresentation(createDb(env.DB));
+  await saveTestProgress(id, { state: "ended", currentSlide: 5 });
 
   expect(await env.PRESENTATION.getByName(id).getProgress()).toEqual({
     state: "ended",
@@ -126,7 +120,7 @@ test("broadcast に種類を渡すとその種類のルートからつないだ�
 });
 
 test("画面が種類のヘッダーを送ってもルートが決めた種類で扱う", async () => {
-  const { id, joinCode } = await createPresentation(createDb(env.DB));
+  const { id, joinCode } = await createTestPresentation(createDb(env.DB));
   const join = await connect(`join/${joinCode}`, { "X-Connection-Kind": "presenter" });
   await join.next();
   const stub = env.PRESENTATION.getByName(id);
@@ -140,7 +134,7 @@ test("画面が種類のヘッダーを送ってもルートが決めた種類�
 
 test("Hibernation のあとも接続の種類と保存した値が残る", async () => {
   const { id, stub, presenter, screen, join } = await setUp();
-  await saveProgress(id, { state: "presenting", currentSlide: 2 });
+  await saveTestProgress(id, { state: "presenting", currentSlide: 2 });
 
   await evictDurableObject(stub);
   await stub.broadcast(message, ["screen"]);
@@ -167,7 +161,7 @@ test("閉じかけの接続があってもほかの接続に届く", async () =>
 });
 
 test("種類のヘッダーがないリクエストではつながずに例外を投げる", async () => {
-  const { id } = await createPresentation(createDb(env.DB));
+  const { id } = await createTestPresentation(createDb(env.DB));
 
   const res = env.PRESENTATION.getByName(id).fetch("http://example.com/", {
     headers: { Upgrade: "websocket" },

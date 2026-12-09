@@ -6,10 +6,28 @@ import { presentations } from "./schema";
 const TOKEN_BYTES = 16;
 const JOIN_CODE_MAX_ATTEMPTS = 5;
 
-const found = { id: presentations.id, joinCode: presentations.joinCode };
+const found = {
+  id: presentations.id,
+  joinCode: presentations.joinCode,
+  pageCount: presentations.pageCount,
+};
+const foundWithScripts = {
+  ...found,
+  pdfFilename: presentations.pdfFilename,
+  scripts: presentations.scripts,
+};
 
-export async function createPresentation(db: Db, newJoinCode: () => string = generateJoinCode) {
-  const id = randomToken();
+type NewPresentation = { id: string; pdfFilename: string; pageCount: number };
+
+export function newPresentationId(): string {
+  return randomToken();
+}
+
+export async function createPresentation(
+  db: Db,
+  { id, pdfFilename, pageCount }: NewPresentation,
+  newJoinCode: () => string = generateJoinCode,
+) {
   const presenterToken = randomToken();
   const presenterTokenHash = await hashPresenterToken(presenterToken);
   const createdAt = new Date();
@@ -19,7 +37,7 @@ export async function createPresentation(db: Db, newJoinCode: () => string = gen
     if (normalizeJoinCode(joinCode) !== joinCode) throw new Error("invalid join code");
     const rows = await db
       .insert(presentations)
-      .values({ id, joinCode, presenterTokenHash, createdAt })
+      .values({ id, joinCode, presenterTokenHash, createdAt, pdfFilename, pageCount })
       .onConflictDoNothing({ target: presentations.joinCode })
       .returning({ id: presentations.id });
     if (rows.length > 0) return { id, joinCode, presenterToken };
@@ -41,6 +59,15 @@ export async function findPresentationByPresenterToken(db: Db, presenterToken: s
   const presenterTokenHash = await hashPresenterToken(presenterToken);
   const rows = await db
     .select(found)
+    .from(presentations)
+    .where(eq(presentations.presenterTokenHash, presenterTokenHash));
+  return rows[0];
+}
+
+export async function findPresentationWithScriptsByPresenterToken(db: Db, presenterToken: string) {
+  const presenterTokenHash = await hashPresenterToken(presenterToken);
+  const rows = await db
+    .select(foundWithScripts)
     .from(presentations)
     .where(eq(presentations.presenterTokenHash, presenterTokenHash));
   return rows[0];
