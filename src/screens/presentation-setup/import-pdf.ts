@@ -60,8 +60,12 @@ export async function preparePresentation(
   return { ok: true, upload: { presenterToken, pages, nextPageIndex: 0 } };
 }
 
-export async function uploadSlides(upload: SlideUpload, signal: AbortSignal) {
-  const slides = client.api.presenter[":presenterToken"].slides[":slideNumber"];
+export async function uploadSlides(
+  upload: SlideUpload,
+  signal: AbortSignal,
+): Promise<{ ok: true } | { ok: false; reason: ImportError }> {
+  const presenter = client.api.presenter[":presenterToken"];
+  const slides = presenter.slides[":slideNumber"];
   // TODO(#85, #143): R2 への画像保存と、画像がそろう前に失敗した発表の扱いを Preview で確かめる。
   for (const form of upload.pages.slice(upload.nextPageIndex)) {
     const response = await slides.images.$put(
@@ -77,4 +81,14 @@ export async function uploadSlides(upload: SlideUpload, signal: AbortSignal) {
     if (response.status !== 204) throw new Error("Slide upload failed");
     upload.nextPageIndex++;
   }
+
+  // 完了は何度送っても同じ結果になるので、通信の失敗は再試行に回す。
+  // 409 は R2 に画像がそろっていないこと、404 は発表を引けないことを表し、再試行しても変わらない。
+  const completed = await presenter.slides.complete.$post(
+    { param: { presenterToken: upload.presenterToken } },
+    { init: { signal } },
+  );
+  if (completed.status === 409 || completed.status === 404) return { ok: false, reason: "failed" };
+  if (completed.status !== 204) throw new Error("Slide completion failed");
+  return { ok: true };
 }

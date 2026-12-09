@@ -40,8 +40,13 @@ function ImportScreen({ onCreated }: TopProps) {
         pending.current = result.upload;
       }
       if (!pending.current) return;
-      await uploadSlides(pending.current, controller.signal);
+      const uploaded = await uploadSlides(pending.current, controller.signal);
       controller.signal.throwIfAborted();
+      if (!uploaded.ok) {
+        pending.current = null;
+        setError(uploaded.reason);
+        return;
+      }
       await onCreated(pending.current.presenterToken);
     } catch {
       if (!controller.signal.aborted) setError(pending.current ? "upload-failed" : "failed");
