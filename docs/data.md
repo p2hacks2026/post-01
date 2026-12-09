@@ -31,7 +31,6 @@ flowchart LR
 | 部分 | 状況 |
 | --- | --- |
 | D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。読み書きする処理は、まだない（#48、#49、#54、#55、#84） |
-| Durable Object の表 `progress` と、値を読むメソッド | まだない（#51） |
 | Durable Object の値を変えるメソッド | まだない（#52、#53、#69） |
 | R2 への PDF と画像の保存 | まだない（#48、#85） |
 
@@ -146,7 +145,7 @@ CREATE TABLE IF NOT EXISTS progress (
 
 ### WebSocket の接続
 
-接続は Hibernation WebSocket API で受け、ランタイムが持つ（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。配るときは `ctx.getWebSockets()` で接続を取り出して送る。つないだ直後には、表 `progress` から読んだ今の状態をその接続に送る。
+接続は Hibernation WebSocket API で受け、ランタイムが持つ（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。接続には、つないだルートの種類（`presenter`、`screen`、`join`）を tags で付ける（[049](adr/049-pass-connection-kind-in-header-and-keep-it-in-websocket-tags.md)）。配るときは、メソッド `broadcast` が `ctx.getWebSockets()` で接続を取り出して送る。種類を渡したときは、その種類の接続にだけ送る。つないだ直後には、表 `progress` から読んだ今の状態をその接続に送る。
 
 ### 中身の見方
 

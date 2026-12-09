@@ -183,7 +183,8 @@ type ExclamationList = {
 - ルートは URL の文字列で D1 から発表を引き、発表ごとの Durable Object にリクエストを渡す。Durable Object が接続を受ける
 - 発表が見つからないときは、Durable Object を呼ばずに404と `presentation_not_found` を返す
 - `Upgrade: websocket` のヘッダーがないときは、426と `upgrade_required` を返す
-- 画面からサーバーへはメッセージを送らない。操作は HTTP のルートで送る（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
+- ルートは接続の種類（`presenter`、`screen`、`join`）を `X-Connection-Kind` ヘッダーに入れて、Durable Object に渡す。画面が送った同じ名前のヘッダーは上書きする（[049](adr/049-pass-connection-kind-in-header-and-keep-it-in-websocket-tags.md)）
+- 画面からサーバーへはメッセージを送らない。操作は HTTP のルートで送る（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。接続が切れていないかを確かめるメッセージも送らない（[048](adr/048-do-not-send-heartbeat-messages-over-websocket.md)）
 
 ### サーバーが送るメッセージ
 
@@ -191,10 +192,11 @@ type ExclamationList = {
 
 | `type` | ほかのキー | 送るとき |
 | --- | --- | --- |
-| `connected` | なし | つないだ直後。仮のメッセージである |
 | `snapshot` | `state`、`currentSlide` | つないだ直後。今の状態を送る |
 | `state_changed` | `state`、`currentSlide` | 発表の状態が変わったとき |
 | `current_slide_changed` | `currentSlide` | 現在のスライドが変わったとき |
 | `exclamation_added` | `exclamation`（`Exclamation`） | 「！」が送られたとき |
 
-いまの Durable Object が送るのは、`connected` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。
+画面は、発表の状態と現在のスライドをこのメッセージだけで変える。値を変える操作の HTTP の応答は、成否を画面に出すことにだけ使う（[047](adr/047-update-screens-only-from-websocket-messages.md)）。
+
+いまの Durable Object が送るのは、つないだ直後の `snapshot` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。
