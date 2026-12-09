@@ -135,7 +135,7 @@ test("発表者用の文字列で経過時間を取ったとき200で止まっ�
   const res = await exports.default.fetch(url(presenterToken, "/timer"));
 
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ startedAt: null });
+  expect(await res.json()).toEqual({ timerStartedAt: null });
 });
 
 test("参加リンクの文字列で経過時間を始めたとき404で presentation_not_found を返す", async () => {
@@ -153,7 +153,7 @@ test("発表者用の文字列で経過時間を始めたとき200で始めた�
   const res = await exports.default.fetch(url(presenterToken, "/timer/start"), { method: "POST" });
 
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ startedAt: expect.any(Number) });
+  expect(await res.json()).toEqual({ timerStartedAt: expect.any(Number) });
 });
 
 test("参加リンクの文字列で経過時間を0:00に戻したとき404で presentation_not_found を返す", async () => {
@@ -171,5 +171,5 @@ test("発表者用の文字列で経過時間を0:00に戻したとき200で止�
   const res = await exports.default.fetch(url(presenterToken, "/timer/reset"), { method: "POST" });
 
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ startedAt: null });
+  expect(await res.json()).toEqual({ timerStartedAt: null });
 });

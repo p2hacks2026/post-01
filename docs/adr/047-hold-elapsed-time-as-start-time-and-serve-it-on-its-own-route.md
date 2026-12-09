@@ -20,9 +20,9 @@
 ## 決めたこと
 
 - 経過時間を最後に始めた時刻はサーバーで持つ。保存する場所はこの ADR では決めない
-- 経過時間の状態は `{ startedAt: number | null }` の形にする。`startedAt` は経過時間を最後に始めた時刻で、サーバーの時計の epoch ミリ秒で持つ。止まっているときは `null` にする
+- 経過時間の状態は `{ timerStartedAt: number | null }` の形にする。`timerStartedAt` は経過時間を最後に始めた時刻で、サーバーの時計の epoch ミリ秒で持つ。止まっているときは `null` にする
 - 型は `shared/timer.ts` に `PresenterTimer` として置く
-- 画面は端末の今の時刻から `startedAt` を引いて経過時間を数える
+- 画面は端末の今の時刻から `timerStartedAt` を引いて経過時間を数える
 - ルートを次のように置く。どれも200で経過時間の状態を返す
 
 | 操作 | メソッドとパス |
@@ -33,7 +33,7 @@
 
 - 始める操作と0:00に戻す操作は、発表が発表中でないとき409と `invalid_state` を返す（[041](041-return-api-errors-as-status-and-error-code.md)）
 - 発表者ツール画面は開いたときとつなぎ直したときに、`GET /api/presenter/:presenterToken/timer` で経過時間の状態を取る
-- 経過時間の状態が変わったことは、`{ type: "timer_changed"; startedAt: number | null }` のメッセージで配る。型は `shared/messages.ts` の `ServerMessage` に足す
+- 経過時間の状態が変わったことは、`{ type: "timer_changed"; timerStartedAt: number | null }` のメッセージで配る。型は `shared/messages.ts` の `ServerMessage` に足す
 - 始めている経過時間をもう一度始める操作が届いたときの応答は、この ADR では決めない
 - 一時停止と再開は型に入れない
 
