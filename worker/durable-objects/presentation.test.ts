@@ -80,6 +80,7 @@ test("値がまだ保存されていないとき getProgress は準備中の既�
     maxShownSlide: 0,
     startedAt: null,
     timerStartedAt: null,
+    endedAt: null,
   });
 });
 
@@ -93,6 +94,7 @@ test("保存した JSON にないキーを getProgress は既定値で補う", a
     maxShownSlide: 0,
     startedAt: null,
     timerStartedAt: null,
+    endedAt: null,
   });
 });
 
@@ -212,7 +214,7 @@ test("start で開始したあとにつないだ接続には発表中の snapsho
   ws.close(1000);
 });
 
-test("発表中の発表を end で終了すると状態だけを変えてすべての接続に state_changed が届く", async () => {
+test("発表中の発表を end で終了すると状態と終了した時刻だけを変えてすべての接続に state_changed が届く", async () => {
   const { id, stub, presenter, screen, join } = await setUp();
   const presenting = {
     state: "presenting",
@@ -220,13 +222,18 @@ test("発表中の発表を end で終了すると状態だけを変えてすべ
     maxShownSlide: 4,
     startedAt: 1,
     timerStartedAt: 2,
+    endedAt: null,
   } as const;
   await saveTestProgress(id, presenting);
+  const before = Date.now();
 
   const result = await stub.end();
 
   expect(result).toEqual({ ok: true, progress: { state: "ended", currentSlide: 3 } });
-  expect(await stub.getProgress()).toEqual({ ...presenting, state: "ended" });
+  const progress = await stub.getProgress();
+  expect(progress).toEqual({ ...presenting, state: "ended", endedAt: expect.any(Number) });
+  expect(progress.endedAt).toBeGreaterThanOrEqual(before);
+  expect(progress.endedAt).toBeLessThanOrEqual(Date.now());
   for (const connection of [presenter, screen, join]) {
     expect(await connection.next()).toEqual({
       type: "state_changed",
@@ -250,6 +257,7 @@ test.each([
     maxShownSlide: state === "preparing" ? 0 : 2,
     startedAt: state === "preparing" ? null : 1,
     timerStartedAt: null,
+    endedAt: state === "ended" ? 3 : null,
   };
   await saveTestProgress(id, saved);
 
@@ -334,3 +342,72 @@ test("スライドの枚数を超える番号で switchSlide を呼ぶと slide_
   expect(await presenter.next()).toEqual(message);
   for (const connection of [presenter, screen, join]) connection.ws.close(1000);
 });
+
+const presenting = {
+  state: "presenting",
+  currentSlide: 2,
+  maxShownSlide: 3,
+  startedAt: 1,
+  timerStartedAt: null,
+  endedAt: null,
+} as const;
+
+test("止まっている経過時間を startTimer で始めると時刻を保存して発表者の接続にだけ timer_changed が届く", async () => {
+  const { id, stub, presenter, screen, join } = await setUp();
+  await saveTestProgress(id, presenting);
+
+  const result = await stub.startTimer(5);
+  await stub.broadcast(message);
+
+  expect(result).toEqual({ ok: true, progress: { state: "presenting", currentSlide: 2 } });
+  expect(await stub.getProgress()).toEqual({ ...presenting, timerStartedAt: 5 });
+  expect(await presenter.next()).toEqual({ type: "timer_changed", timerStartedAt: 5 });
+  for (const connection of [presenter, screen, join]) {
+    expect(await connection.next()).toEqual(message);
+    connection.ws.close(1000);
+  }
+});
+
+test.each([5, null])(
+  "経過時間が %s のとき resetTimer で null を保存してほかの値は変えず発表者の接続にだけ timer_changed が届く",
+  async (timerStartedAt) => {
+    const { id, stub, presenter, screen, join } = await setUp();
+    await saveTestProgress(id, { ...presenting, timerStartedAt });
+
+    const result = await stub.resetTimer();
+    await stub.broadcast(message);
+
+    expect(result).toEqual({ ok: true, progress: { state: "presenting", currentSlide: 2 } });
+    expect(await stub.getProgress()).toEqual(presenting);
+    expect(await presenter.next()).toEqual({ type: "timer_changed", timerStartedAt: null });
+    for (const connection of [presenter, screen, join]) {
+      expect(await connection.next()).toEqual(message);
+      connection.ws.close(1000);
+    }
+  },
+);
+
+test.each([
+  ["動いている経過時間を startTimer でもう一度始める", "presenting", 1, "startTimer"],
+  ["準備中の発表で startTimer を呼ぶ", "preparing", null, "startTimer"],
+  ["終了した発表で startTimer を呼ぶ", "ended", null, "startTimer"],
+  ["準備中の発表で resetTimer を呼ぶ", "preparing", null, "resetTimer"],
+  ["終了した発表で resetTimer を呼ぶ", "ended", 1, "resetTimer"],
+] as const)(
+  "%sとき invalid_state を返して保存も配信もしない",
+  async (_, state, timerStartedAt, method) => {
+    const { id, stub, presenter, screen, join } = await setUp();
+    const saved = { ...presenting, state, timerStartedAt };
+    await saveTestProgress(id, saved);
+
+    const result = await (method === "startTimer" ? stub.startTimer(5) : stub.resetTimer());
+    await stub.broadcast(message);
+
+    expect(result).toEqual({ ok: false, error: "invalid_state" });
+    expect(await stub.getProgress()).toEqual(saved);
+    for (const connection of [presenter, screen, join]) {
+      expect(await connection.next()).toEqual(message);
+      connection.ws.close(1000);
+    }
+  },
+);

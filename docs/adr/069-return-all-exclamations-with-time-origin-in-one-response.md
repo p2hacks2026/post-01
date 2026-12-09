@@ -6,7 +6,7 @@
 
 ## 背景
 
-「！」の一覧は `GET /api/presenter/:presenterToken/exclamations` と `GET /api/join/:joinCode/exclamations` で返す（[040](040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）。応答の型は `shared/exclamation.ts` の `ExclamationList` で、「！」の配列と、「！」の時間の表示に使う起点（`timeOrigin`）を持つ（[051](051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。「！」は D1 の `exclamations` に置き、起点を求めるのに使う時刻は Durable Object に置く（[044](044-store-values-that-change-during-presentation-in-durable-object.md)）。
+「！」の一覧は `GET /api/presenter/:presenterToken/exclamations` と `GET /api/join/:joinCode/exclamations` で返す（[040](040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）。応答の型は `shared/exclamation.ts` の `ExclamationList` で、「！」の配列と、「！」の時間の表示に使う起点（`timeOrigin`）を持つ（[051](051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。「！」は D1 の `exclamations` に置き、起点を求めるのに使う時刻は Durable Object に置く（[067](067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）。
 
 2つのルートは、空の一覧と null の起点を仮に返していた。中身を入れる前に、次の3つを決める必要があった。
 
