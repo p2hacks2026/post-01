@@ -6,7 +6,7 @@
 
 ## 背景
 
-lint は oxlint で行う（[066](066-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md)）。`.oxlintrc.json` は `correctness` のカテゴリを error にし、`src/` の層の向き（[013](013-split-frontend-into-routes-screens-features-components.md)、[014](014-name-screen-files-screen-and-screen-container.md)）と、`src/routes/` にテストを置かないこと（[028](028-name-test-files-after-target-and-place-them-beside-it.md)）を `no-restricted-imports` で確かめていた。機能間の import は、専用の検査でも確かめている（[063](063-check-relative-imports-between-features.md)）。ほかの ADR の決まりは、lint で確かめていなかった。
+lint は oxlint で行う（[067](067-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md)）。`.oxlintrc.json` は `correctness` のカテゴリを error にし、`src/` の層の向き（[013](013-split-frontend-into-routes-screens-features-components.md)、[014](014-name-screen-files-screen-and-screen-container.md)）と、`src/routes/` にテストを置かないこと（[028](028-name-test-files-after-target-and-place-them-beside-it.md)）を `no-restricted-imports` で確かめていた。機能間の import は、専用の検査でも確かめている（[063](063-check-relative-imports-between-features.md)）。ほかの ADR の決まりは、lint で確かめていなかった。
 
 どのルールを有効にするかを決める必要があった。
 

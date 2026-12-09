@@ -22,7 +22,7 @@ lint と整形のツールは [006](006-lint-and-format-with-oxc.md) で決め�
 - oxfmt の `sortTailwindcss` を有効にして、Tailwind のクラスを並べ替える
 - 型情報を使うルールも実行する。`oxlint-tsgolint` を依存に入れ、`.oxlintrc.json` の `options.typeAware` を有効にする
 - `lint` のスクリプトは `wrangler types` で Workers の型を作ってから oxlint を呼ぶ
-- どのルールを有効にするかは [067](067-check-correctness-rules-and-adr-rules-with-lint.md) で決める
+- どのルールを有効にするかは [068](068-check-correctness-rules-and-adr-rules-with-lint.md) で決める
 - oxfmt で import を並べ替えるかどうかは、この ADR では決めない
 
 ## 理由
@@ -34,7 +34,7 @@ lint と整形のツールは [006](006-lint-and-format-with-oxc.md) で決め�
 - `options.typeAware` を `.oxlintrc.json` に書くと、`--type-aware` を付けなくても型情報を使うルールが実行された
 - 設定を変える前のコードに型情報を使うルールを実行すると、検出は1件だった。テストのテンプレート文字列に `URLSearchParams` を入れている箇所である
 - await を付けない R2 の `delete` と、await を付けない Durable Object のメソッドの呼び出しを書いたファイルを一時的に置くと、`typescript/no-floating-promises` が検出した。このファイルは残していない
-- oxlint にかかる時間を手元で3回ずつ測った。設定を変える前は0.3秒だった。[067](067-check-correctness-rules-and-adr-rules-with-lint.md) のルールを足し、型情報を使うルールも実行するようにしたあとは0.6秒だった
+- oxlint にかかる時間を手元で3回ずつ測った。設定を変える前は0.3秒だった。[068](068-check-correctness-rules-and-adr-rules-with-lint.md) のルールを足し、型情報を使うルールも実行するようにしたあとは0.6秒だった
 
 ### `lint` のスクリプトで Workers の型を作る
 
