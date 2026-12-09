@@ -1,0 +1,41 @@
+import type { PresenterPresentation } from "@shared/presentation";
+import { client } from "../../api";
+import { LookupFallback } from "./LookupFallback";
+import { Placeholder } from "./Placeholder";
+import { presenterScreenFor } from "./screen-for-state";
+import { usePresentationLookup } from "./usePresentationLookup";
+import { usePresentationState } from "./usePresentationState";
+
+async function loadPresentation(presenterToken: string): Promise<PresenterPresentation | null> {
+  const res = await client.api.presenter[":presenterToken"].$get({ param: { presenterToken } });
+  if (res.status === 404) return null;
+  if (res.status !== 200) throw new Error(`GET presenter failed: ${res.status}`);
+  return res.json();
+}
+
+export function PresenterSwitch({ presenterToken }: { presenterToken: string }) {
+  const lookup = usePresentationLookup(presenterToken, loadPresentation);
+  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
+  return <ByState presenterToken={presenterToken} presentation={lookup.presentation} />;
+}
+
+function ByState({
+  presenterToken,
+  presentation,
+}: {
+  presenterToken: string;
+  presentation: PresenterPresentation;
+}) {
+  const state = usePresentationState({ kind: "presenter", presenterToken }, presentation.state);
+  switch (presenterScreenFor(state)) {
+    case "presentation-setup":
+      // TODO: #81 で PresentationSetupScreenContainer に差し替える
+      return <Placeholder name="発表準備画面" />;
+    case "presenter-tool":
+      // TODO: #63 で PresenterToolScreenContainer に差し替える
+      return <Placeholder name="発表者ツール画面" />;
+    case "review":
+      // TODO: #103 で ReviewScreenContainer に差し替える
+      return <Placeholder name="振り返り画面" />;
+  }
+}
