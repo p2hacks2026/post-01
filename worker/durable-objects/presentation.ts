@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { ApiErrorCode } from "@shared/api-error";
 import type { ServerMessage } from "@shared/messages";
 import type { PresentationProgress } from "@shared/presentation";
 
@@ -12,6 +13,10 @@ export type Progress = PresentationProgress & {
   startedAt: number | null;
   timerStartedAt: number | null;
 };
+
+export type ChangeResult<E extends ApiErrorCode> =
+  | { ok: true; progress: PresentationProgress }
+  | { ok: false; error: E };
 
 const PREPARING: Progress = {
   state: "preparing",
@@ -55,6 +60,24 @@ export class Presentation extends DurableObject<Env> {
     return { ...PREPARING, ...(JSON.parse(row.value) as Partial<Progress>) };
   }
 
+  start(): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    if (progress.state !== "preparing") return { ok: false, error: "invalid_state" };
+    return this.changeState({
+      ...progress,
+      state: "presenting",
+      currentSlide: 1,
+      maxShownSlide: 1,
+      startedAt: Date.now(),
+    });
+  }
+
+  end(): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
+    return this.changeState({ ...progress, state: "ended" });
+  }
+
   broadcast(message: ServerMessage, kinds: readonly ConnectionKind[] = CONNECTION_KINDS): void {
     for (const kind of kinds) {
       for (const ws of this.ctx.getWebSockets(kind)) {
@@ -64,6 +87,20 @@ export class Presentation extends DurableObject<Env> {
         } catch {}
       }
     }
+  }
+
+  private changeState(next: Progress): ChangeResult<never> {
+    this.saveProgress(next);
+    const { state, currentSlide } = next;
+    this.broadcast({ type: "state_changed", state, currentSlide });
+    return { ok: true, progress: { state, currentSlide } };
+  }
+
+  private saveProgress(progress: Progress): void {
+    this.ctx.storage.sql.exec(
+      "INSERT INTO progress (id, value) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value",
+      JSON.stringify(progress),
+    );
   }
 }
 
