@@ -146,6 +146,8 @@ type Slide = { thumbnailUrl: string; imageUrl: string };
 type PresenterSlide = Slide & { script: string };
 
 type PresenterPresentation = PresentationProgress & {
+  startedAt: number | null;
+  endedAt: number | null;
   joinCode: string;
   pdfFilename: string;
   slides: PresenterSlide[];
@@ -182,6 +184,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 - `slides` はスライド番号の順に並ぶ。`thumbnailUrl` は一覧用の画像の URL、`imageUrl` は表示用の画像の URL である
 - 台本（`script`）と元の PDF のファイル名（`pdfFilename`）が入るのは、発表者用の応答だけである。表示用と聴取者用の応答には、台本、元の PDF のファイル名、参加リンクの文字列、発表者用の文字列が入らない
 - `maxShownSlide` は発表者が出した中で最大のスライド番号である。準備中は0である。発表者が一度でも出したスライドは、1からこの番号までである
+- `startedAt` は発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。準備中は両方が null、発表中は `endedAt` だけが null である。入るのは発表者用の応答だけである（[067](adr/067-return-start-and-end-times-in-presenter-presentation.md)）
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である
 - `exclamations` は送信時刻の古い順に並ぶ
 - `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
