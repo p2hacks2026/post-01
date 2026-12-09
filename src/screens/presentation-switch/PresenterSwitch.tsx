@@ -1,6 +1,7 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
+import { PresentationSetupScreenContainer } from "../presentation-setup/PresentationSetupScreenContainer";
 import { LookupFallback } from "./LookupFallback";
 import { Placeholder } from "./Placeholder";
 import { presenterScreenFor } from "./screen-for-state";
@@ -37,8 +38,10 @@ function ByState({
       return (
         <>
           <ConnectionLostNotice status={status} />
-          {/* TODO: #81 で PresentationSetupScreenContainer に差し替える */}
-          <Placeholder name="発表準備画面" />
+          <PresentationSetupScreenContainer
+            presenterToken={presenterToken}
+            slides={presentation.slides}
+          />
         </>
       );
     case "presenter-tool":
