@@ -8,7 +8,7 @@
 
 仕様書の「[振り返り画面](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=148-2)」と「[HTML 出力](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=148-40)」は、日付と、発表の開始と終了の時間を出す。どちらも発表者が終了後に見る。仕様書は「開始」がどの時点かを書いていない。
 
-発表中になった時刻、経過時間を最後に始めた時刻、終了した時刻は、発表ごとの Durable Object に保存している（[066](066-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）。「！」の一覧を返すルートは、「！」の時間の表示に使う起点（`timeOrigin`）を返す。起点は経過時間を最後に始めた時刻か、経過時間を一度も始めていなければ発表中になった時刻である。
+発表中になった時刻、経過時間を最後に始めた時刻、終了した時刻は、発表ごとの Durable Object に保存している（[067](067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）。「！」の一覧を返すルートは、「！」の時間の表示に使う起点（`timeOrigin`）を返す。起点は経過時間を最後に始めた時刻か、経過時間を一度も始めていなければ発表中になった時刻である。
 
 決める必要があったのは次の3つである。
 

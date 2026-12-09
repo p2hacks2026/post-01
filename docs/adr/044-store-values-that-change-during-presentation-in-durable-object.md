@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[066-store-values-that-change-during-presentation-and-end-time-in-durable-object.md](066-store-values-that-change-during-presentation-and-end-time-in-durable-object.md) を参照）
+置き換え済み（[067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md](067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md) を参照）
 
 ## 背景
 

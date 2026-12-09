@@ -21,7 +21,7 @@ flowchart LR
 
 - 操作は HTTP で送り、WebSocket は配信だけに使う（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
 - どの操作でも、Worker は最初に URL の文字列で D1 の `presentations` から発表を引く。Durable Object を呼ぶときは、引いた ID を名前にする（[039](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
-- 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[066](adr/066-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）
+- 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[067](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）
 - Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す
 
 ## 実装の状況
@@ -319,8 +319,8 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [D1 は Drizzle ORM で読み書きし、マイグレーションは drizzle-kit で作って Wrangler で適用する](adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md)
 - [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
-- [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/066-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
-- [開始と終了の時刻は、発表者用の発表を引く応答で返す](adr/067-return-start-and-end-times-in-presenter-presentation.md)
+- [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
+- [開始と終了の時刻は、発表者用の発表を引く応答で返す](adr/068-return-start-and-end-times-in-presenter-presentation.md)
 - [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
