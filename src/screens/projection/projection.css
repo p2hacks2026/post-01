@@ -1,0 +1,24 @@
+.projection-crossfade {
+  animation: projection-crossfade linear both;
+}
+
+@keyframes projection-crossfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 3秒の表示時間のうち、最初と最後の0.3秒だけ不透明度を変える。 */
+@keyframes projection-reaction {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+}
