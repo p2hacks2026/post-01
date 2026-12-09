@@ -3,6 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { afterEach, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
+import type { PresenterPresentation } from "@shared/presentation";
 import { createDb } from "../db";
 import { presentations } from "../db/schema";
 import app from "../index";
@@ -24,6 +25,12 @@ function put(token: string, path: string, body: unknown) {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+async function scripts(token: string) {
+  const res = await exports.default.fetch(url(token));
+  const body: PresenterPresentation = await res.json();
+  return body.slides.map((slide) => slide.script);
+}
 
 async function durableObjectIds() {
   const ids = await listDurableObjectIds(env.PRESENTATION);
@@ -87,11 +94,94 @@ test("発表中の値が保存されている発表を発表者用の文字列�
   expect(await res.json()).toMatchObject({ state: "presenting", currentSlide: 2 });
 });
 
-test("1枚目の台本を保存したとき204を返す", async () => {
+test("準備中の発表に台本を保存したとき204を返し発表を引くと改行を残した台本が返る", async () => {
   const { presenterToken } = await create();
 
   const res = await put(presenterToken, "/scripts/1", { script: "1行目\n2行目" });
+
   expect(res.status).toBe(204);
+  expect(await scripts(presenterToken)).toEqual(["1行目\n2行目", "", ""]);
+});
+
+test("別々のスライドに台本を保存してから1枚目を保存し直したとき1枚目だけが新しい台本に替わる", async () => {
+  const { presenterToken } = await create();
+  await put(presenterToken, "/scripts/1", { script: "1枚目" });
+  await put(presenterToken, "/scripts/3", { script: "3枚目" });
+
+  await put(presenterToken, "/scripts/1", { script: "1枚目を直した" });
+
+  expect(await scripts(presenterToken)).toEqual(["1枚目を直した", "", "3枚目"]);
+});
+
+test("別々のスライドの台本を同時に保存したときどちらの台本も残る", async () => {
+  const { presenterToken } = await create();
+
+  await Promise.all([
+    put(presenterToken, "/scripts/1", { script: "1枚目" }),
+    put(presenterToken, "/scripts/2", { script: "2枚目" }),
+  ]);
+
+  expect(await scripts(presenterToken)).toEqual(["1枚目", "2枚目", ""]);
+});
+
+test("JSON の形をした台本を保存したとき文字列のまま返る", async () => {
+  const { presenterToken } = await create();
+
+  await put(presenterToken, "/scripts/1", { script: '{"a":1}' });
+  await put(presenterToken, "/scripts/2", { script: '"引用"' });
+
+  expect(await scripts(presenterToken)).toEqual(['{"a":1}', '"引用"', ""]);
+});
+
+test("空の台本を保存したときそのスライドの台本が空になる", async () => {
+  const { presenterToken } = await create();
+  await put(presenterToken, "/scripts/1", { script: "1枚目" });
+
+  const res = await put(presenterToken, "/scripts/1", { script: "" });
+
+  expect(res.status).toBe(204);
+  expect(await scripts(presenterToken)).toEqual(["", "", ""]);
+});
+
+test.each([
+  ["発表中", "presenting"],
+  ["終了", "ended"],
+] as const)(
+  "%sの発表に台本を保存したとき409で invalid_state を返し台本を変えない",
+  async (_, state) => {
+    const { id, presenterToken } = await create();
+    await put(presenterToken, "/scripts/1", { script: "前の台本" });
+    await saveTestProgress(id, { state, currentSlide: 1, maxShownSlide: 1 });
+
+    const res = await put(presenterToken, "/scripts/1", { script: "新しい台本" });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "invalid_state" });
+    expect(await scripts(presenterToken)).toEqual(["前の台本", "", ""]);
+  },
+);
+
+test("ページ数を超えるスライド番号に台本を保存したとき404で slide_not_found を返し何も書かない", async () => {
+  const { id, presenterToken } = await create();
+
+  const res = await put(presenterToken, "/scripts/4", { script: "4枚目" });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "slide_not_found" });
+  const rows = await createDb(env.DB)
+    .select({ scripts: presentations.scripts })
+    .from(presentations)
+    .where(eq(presentations.id, id));
+  expect(rows).toEqual([{ scripts: {} }]);
+});
+
+test("参加リンクの文字列で台本を保存したとき404で presentation_not_found を返す", async () => {
+  const { joinCode } = await create();
+
+  const res = await put(joinCode, "/scripts/1", { script: "1枚目" });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
 test("スライド番号が0のとき404で slide_not_found を返す", async () => {

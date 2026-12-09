@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { generateJoinCode, normalizeJoinCode } from "@shared/join-code";
 import type { Db } from "./index";
 import { presentations } from "./schema";
@@ -90,6 +90,14 @@ export async function completeSlides(db: Db, id: string) {
     .update(presentations)
     .set({ slidesCompletedAt: new Date() })
     .where(and(eq(presentations.id, id), isNull(presentations.slidesCompletedAt)));
+}
+
+export async function saveScript(db: Db, id: string, slideNumber: number, script: string) {
+  const path = `$."${slideNumber}"`;
+  await db
+    .update(presentations)
+    .set({ scripts: sql`json_set(${presentations.scripts}, ${path}, ${script})` })
+    .where(eq(presentations.id, id));
 }
 
 export function randomToken(): string {

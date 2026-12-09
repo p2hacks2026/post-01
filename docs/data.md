@@ -30,7 +30,7 @@ flowchart LR
 
 | 部分 | 状況 |
 | --- | --- |
-| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書き、発表を引くときに読む。`scripts` も発表を引くときに読む。`scripts` を書く処理と、`exclamations` を読む処理は、まだない（#54、#84） |
+| D1 の `exclamations` の表 | 表はある。書く処理はある。読む処理は、まだない（#54） |
 | Durable Object の値を変えるメソッド | 開始、終了、スライドを切り替えるメソッドはある。経過時間のメソッドは、まだない（#69） |
 
 ## D1
@@ -79,6 +79,8 @@ erDiagram
 | `slides_completed_at` | integer | NULL 可 | スライドの画像がそろった時刻。Unix 時刻のミリ秒。そろうまでは NULL |
 
 - `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
+- スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
+- 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `pdf_filename` と `page_count` は発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
 - `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[065](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
 
