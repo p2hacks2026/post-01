@@ -1,4 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { ExclamationKindId } from "@shared/exclamation-kinds";
 
 export const presentations = sqliteTable(
   "presentations",
@@ -7,7 +8,9 @@ export const presentations = sqliteTable(
     joinCode: text("join_code").notNull().unique(),
     presenterTokenHash: text("presenter_token_hash").notNull().unique(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    pdfFilename: text("pdf_filename").notNull(),
+    // 初めは元の PDF のファイル名から .pdf を外したもの
+    presentationName: text("presentation_name").notNull(),
+    presenterName: text("presenter_name").notNull().default(""),
     pageCount: integer("page_count").notNull(),
     // スライド番号をキーにした台本
     scripts: text("scripts", { mode: "json" })
@@ -28,7 +31,7 @@ export const exclamations = sqliteTable(
     slideNumber: integer("slide_number").notNull(),
     positionX: real("position_x").notNull(),
     positionY: real("position_y").notNull(),
-    kind: text("kind").notNull(),
+    kind: text("kind").$type<ExclamationKindId>().notNull(),
     text: text("text"),
     username: text("username"),
     sentAt: integer("sent_at", { mode: "timestamp_ms" }).notNull(),

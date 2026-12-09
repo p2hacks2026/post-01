@@ -12,6 +12,7 @@ export type Progress = PresentationProgress & {
   maxShownSlide: number;
   startedAt: number | null;
   timerStartedAt: number | null;
+  endedAt: number | null;
 };
 
 export type ChangeResult<E extends ApiErrorCode> =
@@ -24,6 +25,7 @@ const PREPARING: Progress = {
   maxShownSlide: 0,
   startedAt: null,
   timerStartedAt: null,
+  endedAt: null,
 };
 
 // 画面が送ってきた同じ名前のヘッダーは上書きする
@@ -41,7 +43,7 @@ export class Presentation extends DurableObject<Env> {
     );
   }
 
-  async fetch(request: Request): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
     const kind = request.headers.get(CONNECTION_KIND_HEADER);
     if (!isConnectionKind(kind)) throw new Error("invalid connection kind");
     const { 0: client, 1: server } = new WebSocketPair();
@@ -75,7 +77,7 @@ export class Presentation extends DurableObject<Env> {
   end(): ChangeResult<"invalid_state"> {
     const progress = this.getProgress();
     if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
-    return this.changeState({ ...progress, state: "ended" });
+    return this.changeState({ ...progress, state: "ended", endedAt: Date.now() });
   }
 
   switchSlide(
@@ -89,6 +91,20 @@ export class Presentation extends DurableObject<Env> {
     this.saveProgress({ ...progress, currentSlide: slideNumber, maxShownSlide });
     this.broadcast({ type: "current_slide_changed", currentSlide: slideNumber });
     return { ok: true, progress: { state: progress.state, currentSlide: slideNumber } };
+  }
+
+  startTimer(now: number): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting" || progress.timerStartedAt !== null) {
+      return { ok: false, error: "invalid_state" };
+    }
+    return this.changeTimer({ ...progress, timerStartedAt: now });
+  }
+
+  resetTimer(): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
+    return this.changeTimer({ ...progress, timerStartedAt: null });
   }
 
   broadcast(message: ServerMessage, kinds: readonly ConnectionKind[] = CONNECTION_KINDS): void {
@@ -106,6 +122,13 @@ export class Presentation extends DurableObject<Env> {
     this.saveProgress(next);
     const { state, currentSlide } = next;
     this.broadcast({ type: "state_changed", state, currentSlide });
+    return { ok: true, progress: { state, currentSlide } };
+  }
+
+  private changeTimer(next: Progress): ChangeResult<never> {
+    this.saveProgress(next);
+    this.broadcast({ type: "timer_changed", timerStartedAt: next.timerStartedAt }, ["presenter"]);
+    const { state, currentSlide } = next;
     return { ok: true, progress: { state, currentSlide } };
   }
 

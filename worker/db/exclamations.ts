@@ -1,3 +1,4 @@
+import { asc, eq } from "drizzle-orm";
 import type { Exclamation } from "@shared/exclamation";
 import type { Db } from "./index";
 import { randomToken } from "./presentations";
@@ -20,4 +21,21 @@ export async function insertExclamation(db: Db, presentationId: string, exclamat
     username,
     sentAt: new Date(sentAt),
   });
+}
+
+export async function listExclamations(db: Db, presentationId: string): Promise<Exclamation[]> {
+  const rows = await db
+    .select()
+    .from(exclamations)
+    .where(eq(exclamations.presentationId, presentationId))
+    .orderBy(asc(exclamations.sentAt));
+  return rows.map(({ id, slideNumber, positionX, positionY, kind, text, username, sentAt }) => ({
+    id,
+    slideNumber,
+    position: { x: positionX, y: positionY },
+    kind,
+    text,
+    username,
+    sentAt: sentAt.getTime(),
+  }));
 }

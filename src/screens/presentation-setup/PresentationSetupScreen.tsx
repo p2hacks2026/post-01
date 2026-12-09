@@ -1,15 +1,9 @@
 import { type ReactNode, useState } from "react";
+import { SidebarLayout } from "../../components/SidebarLayout";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
+import { SettingsCard } from "./SettingsCard";
 import { SlideList } from "./SlideList";
 import { StartButton } from "./StartButton";
-
-const LEFT_COLUMN_MIN_WIDTH = 200;
-const LEFT_COLUMN_MAX_WIDTH = 480;
-const LEFT_COLUMN_KEY_STEP = 16;
-
-function clampLeftColumnWidth(width: number) {
-  return Math.min(LEFT_COLUMN_MAX_WIDTH, Math.max(LEFT_COLUMN_MIN_WIDTH, width));
-}
 
 export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
 
@@ -20,17 +14,23 @@ export type PresentationSetupScreenProps =
       importing: boolean;
       importError?: ImportError;
       onFileSelect: (file: File) => void;
+      onRetryUpload?: () => void;
     }
   | {
       slides: readonly Slide[];
       scriptSaveFailed: boolean;
+      starting?: boolean;
+      startFailed?: boolean;
       onScriptChange: (slideIndex: number, script: string) => void;
       onStart: () => void;
     };
 
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
-  const [leftColumnWidth, setLeftColumnWidth] = useState(280);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  // TODO: #143 で、#161 の発表名と発表者名を保存する API につなぐ。PDF を取り込む前に入力した値を、発表を作ったあとに保存するのも #143 で行う。
+  // それまでは画面の中だけで持ち、開き直すと消える
+  const [title, setTitle] = useState("");
+  const [presenterName, setPresenterName] = useState("");
 
   let slideList: ReactNode = null;
   let slideArea: ReactNode;
@@ -43,6 +43,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         importing={props.importing}
         importError={props.importError}
         onFileSelect={props.onFileSelect}
+        onRetryUpload={props.onRetryUpload}
       />
     );
   } else {
@@ -66,70 +67,59 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       <textarea
         aria-label={`スライド ${selectedIndex + 1} の台本`}
         value={selectedSlide.script}
+        readOnly={props.starting}
         onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
         className="size-full resize-none bg-transparent px-6 py-4 text-xl leading-snug font-bold tracking-wider text-[#4b4b4b]"
       />
     );
     scriptSaveFailed = props.scriptSaveFailed;
-    onStart = props.onStart;
+    onStart = props.starting ? undefined : props.onStart;
   }
 
   return (
-    <main className="flex h-dvh bg-light-bg text-light-text">
-      <div
-        className="relative flex shrink-0 flex-col border-r border-primary"
-        style={{ width: leftColumnWidth }}
-      >
-        <div className="flex h-16 shrink-0 items-center border-b border-primary px-6" />
-        <div className="flex-1 overflow-y-auto">{slideList}</div>
-        <div
-          // hr は lint が操作できない要素として扱い、tabIndex とハンドラーを付けられない
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="スライドの一覧の幅"
-          aria-valuenow={leftColumnWidth}
-          aria-valuemin={LEFT_COLUMN_MIN_WIDTH}
-          aria-valuemax={LEFT_COLUMN_MAX_WIDTH}
-          tabIndex={0}
-          className="absolute inset-y-0 -right-2 z-10 flex w-4 cursor-col-resize touch-none items-center justify-between"
-          onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
-          onPointerMove={(event) => {
-            // 左の列は画面の左端から始まるので、ポインターの x がそのまま列の幅になる
-            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-              setLeftColumnWidth(clampLeftColumnWidth(event.clientX));
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowLeft") {
-              setLeftColumnWidth((width) => clampLeftColumnWidth(width - LEFT_COLUMN_KEY_STEP));
-            } else if (event.key === "ArrowRight") {
-              setLeftColumnWidth((width) => clampLeftColumnWidth(width + LEFT_COLUMN_KEY_STEP));
-            }
-          }}
-        >
-          <span className="h-11 w-1 bg-light-border" />
-          <span className="h-11 w-1 bg-light-border" />
-        </div>
-      </div>
-      <div className="flex flex-1 overflow-y-auto p-12">
-        {/* justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない */}
-        <div className="m-auto flex w-full max-w-5xl flex-col gap-8">
-          {/* PDF を取り込む前とあとで下の行が動かないよう、中身がなくても 16:9 の高さを取る */}
-          <div className="aspect-video">{slideArea}</div>
-          <div className="flex gap-10">
-            <div className="flex h-40 min-w-0 flex-1 flex-col gap-1">
-              <div className="min-h-0 flex-1 rounded-lg bg-neutral-200">{script}</div>
-              {scriptSaveFailed && (
-                <p role="alert" className="text-sm font-bold text-primary">
-                  台本を保存できませんでした
-                </p>
-              )}
-            </div>
-            <StartButton onStart={onStart} />
+    <SidebarLayout
+      tone="light"
+      initialSidebarWidth={280}
+      header={
+        <>
+          <div className="min-w-0 flex-1 font-bold">
+            <p className="min-h-lh truncate text-xl text-black">{title}</p>
+            <p className="truncate text-[#5c5c5c]">{presenterName}</p>
           </div>
+          <SettingsCard
+            title={title}
+            presenterName={presenterName}
+            onSave={(newTitle, newPresenterName) => {
+              setTitle(newTitle);
+              setPresenterName(newPresenterName);
+            }}
+          />
+        </>
+      }
+      sidebar={slideList}
+      contentClassName="flex p-12"
+    >
+      {/* justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない */}
+      <div className="m-auto flex w-full max-w-5xl flex-col gap-8">
+        {/* PDF を取り込む前とあとで下の行が動かないよう、中身がなくても 16:9 の高さを取る */}
+        <div className="aspect-video">{slideArea}</div>
+        <div className="flex gap-10">
+          <div className="flex h-40 min-w-0 flex-1 flex-col gap-1">
+            <div className="min-h-0 flex-1 rounded-lg bg-neutral-200">{script}</div>
+            {scriptSaveFailed && (
+              <p role="alert" className="text-sm font-bold text-primary">
+                台本を保存できませんでした
+              </p>
+            )}
+            {props.slides && props.startFailed && (
+              <p role="alert" className="text-sm font-bold text-primary">
+                発表を開始できませんでした。もう一度お試しください
+              </p>
+            )}
+          </div>
+          <StartButton onStart={onStart} />
         </div>
       </div>
-    </main>
+    </SidebarLayout>
   );
 }

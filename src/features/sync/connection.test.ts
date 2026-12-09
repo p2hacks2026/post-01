@@ -6,7 +6,7 @@ class FakeSocket {
   onopen: (() => void) | null = null;
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onclose: (() => void) | null = null;
-  close = vi.fn();
+  close = vi.fn<() => void>();
 
   open() {
     this.onopen?.();

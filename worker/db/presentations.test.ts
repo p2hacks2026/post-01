@@ -14,7 +14,7 @@ import {
 import { presentations } from "./schema";
 
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
-const input = () => ({ id: newPresentationId(), pdfFilename: "slides.pdf", pageCount: 3 });
+const input = () => ({ id: newPresentationId(), presentationName: "slides", pageCount: 3 });
 
 async function createCompleted(db: Db, newJoinCode?: () => string) {
   const created = await createPresentation(db, input(), newJoinCode);
@@ -148,7 +148,7 @@ describe("findPresentationByPresenterToken", () => {
 });
 
 describe("findPresentationWithScriptsByPresenterToken", () => {
-  test("発行した文字列のときファイル名と台本を足した発表を返す", async () => {
+  test("発行した文字列のとき発表名と発表者名と台本を足した発表を返す", async () => {
     const db = createDb(env.DB);
     const created = await createCompleted(db);
     await db
@@ -160,7 +160,8 @@ describe("findPresentationWithScriptsByPresenterToken", () => {
       id: created.id,
       joinCode: created.joinCode,
       pageCount: 3,
-      pdfFilename: "slides.pdf",
+      presentationName: "slides",
+      presenterName: "",
       scripts: { "2": "2枚目の台本" },
     });
   });

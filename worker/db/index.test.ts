@@ -11,7 +11,8 @@ test("発表を保存したとき同じ発表を読み出せる", async () => {
     joinCode: "TEST11",
     presenterTokenHash: "test-hash",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
-    pdfFilename: "slides.pdf",
+    presentationName: "slides",
+    presenterName: "発表 太郎",
     pageCount: 3,
     scripts: { "1": "1枚目の台本" },
     slidesCompletedAt: new Date("2026-01-01T00:01:00.000Z"),
@@ -24,19 +25,21 @@ test("発表を保存したとき同じ発表を読み出せる", async () => {
 
 test("同じ id の発表を保存したとき失敗する", async () => {
   const db = createDb(env.DB);
-  const base = { id: "duplicate", createdAt: new Date(), pdfFilename: "slides.pdf", pageCount: 3 };
+  const base = { id: "duplicate", createdAt: new Date(), presentationName: "slides", pageCount: 3 };
   await db
     .insert(presentations)
     .values({ ...base, joinCode: "DUP111", presenterTokenHash: "hash-1" });
 
   await expect(
     db.insert(presentations).values({ ...base, joinCode: "DUP222", presenterTokenHash: "hash-2" }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("UNIQUE constraint failed: presentations.id") },
+  });
 });
 
 test("id が NULL の発表を保存したとき失敗する", async () => {
   const insert = env.DB.prepare(
-    "INSERT INTO presentations (id, join_code, presenter_token_hash, created_at, pdf_filename, page_count) VALUES (NULL, 'NULL11', 'hash-null', 0, 'slides.pdf', 3)",
+    "INSERT INTO presentations (id, join_code, presenter_token_hash, created_at, presentation_name, page_count) VALUES (NULL, 'NULL11', 'hash-null', 0, 'slides', 3)",
   );
 
   await expect(insert.run()).rejects.toThrow("NOT NULL constraint failed: presentations.id");
