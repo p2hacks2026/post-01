@@ -42,8 +42,8 @@ export function ReviewScreenContainer({ presenterToken }: { presenterToken: stri
   return (
     <ReviewScreen
       {...lookup.presentation}
-      // TODO: #108 で、HTML ファイルを作ってダウンロードする処理に差し替える
-      exportHtmlDisabled={false}
+      // TODO: #108 で、HTML ファイルを作ってダウンロードする処理に差し替え、押せるようにする
+      exportHtmlDisabled
       onExportHtml={() => {}}
     />
   );
