@@ -31,7 +31,7 @@ flowchart LR
 | 部分 | 状況 |
 | --- | --- |
 | D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書き、発表を引くときに読む。`scripts` も発表を引くときに読む。`scripts` を書く処理と、`exclamations` を読む処理は、まだない（#54、#84） |
-| Durable Object の値を変えるメソッド | まだない（#52、#53、#69） |
+| Durable Object の値を変えるメソッド | スライドを切り替えるメソッドはある。開始、終了、経過時間のメソッドは、まだない（#52、#69） |
 | R2 への画像の保存 | まだない（#85） |
 
 ## D1
