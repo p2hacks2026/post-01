@@ -60,6 +60,24 @@ export class Presentation extends DurableObject<Env> {
     return { ...PREPARING, ...(JSON.parse(row.value) as Partial<Progress>) };
   }
 
+  start(): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    if (progress.state !== "preparing") return { ok: false, error: "invalid_state" };
+    return this.changeState({
+      ...progress,
+      state: "presenting",
+      currentSlide: 1,
+      maxShownSlide: 1,
+      startedAt: Date.now(),
+    });
+  }
+
+  end(): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
+    return this.changeState({ ...progress, state: "ended" });
+  }
+
   switchSlide(
     slideNumber: number,
     pageCount: number,
@@ -84,7 +102,13 @@ export class Presentation extends DurableObject<Env> {
     }
   }
 
-  // TODO: #52 が足す saveProgress に差し替える
+  private changeState(next: Progress): ChangeResult<never> {
+    this.saveProgress(next);
+    const { state, currentSlide } = next;
+    this.broadcast({ type: "state_changed", state, currentSlide });
+    return { ok: true, progress: { state, currentSlide } };
+  }
+
   private saveProgress(progress: Progress): void {
     this.ctx.storage.sql.exec(
       "INSERT INTO progress (id, value) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value",
