@@ -41,6 +41,7 @@ test("ファイル名とページ数が NULL の行がある presentations に�
       pdfFilename: "slides.pdf",
       pageCount: 3,
       scripts: { "1": "1枚目" },
+      slidesCompletedAt: null,
     },
   ]);
   expect(await db.$count(exclamations)).toBe(1);
