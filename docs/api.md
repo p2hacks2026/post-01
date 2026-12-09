@@ -37,7 +37,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 仮の値を返すルート
 
-発表の中身を返すルートと、状態を変えるルートには、`worker/stub.ts` の仮の値を返すものがある。入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
+発表を引く3つのルートは、D1 と Durable Object から読んだ値を返す。そのほかのルートには、仮の値を返すものがある。仮の値を返すルートでも、入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
 
 ## ルートの一覧
 
@@ -128,6 +128,7 @@ type PresenterSlide = Slide & { script: string };
 
 type PresenterPresentation = PresentationProgress & {
   joinCode: string;
+  pdfFilename: string;
   slides: PresenterSlide[];
 };
 
@@ -135,7 +136,7 @@ type ScreenPresentation = PresentationProgress & { slides: Slide[] };
 
 type AudiencePresentation = PresentationProgress & {
   slides: Slide[];
-  shownSlides: number[];
+  maxShownSlide: number;
 };
 
 type CreatedPresentation = { presenterToken: string; joinCode: string };
@@ -160,8 +161,8 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 - 発表が準備中のあいだ、`currentSlide` は null である。終了のあとは最後に出していたスライドの番号になる
 - `slides` はスライド番号の順に並ぶ。`thumbnailUrl` は一覧用の画像の URL、`imageUrl` は表示用の画像の URL である
-- 台本（`script`）が入るのは、発表者用の応答だけである。表示用と聴取者用の応答には、台本、参加リンクの文字列、発表者用の文字列が入らない
-- `shownSlides` は発表者が一度でも出したスライドの番号の一覧である
+- 台本（`script`）と元の PDF のファイル名（`pdfFilename`）が入るのは、発表者用の応答だけである。表示用と聴取者用の応答には、台本、元の PDF のファイル名、参加リンクの文字列、発表者用の文字列が入らない
+- `maxShownSlide` は発表者が出した中で最大のスライド番号である。準備中は0である。発表者が一度でも出したスライドは、1からこの番号までである
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である
 - `exclamations` は送信時刻の古い順に並ぶ
 - `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
