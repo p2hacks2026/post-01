@@ -2,14 +2,14 @@ import "@fontsource/noto-sans-jp/700.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { CLOUD_FONT_FAMILY, layoutWords, type PlacedWord } from "./cloud-layout";
 import { createThrottle, type Throttle } from "./throttle";
-import { type CloudWord, sizeWords } from "./word-cloud";
+import { type CloudWord, fitWords, MAX_CLOUD_WORDS } from "./word-cloud";
 
 // 点滅を避けるため、表示を変えるのは1秒に1回までにする
 const UPDATE_INTERVAL_MS = 1000;
 
 // 位置、大きさ、色のどれかが変わった言葉は別の要素として出し直し、不透明度だけで入れ替える
-function placedKey({ word, x, y, fontSize }: PlacedWord): string {
-  return `${word.text}\u0000${x},${y},${fontSize},${word.color}`;
+function placedKey({ word, label, x, y, fontSize }: PlacedWord): string {
+  return `${word.text}\u0000${label}\u0000${x},${y},${fontSize},${word.color}`;
 }
 
 type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
@@ -56,14 +56,17 @@ export function WordCloud({ words }: { words: readonly CloudWord[] }) {
   useEffect(() => {
     if (!area) return;
     let cancelled = false;
-    const sized = sizeWords(words);
     const run = () => {
       if (cancelled) return;
       const previous = new Map(shown.current.map((p) => [p.word.text, p]));
-      throttle.current?.push(layoutWords(sized, area, previous));
+      throttle.current?.push(fitWords(words, (sized) => layoutWords(sized, area, previous)));
     };
     // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
-    const text = sized.map((word) => word.label).join("") || "あ";
+    const text =
+      words
+        .slice(0, MAX_CLOUD_WORDS)
+        .map((word) => word.text)
+        .join("") || "あ";
     void document.fonts.load(`700 16px ${CLOUD_FONT_FAMILY}`, text).then(run, run);
     return () => {
       cancelled = true;
@@ -95,7 +98,7 @@ export function WordCloud({ words }: { words: readonly CloudWord[] }) {
                 fill={p.word.color}
                 className="opacity-0 transition-opacity duration-300 ease-out starting:opacity-100"
               >
-                {p.word.label}
+                {p.label}
               </text>
             ))}
             {layout.placed.map((p) => (
@@ -108,7 +111,7 @@ export function WordCloud({ words }: { words: readonly CloudWord[] }) {
                 fill={p.word.color}
                 className="transition-opacity duration-300 ease-out starting:opacity-0"
               >
-                {p.word.label}
+                {p.label}
               </text>
             ))}
           </svg>

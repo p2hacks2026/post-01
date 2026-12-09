@@ -1,7 +1,14 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { describe, expect, test } from "vitest";
-import { type CloudWord, countWords, MAX_CLOUD_WORDS, sizeWords } from "./word-cloud";
+import {
+  type CloudWord,
+  countWords,
+  fitWords,
+  MAX_CLOUD_WORDS,
+  type SizedWord,
+  sizeWords,
+} from "./word-cloud";
 
 let nextId = 0;
 function exclamation(
@@ -178,5 +185,55 @@ describe("sizeWords", () => {
     const sized = sizeWords([word("あ".repeat(19) + "いう", 1)]);
     expect(sized[0]?.label).toBe(`${"あ".repeat(19)}…`);
     expect(sized[0]?.text).toBe(`${"あ".repeat(19)}いう`);
+  });
+});
+
+// 文字の大きさ × 文字数の合計が capacity までの言葉を、渡された順に置く。置けない言葉が出たらそこで止める
+function placeWithin(capacity: number) {
+  return (sized: readonly SizedWord[]) => {
+    let used = 0;
+    const placed: SizedWord[] = [];
+    for (const sizedWord of sized) {
+      used += sizedWord.fontSize * [...sizedWord.label].length;
+      if (used > capacity) break;
+      placed.push(sizedWord);
+    }
+    return placed;
+  };
+}
+
+describe("fitWords", () => {
+  const longText = "発表の最初に見せてくれたデモの動きがなめらかで";
+  const words = [
+    word(longText, 8),
+    word("すごい", 6),
+    word("質問あります", 5),
+    word("なるほど", 2),
+    word("拍手", 1),
+  ];
+
+  test("全部の言葉が入るときは、件数どおりの大きさで出す", () => {
+    const placed = fitWords(words, placeWithin(Number.POSITIVE_INFINITY));
+    expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(words).map((w) => w.fontSize));
+  });
+
+  test("入りきらないときは、件数の比を保ったまま全部の言葉を縮める", () => {
+    const placed = fitWords(words, placeWithin(1300));
+    expect(placed.map((w) => w.text)).toEqual(words.map((w) => w.text));
+    expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(words, 40).map((w) => w.fontSize));
+  });
+
+  test("一番大きい文字を40pxにしても入りきらないときは、件数の少ない言葉から出さない", () => {
+    const placed = fitWords(words, placeWithin(1200));
+    const shown = words.slice(0, 4);
+    expect(placed.map((w) => w.text)).toEqual(shown.map((w) => w.text));
+    expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(shown, 40).map((w) => w.fontSize));
+  });
+
+  test("件数の多い言葉を、件数の少ない言葉より小さくしない", () => {
+    for (let capacity = 100; capacity <= 3000; capacity += 50) {
+      const sizes = fitWords(words, placeWithin(capacity)).map((w) => w.fontSize);
+      expect(sizes).toEqual(sizes.toSorted((a, b) => b - a));
+    }
   });
 });

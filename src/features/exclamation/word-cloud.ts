@@ -88,23 +88,52 @@ export type SizedWord = CloudWord & {
   fontSize: number;
 };
 
-function truncate(text: string): string {
+// 文章が length 文字を超えるときは、length - 1 文字と省略記号にする
+export function truncate(text: string, length: number): string {
   const chars = [...text];
-  if (chars.length <= MAX_LABEL_LENGTH) return text;
-  return `${chars.slice(0, MAX_LABEL_LENGTH - 1).join("")}…`;
+  if (chars.length <= length) return text;
+  return `${chars.slice(0, length - 1).join("")}…`;
 }
 
 // words は countWords が返す件数の降順。先頭の30語を選び、件数を文字の大きさに直線で割り当てる。
 // 件数がすべて同じときは d3-scale の決まりどおり、範囲の中央の大きさにする。
-export function sizeWords(words: readonly CloudWord[]): SizedWord[] {
+export function sizeWords(
+  words: readonly CloudWord[],
+  maxFontSize: number = MAX_FONT_SIZE_PX,
+): SizedWord[] {
   const shown = words.slice(0, MAX_CLOUD_WORDS);
   const counts = shown.map((word) => word.count);
   const fontSize = scaleLinear()
     .domain([Math.min(...counts), Math.max(...counts)])
-    .range([MIN_FONT_SIZE_PX, MAX_FONT_SIZE_PX]);
+    .range([MIN_FONT_SIZE_PX, maxFontSize]);
   return shown.map((word) => ({
     ...word,
-    label: truncate(word.text),
+    label: truncate(word.text, MAX_LABEL_LENGTH),
     fontSize: fontSize(word.count),
   }));
+}
+
+// 全部の言葉が入りきらないときに、一番大きい文字を小さくしていく幅
+const SHRINK_STEP_PX = 4;
+// 一番大きい文字は、一番小さい文字の2倍までしか小さくしない。件数の差が大きさで見えるようにするため
+const MIN_SHRUNK_MAX_FONT_SIZE_PX = MIN_FONT_SIZE_PX * 2;
+
+// カードに入る大きさで言葉を置く。words は countWords が返す件数の降順。
+// place は渡された順に言葉を置き、置けない言葉が出たらそこで止めて、置けた言葉を返す。
+// 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ 40px まで小さくし、全部の言葉を同じ割合で縮める。
+// それでも入りきらないときは、件数の少ない言葉から出さないことにし、残った言葉で大きさを決め直す。
+// どちらの場合も大きさは件数で決まるので、件数の多い言葉が少ない言葉より小さくなることはない。
+export function fitWords<P>(
+  words: readonly CloudWord[],
+  place: (sized: readonly SizedWord[]) => P[],
+): P[] {
+  let shown = words.slice(0, MAX_CLOUD_WORDS);
+  for (;;) {
+    let placed: P[] = [];
+    for (let max = MAX_FONT_SIZE_PX; max >= MIN_SHRUNK_MAX_FONT_SIZE_PX; max -= SHRINK_STEP_PX) {
+      placed = place(sizeWords(shown, max));
+      if (placed.length === shown.length) return placed;
+    }
+    shown = shown.slice(0, Math.min(placed.length, shown.length - 1));
+  }
 }
