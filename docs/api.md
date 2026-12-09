@@ -114,8 +114,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 - 「！」を受け付けるのは、発表中の発表だけである
 - 「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
-- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[069](adr/069-return-all-exclamations-with-time-origin-in-one-response.md)）
-- 「！」の一覧に、件数の上限とページ分けはない（[069](adr/069-return-all-exclamations-with-time-origin-in-one-response.md)）
+- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[070](adr/070-return-all-exclamations-with-time-origin-in-one-response.md)）
+- 「！」の一覧に、件数の上限とページ分けはない（[070](adr/070-return-all-exclamations-with-time-origin-in-one-response.md)）
 
 ### スライドの画像
 
