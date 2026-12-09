@@ -8,6 +8,9 @@ worker-configuration.d.ts
 !.env.example
 .dev.vars*
 
+# Claude Code
+.claude/settings.local.json
+
 # macOS
 .DS_Store
 

@@ -1,13 +1,137 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y", "import"],
+  "plugins": ["typescript", "unicorn", "oxc", "react", "jsx-a11y", "import", "vitest"],
   "categories": {
     "correctness": "error"
   },
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "typeAware": true
+  },
   "rules": {
-    "react/rules-of-hooks": "error"
+    "eqeqeq": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "no-console": [
+      "error",
+      {
+        "allow": ["error"]
+      }
+    ],
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "c",
+        "property": "notFound",
+        "message": "失敗は c.json(apiError(コード), ステータスコード) で返す（ADR 041）"
+      },
+      {
+        "property": "setWebSocketAutoResponse",
+        "message": "接続を確かめるメッセージは送らない（ADR 048）"
+      },
+      {
+        "property": "primaryKey",
+        "message": "主キーは表の定義の primaryKey({ columns }) で書く（ADR 038）"
+      }
+    ],
+    "react/button-has-type": "error",
+    "react/forbid-component-props": [
+      "error",
+      {
+        "forbid": [
+          {
+            "propName": "size",
+            "disallowedForPatterns": ["Icon*"],
+            "message": "アイコンの大きさは size-* のクラスで指定する（ADR 025）"
+          },
+          {
+            "propName": "color",
+            "disallowedForPatterns": ["Icon*"],
+            "message": "アイコンの色は text-* のクラスで指定する（ADR 025）"
+          }
+        ]
+      }
+    ],
+    "react/jsx-boolean-value": "error",
+    "react/jsx-curly-brace-presence": "error",
+    "react/jsx-no-useless-fragment": "error",
+    "react/no-array-index-key": "error",
+    "react/rules-of-hooks": "error",
+    "react/self-closing-comp": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "checkThenables": true
+      }
+    ],
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": {
+          "attributes": false
+        }
+      }
+    ],
+    "typescript/no-misused-spread": [
+      "error",
+      {
+        "allow": ["string"]
+      }
+    ],
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      {
+        "considerDefaultExhaustiveForUnions": true
+      }
+    ],
+    "vitest/consistent-test-it": [
+      "error",
+      {
+        "fn": "test",
+        "withinDescribe": "test"
+      }
+    ],
+    "vitest/prefer-importing-vitest-globals": "error",
+    "vitest/require-mock-type-parameters": "off",
+    "vitest/valid-expect": [
+      "error",
+      {
+        "maxArgs": 2
+      }
+    ],
+    "vitest/valid-title": [
+      "error",
+      {
+        "mustMatch": {
+          "test": "[ぁ-んァ-ヶ一-龠]"
+        }
+      }
+    ]
   },
   "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+worker(/|$)",
+                "allowTypeImports": true,
+                "message": "src が worker から import するのは型だけにする（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              }
+            ]
+          }
+        ]
+      }
+    },
     {
       "files": ["src/routes/**"],
       "rules": {
@@ -24,6 +148,15 @@
               {
                 "regex": "(^|/)screens/.*Screen$",
                 "message": "routes から import するのは <画面名>ScreenContainer だけにする（ADR 014）"
+              },
+              {
+                "regex": "^(\\.\\./)+worker(/|$)",
+                "allowTypeImports": true,
+                "message": "src が worker から import するのは型だけにする（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
               }
             ]
           }
@@ -40,6 +173,15 @@
               {
                 "regex": "(^|/)routes(/|$)",
                 "message": "screens から routes を import しない（ADR 013）"
+              },
+              {
+                "regex": "^(\\.\\./)+worker(/|$)",
+                "allowTypeImports": true,
+                "message": "src が worker から import するのは型だけにする（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
               }
             ]
           }
@@ -60,6 +202,15 @@
               {
                 "regex": "^([^./][^/]*/)*features/",
                 "message": "features の中のディレクトリどうしは import しない（ADR 013）"
+              },
+              {
+                "regex": "^(\\.\\./)+worker(/|$)",
+                "allowTypeImports": true,
+                "message": "src が worker から import するのは型だけにする（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
               }
             ]
           }
@@ -76,6 +227,211 @@
               {
                 "regex": "(^|/)(routes|screens|features)(/|$)",
                 "message": "components から routes、screens、features を import しない（ADR 013）"
+              },
+              {
+                "regex": "^(\\.\\./)+worker(/|$)",
+                "allowTypeImports": true,
+                "message": "src が worker から import するのは型だけにする（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["shared/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+(src|worker)(/|$)",
+                "message": "shared から src と worker を import しない（ADR 050）"
+              },
+              {
+                "regex": "^cloudflare:",
+                "message": "shared では Workers だけにある API を使わない（ADR 050）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["worker/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@hono/zod-validator",
+                "message": "入力の検証は hono/validator の中で zod を呼ぶ（ADR 042）"
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+src(/|$)",
+                "message": "worker から src を import しない（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["worker/db/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@hono/zod-validator",
+                "message": "入力の検証は hono/validator の中で zod を呼ぶ（ADR 042）"
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+src(/|$)",
+                "message": "worker から src を import しない（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              },
+              {
+                "regex": "(^|/)(routes|durable-objects)(/|$)",
+                "message": "worker/db から routes と durable-objects を import しない（ADR 038）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["worker/routes/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@hono/zod-validator",
+                "message": "入力の検証は hono/validator の中で zod を呼ぶ（ADR 042）"
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+src(/|$)",
+                "message": "worker から src を import しない（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              },
+              {
+                "regex": "^(\\.\\./)+index(\\.ts)?$|^\\.\\.(/\\.\\.)*/?$",
+                "message": "routes から worker/index.ts を import しない（ADR 050）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["worker/durable-objects/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@hono/zod-validator",
+                "message": "入力の検証は hono/validator の中で zod を呼ぶ（ADR 042）"
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+src(/|$)",
+                "message": "worker から src を import しない（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              },
+              {
+                "regex": "(^|/)routes(/|$)",
+                "message": "durable-objects から routes を import しない（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+index(\\.ts)?$|^\\.\\.(/\\.\\.)*/?$",
+                "message": "durable-objects から worker/index.ts を import しない（ADR 050）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["worker/routes/**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@hono/zod-validator",
+                "message": "入力の検証は hono/validator の中で zod を呼ぶ（ADR 042）"
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+src(/|$)",
+                "message": "worker から src を import しない（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["worker/durable-objects/**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@hono/zod-validator",
+                "message": "入力の検証は hono/validator の中で zod を呼ぶ（ADR 042）"
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+src(/|$)",
+                "message": "worker から src を import しない（ADR 050）"
+              },
+              {
+                "regex": "^(\\.\\./)+shared(/|$)",
+                "message": "shared は @shared/ で import する（ADR 033）"
+              },
+              {
+                "regex": "(^|/)routes(/|$)",
+                "message": "durable-objects から routes を import しない（ADR 050）"
               }
             ]
           }
