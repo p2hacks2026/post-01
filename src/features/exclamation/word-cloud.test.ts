@@ -1,7 +1,13 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { describe, expect, test } from "vitest";
-import { countWords, wordSizeRatio } from "./word-cloud";
+import {
+  type CloudWord,
+  countWords,
+  MAX_CLOUD_WORDS,
+  placeWords,
+  wordSizeRatio,
+} from "./word-cloud";
 
 let nextId = 0;
 function exclamation(
@@ -161,5 +167,67 @@ describe("wordSizeRatio", () => {
 
   test("すべての言葉の件数が同じとき1を返す", () => {
     expect(wordSizeRatio(2, 2, 2)).toBe(1);
+  });
+});
+
+function word(text: string, count: number): CloudWord {
+  return { text, count, kind: "wa", color: "#000" };
+}
+
+const textsOf = (slots: readonly (CloudWord | null)[]) => slots.map((slot) => slot?.text ?? null);
+
+describe("placeWords", () => {
+  test("最初は件数の多い順に場所を割り当てる", () => {
+    const slots = placeWords([], [word("a", 3), word("b", 2), word("c", 1)]);
+    expect(textsOf(slots)).toEqual(["a", "b", "c"]);
+  });
+
+  test("件数の順位が入れ替わっても、出ている言葉の場所を変えない", () => {
+    const previous = placeWords([], [word("a", 3), word("b", 2), word("c", 1)]);
+    const slots = placeWords(previous, [word("c", 5), word("a", 3), word("b", 2)]);
+    expect(textsOf(slots)).toEqual(["a", "b", "c"]);
+    expect(slots[2]?.count).toBe(5);
+  });
+
+  test("新しい言葉は空いた場所がなければ後ろに足す", () => {
+    const previous = placeWords([], [word("a", 3), word("b", 2)]);
+    const slots = placeWords(previous, [word("new", 9), word("a", 3), word("b", 2)]);
+    expect(textsOf(slots)).toEqual(["a", "b", "new"]);
+  });
+
+  test("消えた言葉の場所を空け、新しい言葉を一番前の空いた場所に足す", () => {
+    const previous = placeWords([], [word("a", 3), word("b", 2), word("c", 1)], 3);
+    const slots = placeWords(previous, [word("a", 3), word("d", 3), word("c", 2)], 3);
+    expect(textsOf(slots)).toEqual(["a", "d", "c"]);
+  });
+
+  test("新しい言葉より前に空いた場所が残るとき、その場所は空のままにする", () => {
+    const previous = placeWords([], [word("a", 3), word("b", 2), word("c", 1)]);
+    const slots = placeWords(previous, [word("a", 3), word("c", 1)]);
+    expect(textsOf(slots)).toEqual(["a", null, "c"]);
+  });
+
+  test("後ろの空いた場所は残さない", () => {
+    const previous = placeWords([], [word("a", 3), word("b", 2)]);
+    expect(textsOf(placeWords(previous, [word("a", 3)]))).toEqual(["a"]);
+    expect(placeWords(previous, [])).toEqual([]);
+  });
+
+  test("件数の多い順に30語までを出す", () => {
+    const words = Array.from({ length: MAX_CLOUD_WORDS + 5 }, (_, i) => word(`w${i}`, 100 - i));
+    const slots = placeWords([], words);
+    expect(MAX_CLOUD_WORDS).toBe(30);
+    expect(slots).toHaveLength(30);
+    expect(slots.at(-1)?.text).toBe("w29");
+  });
+
+  test("30語が出ているとき、31番目から上がった言葉は外れた言葉の場所に入る", () => {
+    const words = Array.from({ length: MAX_CLOUD_WORDS }, (_, i) => word(`w${i}`, 100 - i));
+    const previous = placeWords([], words);
+    const next = [word("new", 99.5), ...words.slice(0, -1)].toSorted((a, b) => b.count - a.count);
+    const slots = placeWords(previous, next);
+    expect(slots).toHaveLength(30);
+    expect(slots[29]?.text).toBe("new");
+    expect(textsOf(slots.slice(0, 29))).toEqual(textsOf(previous.slice(0, 29)));
   });
 });

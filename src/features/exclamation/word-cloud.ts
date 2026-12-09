@@ -72,6 +72,36 @@ export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
     .toSorted((a, b) => b.count - a.count);
 }
 
+// ワードクラウドに出す言葉の数。件数の多い順に選ぶ
+export const MAX_CLOUD_WORDS = 30;
+
+// 言葉を置く場所の並び。null は、出ていた言葉が消えて空いた場所
+export type CloudSlots = readonly (CloudWord | null)[];
+
+// 件数の多い順に limit 語を選び、場所に割り当てる。words は countWords が返す件数の降順。
+// 前から出ている言葉は場所を変えず、新しい言葉は一番前の空いた場所に足す。
+export function placeWords(
+  previous: CloudSlots,
+  words: readonly CloudWord[],
+  limit = MAX_CLOUD_WORDS,
+): (CloudWord | null)[] {
+  const shown = new Map(words.slice(0, limit).map((word) => [word.text, word]));
+  const slots = previous.map((slot) => {
+    const word = slot && shown.get(slot.text);
+    if (!word) return null;
+    shown.delete(word.text);
+    return word;
+  });
+  // 残りは新しい言葉。件数の多い順に、前の空いた場所から埋める
+  for (const word of shown.values()) {
+    const empty = slots.indexOf(null);
+    if (empty === -1) slots.push(word);
+    else slots[empty] = word;
+  }
+  while (slots.length > 0 && slots.at(-1) === null) slots.pop();
+  return slots;
+}
+
 // 言葉の大きさを、一番少ない件数で0、一番多い件数で1になる割合で返す
 export function wordSizeRatio(count: number, minCount: number, maxCount: number): number {
   if (maxCount === minCount) return 1;
