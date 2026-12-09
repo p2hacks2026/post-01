@@ -17,7 +17,7 @@ img { display: block; }
 
 .page { max-width: 1440px; margin: 0 auto; padding: 43px 36px 96px; display: flex; flex-direction: column; gap: 40px; }
 
-.header { display: flex; flex-direction: column; font-weight: 700; }
+.header { display: flex; flex-direction: column; font-weight: 700; overflow-wrap: anywhere; }
 .presentation-name { font-size: 32px; }
 .presenter-name { font-size: 24px; color: #b6b6b6; }
 .presentation-time { margin-top: 21px; font-size: 24px; letter-spacing: 0.04em; }
@@ -25,7 +25,8 @@ img { display: block; }
 .summary { display: flex; gap: 24px; }
 .box { flex: 1; min-width: 0; min-height: 320px; border: 1px solid #404040; border-radius: 12px; background: #2c2c2c; }
 
-.counts { padding: 16px 46px; display: grid; grid-template-columns: repeat(3, max-content); justify-content: center; align-content: center; column-gap: 48px; row-gap: 52px; }
+/* 列の幅は .count の幅（アイコン 60px + 間隔 12px + 文字 86px）。箱の幅が足りないときは列の数を減らす */
+.counts { padding: 16px 4px; display: grid; grid-template-columns: repeat(auto-fit, 158px); justify-content: center; align-content: center; column-gap: 48px; row-gap: 52px; }
 .count { display: flex; align-items: center; gap: 12px; }
 .count-icon { width: 60px; height: 60px; }
 .count-text { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 86px; font-weight: 700; white-space: nowrap; }
@@ -37,7 +38,8 @@ img { display: block; }
 .cloud-words { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 24px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 
 .slide { display: flex; align-items: flex-start; gap: 32px; }
-.slide-frame { flex: 1; min-width: 0; border: 1px solid #777777; }
+/* 一覧がスライドより長いときに、一覧を読み進めてもスライドと吹き出しが画面に残るようにする */
+.slide-frame { position: sticky; top: 16px; flex: 1; min-width: 0; border: 1px solid #777777; }
 .slide-canvas { position: relative; }
 .slide-image { width: 100%; height: auto; }
 
@@ -46,6 +48,8 @@ img { display: block; }
 /* 吹き出しの下の「○」の中心が「！」の位置に来るように、アイコンの幅の半分と、アイコンと「○」の高さから「○」の半径を引いた分だけずらす */
 .callout { display: flex; align-items: flex-start; gap: 20px; width: max-content; transform: translate(-30px, -78px); }
 .marker[aria-pressed="true"], .callout[aria-pressed="false"] { display: none; }
+/* 選んだ吹き出しが、DOM で後ろにある「○」に隠れないようにする */
+.callout[aria-pressed="true"] { z-index: 1; }
 .callout-pin { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .callout-icon { width: 60px; height: 60px; }
 .callout-dot { width: 16px; height: 16px; border-radius: 50%; }
