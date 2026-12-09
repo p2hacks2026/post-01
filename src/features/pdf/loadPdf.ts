@@ -23,12 +23,19 @@ async function canExportWebp() {
 
 // 返した pdf は、使い終わったら呼んだ側が pdf.loadingTask.destroy() で閉じる。ページ数は pdf.numPages で読む
 export async function loadPdf(file: File): Promise<LoadPdfResult> {
-  const rejection = await validatePdfFile(file);
-  if (rejection) return { ok: false, reason: rejection };
+  let data: ArrayBuffer;
+  try {
+    const rejection = await validatePdfFile(file);
+    if (rejection) return { ok: false, reason: rejection };
+    data = await file.arrayBuffer();
+  } catch {
+    // 選んだあとに移動や削除をされたファイルは、読み取りで例外になる
+    return { ok: false, reason: "unreadable" };
+  }
   if (!(await canExportWebp())) return { ok: false, reason: "webp-unsupported" };
   // 渡さないと、フォントを埋め込んでいない日本語と JPEG 2000 の画像が、エラーにならずに欠ける
   const task = getDocument({
-    data: await file.arrayBuffer(),
+    data,
     cMapUrl: `${PDFJS_ASSETS}cmaps/`,
     iccUrl: `${PDFJS_ASSETS}iccs/`,
     standardFontDataUrl: `${PDFJS_ASSETS}standard_fonts/`,
