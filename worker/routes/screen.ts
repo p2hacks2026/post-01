@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { apiError } from "@shared/api-error";
 import type { ScreenPresentation } from "@shared/presentation";
+import { withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
 import { findPresentationByJoinCode } from "../db/presentations";
 import { stubPresentation } from "../stub";
@@ -19,5 +20,5 @@ export const screen = new Hono<{ Bindings: Env }>()
     }
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    return c.env.PRESENTATION.getByName(found.id).fetch(c.req.raw);
+    return c.env.PRESENTATION.getByName(found.id).fetch(withConnectionKind(c.req.raw, "screen"));
   });
