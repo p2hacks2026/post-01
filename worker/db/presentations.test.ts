@@ -6,6 +6,7 @@ import {
   createPresentation,
   findPresentationByJoinCode,
   findPresentationByPresenterToken,
+  findPresentationWithScriptsByPresenterToken,
   newPresentationId,
 } from "./presentations";
 import { presentations } from "./schema";
@@ -43,11 +44,11 @@ describe("createPresentation", () => {
 
     expect(calls).toBe(5);
     expect(created.joinCode).toBe("RETRY2");
-    expect(await findPresentationByJoinCode(db, "RETRY1")).toEqual({
+    expect(await findPresentationByJoinCode(db, "RETRY1")).toMatchObject({
       id: existing.id,
       joinCode: "RETRY1",
     });
-    expect(await findPresentationByJoinCode(db, "RETRY2")).toEqual({
+    expect(await findPresentationByJoinCode(db, "RETRY2")).toMatchObject({
       id: created.id,
       joinCode: "RETRY2",
     });
@@ -85,6 +86,7 @@ describe("findPresentationByJoinCode", () => {
     expect(await findPresentationByJoinCode(db, created.joinCode)).toEqual({
       id: created.id,
       joinCode: created.joinCode,
+      pageCount: 3,
     });
   });
 
@@ -95,6 +97,7 @@ describe("findPresentationByJoinCode", () => {
     expect(await findPresentationByJoinCode(db, "sma-ll1")).toEqual({
       id: created.id,
       joinCode: "SMALL1",
+      pageCount: 3,
     });
   });
 
@@ -119,6 +122,7 @@ describe("findPresentationByPresenterToken", () => {
     expect(await findPresentationByPresenterToken(db, created.presenterToken)).toEqual({
       id: created.id,
       joinCode: created.joinCode,
+      pageCount: 3,
     });
   });
 
@@ -134,5 +138,31 @@ describe("findPresentationByPresenterToken", () => {
 
     expect(await findPresentationByPresenterToken(db, created.joinCode)).toBeUndefined();
     expect(await findPresentationByPresenterToken(db, created.id)).toBeUndefined();
+  });
+});
+
+describe("findPresentationWithScriptsByPresenterToken", () => {
+  test("発行した文字列のときファイル名と台本を足した発表を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db, input());
+    await db
+      .update(presentations)
+      .set({ scripts: { "2": "2枚目の台本" } })
+      .where(eq(presentations.id, created.id));
+
+    expect(await findPresentationWithScriptsByPresenterToken(db, created.presenterToken)).toEqual({
+      id: created.id,
+      joinCode: created.joinCode,
+      pageCount: 3,
+      pdfFilename: "slides.pdf",
+      scripts: { "2": "2枚目の台本" },
+    });
+  });
+
+  test("参加リンクの文字列を渡したとき undefined を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createPresentation(db, input());
+
+    expect(await findPresentationWithScriptsByPresenterToken(db, created.joinCode)).toBeUndefined();
   });
 });

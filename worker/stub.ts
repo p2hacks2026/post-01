@@ -10,7 +10,6 @@ export const STUB_JOIN_CODE = "stub";
 export type StubPresentation = PresentationProgress & {
   slides: Slide[];
   scripts: string[];
-  shownSlides: number[];
 };
 
 const slides: Slide[] = Array.from({ length: SLIDE_COUNT }, (_, index) => ({
@@ -21,8 +20,8 @@ const scripts = slides.map(() => "");
 
 // 状態は保存していないので、どの発表もルートが渡した状態で返す
 export function stubPresentation(state: PresentationState = "preparing"): StubPresentation {
-  if (state === "preparing") return { slides, scripts, state, currentSlide: null, shownSlides: [] };
-  return { slides, scripts, state, currentSlide: 1, shownSlides: [1] };
+  if (state === "preparing") return { slides, scripts, state, currentSlide: null };
+  return { slides, scripts, state, currentSlide: 1 };
 }
 
 export function stubImage(slideNumber: string, file: string) {

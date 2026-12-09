@@ -3,7 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
-import { createTestPresentation } from "../test-helpers";
+import { createTestPresentation, saveTestProgress } from "../test-helpers";
 
 const url = (joinCode: string, path = "") => `http://example.com/api/join/${joinCode}${path}`;
 const upgrade = { headers: { Upgrade: "websocket" } };
@@ -36,19 +36,38 @@ test("発行していない文字列で引いたとき404で presentation_not_fo
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("ハイフンで区切った小文字の文字列で引いたとき200で聴取者用の中身だけを返す", async () => {
-  const { joinCode } = await create();
+test("準備中の発表をハイフンで区切った小文字の文字列で引いたとき200で保存した形の文字列の URL を入れた聴取者用の中身だけを返す", async () => {
+  const { joinCode } = await createTestPresentation(createDb(env.DB), { pageCount: 1 });
   const lower = joinCode.toLowerCase();
 
   const res = await exports.default.fetch(url(`${lower.slice(0, 3)}-${lower.slice(3)}`));
 
   expect(res.status).toBe(200);
-  expect(Object.keys((await res.json()) as object).toSorted()).toEqual([
-    "currentSlide",
-    "shownSlides",
-    "slides",
-    "state",
-  ]);
+  expect(await res.json()).toEqual({
+    state: "preparing",
+    currentSlide: null,
+    slides: [
+      {
+        thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/1/image.webp`,
+      },
+    ],
+    maxShownSlide: 0,
+  });
+});
+
+test("発表中の値が保存されている発表を引いたとき200で出した中で最大のスライド番号を返す", async () => {
+  const { id, joinCode } = await create();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 2, maxShownSlide: 3 });
+
+  const res = await exports.default.fetch(url(joinCode));
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({
+    state: "presenting",
+    currentSlide: 2,
+    maxShownSlide: 3,
+  });
 });
 
 test("位置が1を超える「！」を送ったとき400で invalid_input を返す", async () => {

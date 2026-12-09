@@ -30,7 +30,7 @@ flowchart LR
 
 | 部分 | 状況 |
 | --- | --- |
-| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書く。この2つを読む処理と、`scripts` と `exclamations` を読み書きする処理は、まだない（#49、#54、#55、#84） |
+| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書き、発表を引くときに読む。`scripts` も発表を引くときに読む。`scripts` を書く処理と、`exclamations` を読み書きする処理は、まだない（#54、#55、#84） |
 | Durable Object の値を変えるメソッド | まだない（#52、#53、#69） |
 | R2 への画像の保存 | まだない（#85） |
 
@@ -258,7 +258,7 @@ sequenceDiagram
 | 発表を作る | `pdf_filename`、`page_count` を書く | 呼ばない | `pdfs/` に書く |
 | スライドの画像を保存する | `page_count` を読む | 準備中かを読む | `slides/` に書く |
 | 台本を保存する | `page_count` を読み、`scripts` を書く | 準備中かを読む | |
-| 発表を引く | `page_count` を読む。発表者用のときは `scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む | |
+| 発表を引く | `page_count` を読む。発表者用のときは `pdf_filename` と `scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む | |
 | WebSocket でつなぐ | | 接続を渡す。今の状態を送る | |
 | 開始する | | `state`、`currentSlide`、`maxShownSlide`、`startedAt` を書く | |
 | 終了する | | `state` を書く | |

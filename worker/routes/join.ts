@@ -10,6 +10,7 @@ import type { AudiencePresentation } from "@shared/presentation";
 import { withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
 import { findPresentationByJoinCode } from "../db/presentations";
+import { slideImageUrls } from "../slides";
 import { stubPresentation } from "../stub";
 import { jsonInput } from "../validators";
 
@@ -17,8 +18,15 @@ export const join = new Hono<{ Bindings: Env }>()
   .get("/:joinCode", async (c) => {
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const { state, currentSlide, slides, shownSlides } = stubPresentation();
-    const body: AudiencePresentation = { state, currentSlide, slides, shownSlides };
+    const { state, currentSlide, maxShownSlide } = await c.env.PRESENTATION.getByName(
+      found.id,
+    ).getProgress();
+    const body: AudiencePresentation = {
+      state,
+      currentSlide,
+      slides: slideImageUrls(found.joinCode, found.pageCount),
+      maxShownSlide,
+    };
     return c.json(body, 200);
   })
   .get("/:joinCode/exclamations", async (c) => {
