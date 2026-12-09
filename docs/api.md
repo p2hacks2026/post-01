@@ -55,7 +55,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 | メソッドとパス | すること | 入力 | 成功 | 失敗 |
 | --- | --- | --- | --- | --- |
-| `POST /api/presentations` | PDF を受け取り、準備中の発表を作る | クエリの `filename`（元のファイル名）と `pageCount`（ページ数。1以上の整数）。本文は PDF そのもの。`Content-Type` は `application/pdf` | 201、`CreatedPresentation` | 400 `invalid_input`、413 `file_too_large`、415 `unsupported_file_type` |
+| `POST /api/presentations` | PDF を受け取り、準備中の発表を作る | クエリの `filename`（元のファイル名。末尾の `.pdf` を外して発表名にする）と `pageCount`（ページ数。1以上の整数）。本文は PDF そのもの。`Content-Type` は `application/pdf` | 201、`CreatedPresentation` | 400 `invalid_input`、413 `file_too_large`、415 `unsupported_file_type` |
 
 - PDF の大きさは `Content-Length` で確かめる。上限は50MBで、値は `shared/limits.ts` の `PDF_MAX_BYTES` にある
 - `Content-Length` がないときと0のときは、400と `invalid_input` を返す（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
@@ -71,6 +71,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `POST …/end` | 終了する | なし | 200、`PresentationProgress` | 409 `invalid_state` |
 | `PUT …/current-slide` | スライドを切り替える | JSON の `{ "slideNumber": 数値 }`。1以上の整数 | 200、`{ "currentSlide": 数値 }` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
 | `PUT …/scripts/:slideNumber` | スライド1枚の台本を保存する | JSON の `{ "script": 文字列 }` | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
+| `PUT …/names` | 発表名と発表者名を保存する | JSON の `{ "presentationName": 文字列, "presenterName": 文字列 }`。発表名は1文字以上 | 204 | 400 `invalid_input`、409 `invalid_state` |
 | `PUT …/slides/:slideNumber/images` | スライド1枚の画像を保存する | `multipart/form-data` の `thumbnail`（一覧用）と `image`（表示用）。どちらも `image/webp` のファイル | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state`、413 `file_too_large`、415 `unsupported_file_type` |
 | `POST …/slides/complete` | 画像がそろったことを確かめ、発表を引けるようにする | なし | 204 | 409 `invalid_state` |
 | `PUT …/pdf` | PDF を入れ直す | `POST /api/presentations` と同じ | 200、`{ "slides": PresenterSlide[] }` | 400 `invalid_input`、409 `invalid_state`、413 `file_too_large`、415 `unsupported_file_type` |
@@ -83,8 +84,9 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
 - 発表中の発表への開始と、終了した発表への終了も、409と `invalid_state` を返す。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる（[062](adr/062-reject-repeated-start-and-end-with-invalid-state.md)）
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
-- 台本の保存と PDF の入れ直しを受け付けるのは、準備中の発表だけである
-- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）
+- 台本の保存、発表名と発表者名の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
+- PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[066](adr/066-keep-presentation-and-presenter-names-in-presentations.md)）
+- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[066](adr/066-keep-presentation-and-presenter-names-in-presentations.md)）
 - 画像の保存を受け付けるのは、画像がそろう前の発表だけである。完了したあとの発表には409と `invalid_state` を返す
 - 画像は1枚につき5MBまでで、値は `shared/limits.ts` の `SLIDE_IMAGE_MAX_BYTES` にある。本文を読む前に、`Content-Length` が2枚分の上限とフォームの区切りの分を超えていないかを確かめる。`Content-Length` がないときと0のときは、400と `invalid_input` を返す
 - 画像は `File.type` が `image/webp` で、先頭の4バイトが `RIFF`、8バイト目からの4バイトが `WEBP` のものだけを受け付ける
@@ -147,7 +149,8 @@ type PresenterSlide = Slide & { script: string };
 
 type PresenterPresentation = PresentationProgress & {
   joinCode: string;
-  pdfFilename: string;
+  presentationName: string;
+  presenterName: string;
   slides: PresenterSlide[];
 };
 
@@ -180,7 +183,8 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 - 発表が準備中のあいだ、`currentSlide` は null である。終了のあとは最後に出していたスライドの番号になる
 - `slides` はスライド番号の順に並ぶ。`thumbnailUrl` は一覧用の画像の URL、`imageUrl` は表示用の画像の URL である
-- 台本（`script`）と元の PDF のファイル名（`pdfFilename`）が入るのは、発表者用の応答だけである。表示用と聴取者用の応答には、台本、元の PDF のファイル名、参加リンクの文字列、発表者用の文字列が入らない
+- 台本（`script`）、発表名（`presentationName`）、発表者名（`presenterName`）が入るのは、発表者用の応答だけである。表示用と聴取者用の応答には、台本、発表名、発表者名、参加リンクの文字列、発表者用の文字列が入らない
+- 発表名の初期値は、元の PDF のファイル名から末尾の `.pdf` を外した値である。発表者名は、入力していないときは空の文字列である
 - `maxShownSlide` は発表者が出した中で最大のスライド番号である。準備中は0である。発表者が一度でも出したスライドは、1からこの番号までである
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である
 - `exclamations` は送信時刻の古い順に並ぶ
