@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { fn } from "storybook/test";
+import { fn, screen } from "storybook/test";
 import {
   PresentationSetupScreen,
   type PresentationSetupScreenProps,
@@ -95,3 +95,21 @@ export const ScriptSaveFailed: Story = {
 };
 
 export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
+
+export const SettingsOpen: Story = {
+  args: beforeImportArgs,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "設定" }));
+  },
+};
+
+export const SettingsSaved: Story = {
+  args: preparedArgs,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "設定" }));
+    // カードは body の直下に Portal で出るので、canvas ではなく screen から探す
+    await userEvent.type(screen.getByLabelText("スライドタイトル"), "P2HACKS2026");
+    await userEvent.type(screen.getByLabelText("ユーザーネーム"), "FUtureNova");
+    await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  },
+};
