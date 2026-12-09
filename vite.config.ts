@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { viteStaticCopy } from "vite-plugin-static-copy";
 
 export default defineConfig(({ command, mode }) => {
   const port = Number(loadEnv(mode, process.cwd(), "").PORT);
@@ -16,6 +17,14 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwindcss(),
       cloudflare(),
+      // PDF.js が実行時に読むファイル。loadPdf.ts の PDFJS_ASSETS と同じ場所に置く
+      viteStaticCopy({
+        targets: ["cmaps", "iccs", "standard_fonts", "wasm"].map((dir) => ({
+          src: `node_modules/pdfjs-dist/${dir}`,
+          dest: "pdfjs",
+          rename: { stripBase: 2 },
+        })),
+      }),
     ],
     resolve: { tsconfigPaths: true },
     server: { port, strictPort: true },
