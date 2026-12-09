@@ -31,6 +31,15 @@ function create({
   });
 }
 
+async function presentationName(res: Response) {
+  const { joinCode } = (await res.json()) as CreatedPresentation;
+  const rows = await createDb(env.DB)
+    .select({ presentationName: presentations.presentationName })
+    .from(presentations)
+    .where(eq(presentations.joinCode, joinCode));
+  return rows[0]?.presentationName;
+}
+
 // D1 や R2 を差し替えた env でルートを呼ぶ
 function createWith(bindings: Partial<Env>) {
   const body = new Uint8Array([1, 2, 3]);
@@ -79,7 +88,7 @@ test("上限ちょうどの PDF を送ったとき201で発表者用の文字列
   });
 });
 
-test("PDF を送ったとき送ったバイト列を application/pdf で R2 に保存しファイル名とページ数を D1 に保存する", async () => {
+test("PDF を送ったとき送ったバイト列を application/pdf で R2 に保存し、.pdf を外したファイル名を発表名にしてページ数と一緒に D1 に保存する", async () => {
   const body = crypto.getRandomValues(new Uint8Array(1024));
   const filename = "発表 資料&最終版.pdf";
 
@@ -90,14 +99,21 @@ test("PDF を送ったとき送ったバイト列を application/pdf で R2 に�
   const rows = await db
     .select({
       id: presentations.id,
-      pdfFilename: presentations.pdfFilename,
+      presentationName: presentations.presentationName,
+      presenterName: presentations.presenterName,
       pageCount: presentations.pageCount,
       slidesCompletedAt: presentations.slidesCompletedAt,
     })
     .from(presentations)
     .where(eq(presentations.joinCode, joinCode));
   expect(rows).toEqual([
-    { id: expect.any(String), pdfFilename: filename, pageCount: 12, slidesCompletedAt: null },
+    {
+      id: expect.any(String),
+      presentationName: "発表 資料&最終版",
+      presenterName: "",
+      pageCount: 12,
+      slidesCompletedAt: null,
+    },
   ]);
   const pdf = await env.BUCKET.get(`pdfs/${rows[0]?.id}.pdf`);
   expect(pdf?.httpMetadata?.contentType).toBe("application/pdf");
@@ -219,4 +235,15 @@ test("作った発表は画像がそろうまで引けず、そろったあと�
     connected.webSocket?.accept();
     connected.webSocket?.close(1000);
   }
+});
+
+test.each([
+  ["大文字の拡張子", "SLIDES.PDF", "SLIDES"],
+  [".pdf で終わらない名前", "slides.pdf.bak", "slides.pdf.bak"],
+  ["拡張子だけの名前", ".pdf", ".pdf"],
+])("ファイル名が%sのとき発表名は %s から %s になる", async (_, filename, expected) => {
+  const res = await create({ filename });
+
+  expect(res.status).toBe(201);
+  expect(await presentationName(res)).toBe(expected);
 });

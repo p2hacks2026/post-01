@@ -13,13 +13,14 @@ const found = {
 };
 const foundWithScripts = {
   ...found,
-  pdfFilename: presentations.pdfFilename,
+  presentationName: presentations.presentationName,
+  presenterName: presentations.presenterName,
   scripts: presentations.scripts,
 };
 const foundForImport = { ...found, slidesCompletedAt: presentations.slidesCompletedAt };
 const slidesCompleted = isNotNull(presentations.slidesCompletedAt);
 
-type NewPresentation = { id: string; pdfFilename: string; pageCount: number };
+type NewPresentation = { id: string; presentationName: string; pageCount: number };
 
 export function newPresentationId(): string {
   return randomToken();
@@ -27,7 +28,7 @@ export function newPresentationId(): string {
 
 export async function createPresentation(
   db: Db,
-  { id, pdfFilename, pageCount }: NewPresentation,
+  { id, presentationName, pageCount }: NewPresentation,
   newJoinCode: () => string = generateJoinCode,
 ) {
   const presenterToken = randomToken();
@@ -39,7 +40,7 @@ export async function createPresentation(
     if (normalizeJoinCode(joinCode) !== joinCode) throw new Error("invalid join code");
     const rows = await db
       .insert(presentations)
-      .values({ id, joinCode, presenterTokenHash, createdAt, pdfFilename, pageCount })
+      .values({ id, joinCode, presenterTokenHash, createdAt, presentationName, pageCount })
       .onConflictDoNothing({ target: presentations.joinCode })
       .returning({ id: presentations.id });
     if (rows.length > 0) return { id, joinCode, presenterToken };
@@ -98,6 +99,14 @@ export async function saveScript(db: Db, id: string, slideNumber: number, script
     .update(presentations)
     .set({ scripts: sql`json_set(${presentations.scripts}, ${path}, ${script})` })
     .where(eq(presentations.id, id));
+}
+
+export async function saveNames(
+  db: Db,
+  id: string,
+  names: { presentationName: string; presenterName: string },
+) {
+  await db.update(presentations).set(names).where(eq(presentations.id, id));
 }
 
 export function randomToken(): string {

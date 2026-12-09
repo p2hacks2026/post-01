@@ -11,7 +11,9 @@ export type PresenterSlide = Slide & { script: string };
 
 export type PresenterPresentation = PresentationProgress & {
   joinCode: string;
-  pdfFilename: string;
+  presentationName: string;
+  // 入力していないときは空の文字列
+  presenterName: string;
   slides: PresenterSlide[];
 };
 
