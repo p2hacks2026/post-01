@@ -5,7 +5,7 @@ import { stubImagesBase64 } from "./stub-images";
 
 const SLIDE_COUNT = 5;
 
-export const STUB_IMAGE_KEY_PREFIX = "stub/";
+export const STUB_JOIN_CODE = "stub";
 
 export type StubPresentation = PresentationProgress & {
   slides: Slide[];
@@ -14,8 +14,8 @@ export type StubPresentation = PresentationProgress & {
 };
 
 const slides: Slide[] = Array.from({ length: SLIDE_COUNT }, (_, index) => ({
-  thumbnailUrl: `/api/slide-images/${STUB_IMAGE_KEY_PREFIX}${index + 1}/thumbnail.webp`,
-  imageUrl: `/api/slide-images/${STUB_IMAGE_KEY_PREFIX}${index + 1}/image.webp`,
+  thumbnailUrl: `/api/slide-images/${STUB_JOIN_CODE}/${index + 1}/thumbnail.webp`,
+  imageUrl: `/api/slide-images/${STUB_JOIN_CODE}/${index + 1}/image.webp`,
 }));
 const scripts = slides.map(() => "");
 
@@ -25,8 +25,8 @@ export function stubPresentation(state: PresentationState = "preparing"): StubPr
   return { slides, scripts, state, currentSlide: 1, shownSlides: [1] };
 }
 
-export function stubImage(key: string) {
-  const base64 = stubImagesBase64.get(key.slice(STUB_IMAGE_KEY_PREFIX.length));
+export function stubImage(slideNumber: string, file: string) {
+  const base64 = stubImagesBase64.get(`${slideNumber}/${file}`);
   if (base64 === undefined) return undefined;
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }

@@ -38,6 +38,24 @@ test.each(["pdfs/PDF001.pdf", "..%2Fpdfs%2FPDF001.pdf", "%2E%2E/pdfs/PDF001.pdf"
   },
 );
 
+test.each([
+  "IMG001/0/image.webp",
+  "IMG001/01/image.webp",
+  "IMG001/1/image.png",
+  "IMG-01/1/image.webp",
+])("形の違う %s では R2 を読まずに404で slide_image_not_found を返す", async (key) => {
+  await env.BUCKET.put("slides/IMG001/0/image.webp", webp);
+  await env.BUCKET.put("slides/IMG001/01/image.webp", webp);
+  await env.BUCKET.put("slides/IMG001/1/image.png", webp);
+  await env.BUCKET.put("slides/IMG-01/1/image.webp", webp);
+
+  const res = await get(key);
+
+  expect(res.status).toBe(404);
+  expect(res.headers.get("Cache-Control")).toBe("no-store");
+  expect(await res.json()).toEqual({ error: "slide_image_not_found" });
+});
+
 test("仮の URL には R2 を読まずに仮の画像を返す", async () => {
   const res = await get("stub/5/image.webp");
 
