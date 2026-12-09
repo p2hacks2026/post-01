@@ -49,7 +49,7 @@
 - 状態の値をメッセージにそのまま並べる形は、`state_changed` と同じである
 - つないだ直後に届く `snapshot` に入るのは、発表の状態と現在のスライドだけである（[047](047-update-screens-only-from-websocket-messages.md)）。経過時間の状態は `GET` のルートで取る
 - 発表の状態と現在のスライドを変える操作の応答は、成否を画面に出すことにだけ使う（[047](047-update-screens-only-from-websocket-messages.md)）。経過時間を始める操作と0:00に戻す操作の応答も同じ扱いに揃えた
-- `timer_changed` が届いたあとに、それより古い値の `GET` の応答が届くと、画面に古い値が残る。`GET` を送ってから応答が届くまでの間に経過時間の操作が入る場面はまれだと判断し、新旧を見分ける仕組みは入れなかった。まれかどうかは確かめていない。この場面の扱いは、あとで [075](075-discard-timer-response-when-timer-changed-arrived-first.md) で決めた
+- `timer_changed` が届いたあとに、それより古い値の `GET` の応答が届くと、画面に古い値が残る。`GET` を送ってから応答が届くまでの間に経過時間の操作が入る場面はまれだと判断し、新旧を見分ける仕組みは入れなかった。まれかどうかは確かめていない。この場面の扱いは、あとで [076](076-discard-timer-response-when-timer-changed-arrived-first.md) で決めた
 
 ## 検討したほかの案
 
