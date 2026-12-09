@@ -24,7 +24,7 @@ function create({
   pageCount = "1",
 }: Input = {}) {
   const query = new URLSearchParams({ filename, pageCount });
-  return exports.default.fetch(`http://example.com/api/presentations?${query}`, {
+  return exports.default.fetch(`http://example.com/api/presentations?${query.toString()}`, {
     method: "POST",
     headers: { "Content-Type": type },
     body,

@@ -30,7 +30,9 @@ test("同じ id の発表を保存したとき失敗する", async () => {
 
   await expect(
     db.insert(presentations).values({ ...base, joinCode: "DUP222", presenterTokenHash: "hash-2" }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({
+    cause: { message: expect.stringContaining("UNIQUE constraint failed: presentations.id") },
+  });
 });
 
 test("id が NULL の発表を保存したとき失敗する", async () => {

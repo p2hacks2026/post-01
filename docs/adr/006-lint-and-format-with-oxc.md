@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[063-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md](063-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md) を参照）
 
 ## 背景
 
