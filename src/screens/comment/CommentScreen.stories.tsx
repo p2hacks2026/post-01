@@ -35,6 +35,8 @@ function exclamation(
 
 const KINDS: ExclamationKindId[] = ["wa", "naichau", "naruhodo", "omoshiroi", "kininaru", "atsui"];
 
+// 入力欄への入力は fireEvent.change で送る。textarea に userEvent.type で打つと、DOM の値だけ変わって onChange が呼ばれない
+
 // スライドの割合で指定した位置を押して、入力の枠を出す
 async function openInputAt(canvasElement: HTMLElement, x: number, y: number) {
   const canvas = within(canvasElement);
@@ -117,8 +119,8 @@ function SubmissionDemo(
 
 async function sendText(canvasElement: HTMLElement) {
   const input = await openInputAt(canvasElement, 0.5, 0.4);
-  await userEvent.type(input, "この視点はなかった！");
-  await userEvent.keyboard("{Enter}");
+  fireEvent.change(input, { target: { value: "この視点はなかった！" } });
+  fireEvent.keyDown(input, { key: "Enter" });
 }
 
 export const Sending: Story = {
@@ -138,6 +140,8 @@ export const Failed: Story = {
 export const OverLimit: Story = {
   play: async ({ canvasElement }) => {
     const input = await openInputAt(canvasElement, 0.5, 0.4);
-    await userEvent.type(input, "すごい長文お気持ちすごすご".repeat(8).slice(0, 103));
+    fireEvent.change(input, {
+      target: { value: "すごい長文お気持ちすごすご".repeat(8).slice(0, 103) },
+    });
   },
 };
