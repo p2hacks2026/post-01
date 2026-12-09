@@ -9,6 +9,7 @@ import type {
   PresenterSlide,
 } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
+import { withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
 import { findPresentationByPresenterToken } from "../db/presentations";
 import { stubPresentation, type StubPresentation } from "../stub";
@@ -129,7 +130,7 @@ export const presenter = new Hono<{ Bindings: Env }>()
     }
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    return c.env.PRESENTATION.getByName(found.id).fetch(c.req.raw);
+    return c.env.PRESENTATION.getByName(found.id).fetch(withConnectionKind(c.req.raw, "presenter"));
   });
 
 function find(d1: D1Database, presenterToken: string) {
