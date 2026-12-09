@@ -20,7 +20,7 @@
 
 - 種類を足すときは、定義に種類を足し、SVG を置き、対応表に足す
 
-SVG には背景の四角の色が入るので、種類の色を変えるときは、定義（[057](057-keep-exclamation-kind-colors-only-in-shared-definition.md)）と SVG の両方を直すことになる。
+SVG には背景の四角の色が入るので、種類の色を変えるときは、定義（[058](058-keep-exclamation-kind-colors-only-in-shared-definition.md)）と SVG の両方を直すことになる。
 
 ## 理由
 
