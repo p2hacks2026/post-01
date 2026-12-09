@@ -30,9 +30,9 @@ flowchart LR
 
 | 部分 | 状況 |
 | --- | --- |
-| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。読み書きする処理は、まだない（#48、#49、#54、#55、#84） |
+| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書く。この2つを読む処理と、`scripts` と `exclamations` を読み書きする処理は、まだない（#49、#54、#55、#84） |
 | Durable Object の値を変えるメソッド | まだない（#52、#53、#69） |
-| R2 への PDF と画像の保存 | まだない（#48、#85） |
+| R2 への画像の保存 | まだない（#85） |
 
 ## D1
 
@@ -73,8 +73,8 @@ erDiagram
 | `join_code` | text | NOT NULL、UNIQUE | 参加リンクの文字列。大文字で、ハイフンを入れずに保存する |
 | `presenter_token_hash` | text | NOT NULL、UNIQUE | 発表者用の文字列の SHA-256 のハッシュ |
 | `created_at` | integer | NOT NULL | 作った時刻。Unix 時刻のミリ秒 |
-| `pdf_filename` | text | NULL 可 | 元の PDF のファイル名 |
-| `page_count` | integer | NULL 可 | PDF のページ数。スライドの枚数として使う |
+| `pdf_filename` | text | NOT NULL | 元の PDF のファイル名 |
+| `page_count` | integer | NOT NULL | PDF のページ数。スライドの枚数として使う |
 | `scripts` | text | NOT NULL、既定値は `'{}'` | 台本。スライド番号をキーにした JSON |
 
 - `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
@@ -97,7 +97,7 @@ erDiagram
 | `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
 
 - `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
-- `presentation_id` に外部キーの制約は付けない（[045](adr/045-keep-scripts-as-json-column-and-exclamations-in-separate-table.md)）
+- `presentation_id` に外部キーの制約は付けない（[056](adr/056-require-pdf-filename-and-page-count-in-presentations.md)）
 - `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
 
 ## Durable Object
@@ -167,9 +167,29 @@ CREATE TABLE IF NOT EXISTS progress (
 - 参加リンクの文字列は D1 に保存している形（大文字で、ハイフンなし）で使う
 - 画像を返すルートは、URL のパスから先頭の `/api/slide-images/` を除き、残りの前に `slides/` を付けたものをキーにして、R2 から読む。このルートから `pdfs/` の下は読めない
 - キーのための列は D1 に置かない。キーは `presentations` の `id` と `join_code` から作る（[046](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)）
+- 元の PDF は `Content-Type` を `application/pdf` にして保存する。ほかのメタデータは付けない
 - 画像の形式と大きさは [034](adr/034-deliver-slides-as-per-page-webp-images.md) に、保存先と返し方は [036](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) にある
 
 ## 操作の流れ
+
+### 発表を作る
+
+```mermaid
+sequenceDiagram
+  participant S as 操作する画面
+  participant W as Worker のルート
+  participant R as R2
+  participant D as D1
+  S->>W: POST /api/presentations（本文は PDF）
+  Note over W: ヘッダーとクエリを確かめ、発表の ID を作る
+  W->>R: pdfs/<発表の ID>.pdf に保存する
+  W->>D: presentations に行を作る
+  W-->>S: 201
+```
+
+- PDF を R2 に保存してから、D1 に行を作る（[054](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)）
+- R2 への保存に失敗したときは、D1 に行を作らずに500を返す
+- D1 に行を作れなかったときは、保存した PDF を R2 から消して500を返す
 
 ### 発表の途中で変わる値を変える
 
@@ -263,5 +283,6 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/044-store-values-that-change-during-presentation-in-durable-object.md)
-- [D1 の `presentations` にファイル名、ページ数、台本の列を足し、「！」は別の表に置く](adr/045-keep-scripts-as-json-column-and-exclamations-in-separate-table.md)
+- [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
+- [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)

@@ -6,14 +6,16 @@ import {
   createPresentation,
   findPresentationByJoinCode,
   findPresentationByPresenterToken,
+  newPresentationId,
 } from "./presentations";
 import { presentations } from "./schema";
 
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
+const input = () => ({ id: newPresentationId(), pdfFilename: "slides.pdf", pageCount: 3 });
 
 describe("createPresentation", () => {
   test("作ったとき別々の22文字の ID と発表者用の文字列と6文字の参加リンクの文字列を返す", async () => {
-    const created = await createPresentation(createDb(env.DB));
+    const created = await createPresentation(createDb(env.DB), input());
 
     expect(created.id).toMatch(TOKEN);
     expect(created.presenterToken).toMatch(TOKEN);
@@ -23,7 +25,7 @@ describe("createPresentation", () => {
 
   test("作ったとき発表者用の文字列をそのままでは保存しない", async () => {
     const db = createDb(env.DB);
-    const created = await createPresentation(db);
+    const created = await createPresentation(db, input());
 
     const rows = await db.select().from(presentations).where(eq(presentations.id, created.id));
     expect(rows).toHaveLength(1);
@@ -32,10 +34,12 @@ describe("createPresentation", () => {
 
   test("参加リンクの文字列が4回続けて発行済みと重なるとき5回目に作り直した文字列で作る", async () => {
     const db = createDb(env.DB);
-    const existing = await createPresentation(db, () => "RETRY1");
+    const existing = await createPresentation(db, input(), () => "RETRY1");
     let calls = 0;
 
-    const created = await createPresentation(db, () => (++calls <= 4 ? "RETRY1" : "RETRY2"));
+    const created = await createPresentation(db, input(), () =>
+      ++calls <= 4 ? "RETRY1" : "RETRY2",
+    );
 
     expect(calls).toBe(5);
     expect(created.joinCode).toBe("RETRY2");
@@ -51,12 +55,12 @@ describe("createPresentation", () => {
 
   test("参加リンクの文字列が5回続けて発行済みと重なるとき6回目を作らずに失敗して発表を増やさない", async () => {
     const db = createDb(env.DB);
-    await createPresentation(db, () => "STUCK1");
+    await createPresentation(db, input(), () => "STUCK1");
     const before = await db.$count(presentations);
     let calls = 0;
 
     await expect(
-      createPresentation(db, () => (++calls <= 5 ? "STUCK1" : "STUCK2")),
+      createPresentation(db, input(), () => (++calls <= 5 ? "STUCK1" : "STUCK2")),
     ).rejects.toThrow("join code not available");
     expect(calls).toBe(5);
     expect(await db.$count(presentations)).toBe(before);
@@ -66,7 +70,9 @@ describe("createPresentation", () => {
     const db = createDb(env.DB);
     const before = await db.$count(presentations);
 
-    await expect(createPresentation(db, () => "abc123")).rejects.toThrow("invalid join code");
+    await expect(createPresentation(db, input(), () => "abc123")).rejects.toThrow(
+      "invalid join code",
+    );
     expect(await db.$count(presentations)).toBe(before);
   });
 });
@@ -74,7 +80,7 @@ describe("createPresentation", () => {
 describe("findPresentationByJoinCode", () => {
   test("発行した文字列のとき発表を返す", async () => {
     const db = createDb(env.DB);
-    const created = await createPresentation(db);
+    const created = await createPresentation(db, input());
 
     expect(await findPresentationByJoinCode(db, created.joinCode)).toEqual({
       id: created.id,
@@ -84,7 +90,7 @@ describe("findPresentationByJoinCode", () => {
 
   test("発行した文字列を小文字にしてハイフンで区切って渡したとき同じ発表を返す", async () => {
     const db = createDb(env.DB);
-    const created = await createPresentation(db, () => "SMALL1");
+    const created = await createPresentation(db, input(), () => "SMALL1");
 
     expect(await findPresentationByJoinCode(db, "sma-ll1")).toEqual({
       id: created.id,
@@ -98,7 +104,7 @@ describe("findPresentationByJoinCode", () => {
 
   test("発表者用の文字列や ID を渡したとき undefined を返す", async () => {
     const db = createDb(env.DB);
-    const created = await createPresentation(db);
+    const created = await createPresentation(db, input());
 
     expect(await findPresentationByJoinCode(db, created.presenterToken)).toBeUndefined();
     expect(await findPresentationByJoinCode(db, created.id)).toBeUndefined();
@@ -108,7 +114,7 @@ describe("findPresentationByJoinCode", () => {
 describe("findPresentationByPresenterToken", () => {
   test("発行した文字列のとき発表を返す", async () => {
     const db = createDb(env.DB);
-    const created = await createPresentation(db);
+    const created = await createPresentation(db, input());
 
     expect(await findPresentationByPresenterToken(db, created.presenterToken)).toEqual({
       id: created.id,
@@ -124,7 +130,7 @@ describe("findPresentationByPresenterToken", () => {
 
   test("参加リンクの文字列や ID を渡したとき undefined を返す", async () => {
     const db = createDb(env.DB);
-    const created = await createPresentation(db);
+    const created = await createPresentation(db, input());
 
     expect(await findPresentationByPresenterToken(db, created.joinCode)).toBeUndefined();
     expect(await findPresentationByPresenterToken(db, created.id)).toBeUndefined();

@@ -2,11 +2,11 @@ import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import { createDb } from "../db";
-import { createPresentation } from "../db/presentations";
+import { createTestPresentation } from "../test-helpers";
 
 const url = (token: string, path = "") => `http://example.com/api/presenter/${token}${path}`;
 const upgrade = { headers: { Upgrade: "websocket" } };
-const create = () => createPresentation(createDb(env.DB));
+const create = () => createTestPresentation(createDb(env.DB));
 
 function put(token: string, path: string, body: unknown) {
   return exports.default.fetch(url(token, path), {
