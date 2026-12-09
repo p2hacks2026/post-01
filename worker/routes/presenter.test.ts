@@ -204,6 +204,56 @@ test("スライド番号が整数でないとき400で invalid_input を返す",
   expect(await res.json()).toEqual({ error: "invalid_input" });
 });
 
+test("発表中の発表で最後のスライドに切り替えたとき200で現在のスライドを返して保存する", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 1, maxShownSlide: 1 });
+
+  const res = await put(presenterToken, "/current-slide", { slideNumber: 3 });
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ currentSlide: 3 });
+  expect((await env.PRESENTATION.getByName(id).getProgress()).currentSlide).toBe(3);
+});
+
+test("スライドの枚数を超える番号に切り替えたとき404で slide_not_found を返す", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 1, maxShownSlide: 1 });
+
+  const res = await put(presenterToken, "/current-slide", { slideNumber: 4 });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "slide_not_found" });
+});
+
+test("準備中の発表でスライドを切り替えたとき409で invalid_state を返す", async () => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/current-slide", { slideNumber: 1 });
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+});
+
+test("スライド番号が0のとき切り替えずに400で invalid_input を返す", async () => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/current-slide", { slideNumber: 0 });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("参加リンクの文字列でスライドを切り替えたとき404で presentation_not_found を返す", async () => {
+  const { id, joinCode } = await create();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 1, maxShownSlide: 1 });
+
+  const res = await put(joinCode, "/current-slide", { slideNumber: 2 });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+  expect((await env.PRESENTATION.getByName(id).getProgress()).currentSlide).toBe(1);
+});
+
 test("WebP でない画像を送ったとき415で unsupported_file_type を返す", async () => {
   const { presenterToken } = await create();
   const body = new FormData();
