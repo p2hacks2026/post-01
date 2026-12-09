@@ -29,7 +29,7 @@ export function ReviewSlideList({
                 className="aspect-video w-full bg-neutral-200 object-contain"
               />
             </button>
-            <div aria-hidden className="flex w-3 shrink-0 flex-col items-center gap-1 pt-0.5">
+            <div aria-hidden className="flex w-3 shrink-0 flex-col items-start gap-1 pt-0.5">
               <span className="text-sm font-bold text-white">{slide.exclamations.length}</span>
               {kinds.map((kind) => (
                 <span
