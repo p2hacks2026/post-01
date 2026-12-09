@@ -1,15 +1,16 @@
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
 import { IconArrowUp } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import type { DraftStatus } from "./comment-state";
 
 type Props = {
-  sending: boolean;
-  failed: boolean;
+  status: DraftStatus;
   onSubmit: (text: string) => void;
 };
 
 // 入力の枠を閉じると外され、書いた文章も消える
-export function CommentInput({ sending, failed, onSubmit }: Props) {
+export function CommentInput({ status, onSubmit }: Props) {
+  const sending = status === "sending";
   const [text, setText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -22,7 +23,7 @@ export function CommentInput({ sending, failed, onSubmit }: Props) {
       className="relative flex h-15 w-72 items-center gap-2 rounded-[5px] bg-neutral-800 pr-4 pl-6"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!sending) onSubmit(text);
+        onSubmit(text);
       }}
     >
       {/*
@@ -56,7 +57,7 @@ export function CommentInput({ sending, failed, onSubmit }: Props) {
       >
         <IconArrowUp className="size-5" stroke={2} />
       </button>
-      {failed && (
+      {status === "failed" && (
         <p
           role="alert"
           className="absolute top-full left-0 mt-2 rounded-[5px] bg-neutral-800 px-3 py-1 text-sm text-primary"

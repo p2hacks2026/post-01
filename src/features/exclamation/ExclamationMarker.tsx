@@ -1,13 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
-import {
-  type ComponentProps,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { ExclamationKindIcon, exclamationKindColorClass } from "./ExclamationKindIcon";
 import { type MarkerPlacement, placeMarker } from "./marker-placement";
 
@@ -28,28 +21,26 @@ export function ExclamationMarker({ position, kind, panel, button }: Props) {
     iconBelow: false,
     panelLeft: false,
   });
-  // 画面の高さだけが変わってもスライドの大きさが変わるので、幅ではなく大きさが変わった回数で測り直す
-  const [resizeCount, setResizeCount] = useState(0);
-
-  useEffect(() => {
-    const onResize = () => setResizeCount((count) => count + 1);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  // 吹き出しと入力欄の幅は出したあとで変わらないので、出したとき、位置が変わったとき、画面の大きさが変わったときに測る
+  // 吹き出しと入力欄の幅は出したあとで変わらないので、出したとき、位置が変わったとき、画面の大きさが変わったときに測る。
+  // 画面の高さだけが変わってもスライドの大きさが変わるので、resize のたびに測る
   const panelShown = panel !== null;
   useLayoutEffect(() => {
-    if (anchorRef.current === null) return;
-    const anchor = anchorRef.current.getBoundingClientRect();
-    setPlacement(
-      placeMarker(
+    const measure = () => {
+      if (anchorRef.current === null) return;
+      const anchor = anchorRef.current.getBoundingClientRect();
+      const next = placeMarker(
         { x: anchor.left, y: anchor.top },
         panelRef.current?.offsetWidth ?? 0,
         document.documentElement.clientWidth,
-      ),
-    );
-  }, [position.x, position.y, panelShown, resizeCount]);
+      );
+      setPlacement((prev) =>
+        prev.iconBelow === next.iconBelow && prev.panelLeft === next.panelLeft ? prev : next,
+      );
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [position.x, position.y, panelShown]);
 
   const iconClassName = `absolute -left-7.5 flex w-15 items-center gap-3 ${exclamationKindColorClass(kind)} ${
     placement.iconBelow ? "-top-1.5 flex-col-reverse" : "-top-[78px] flex-col"
@@ -66,7 +57,7 @@ export function ExclamationMarker({ position, kind, panel, button }: Props) {
   return (
     <div
       ref={anchorRef}
-      className={`absolute size-0 drop-shadow-[0_4px_2px_rgb(0_0_0/0.25)] ${panel === null ? "" : "z-10"}`}
+      className={`absolute size-0 drop-shadow-[0_4px_2px_rgb(0_0_0/0.25)] ${panelShown ? "z-10" : ""}`}
       style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%` }}
     >
       {button === undefined ? (
@@ -76,7 +67,7 @@ export function ExclamationMarker({ position, kind, panel, button }: Props) {
           {icon}
         </button>
       )}
-      {panel !== null && (
+      {panelShown && (
         <div
           ref={panelRef}
           className={`absolute ${placement.panelLeft ? "right-[50px]" : "left-[50px]"} ${

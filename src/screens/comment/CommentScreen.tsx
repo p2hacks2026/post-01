@@ -47,7 +47,7 @@ export function CommentScreen({ slideImageUrl, exclamations, onSend, onInputOpen
   }, [justSent]);
 
   async function send(text: string) {
-    if (draft === null || draft.sending) return;
+    if (draft === null || draft.status === "sending") return;
     dispatch({ type: "sendStarted" });
     try {
       const sent = await onSend({ position: draft.position, kind: selectedKind, text });
@@ -86,14 +86,14 @@ export function CommentScreen({ slideImageUrl, exclamations, onSend, onInputOpen
             <ExclamationMarker
               position={draft.position}
               kind={selectedKind}
-              panel={<CommentInput sending={draft.sending} failed={draft.failed} onSubmit={send} />}
+              panel={<CommentInput status={draft.status} onSubmit={send} />}
             />
           )}
         </CommentSlide>
         <KindBar
           value={selectedKind}
           onValueChange={setSelectedKind}
-          disabled={draft?.sending ?? false}
+          disabled={draft?.status === "sending"}
         />
       </div>
     </main>

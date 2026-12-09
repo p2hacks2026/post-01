@@ -10,19 +10,18 @@ function exclamation(id: string, text: string | null): Exclamation {
 
 const withDraft: CommentState = {
   ...initialCommentState,
-  draft: { position, sending: false, failed: false },
+  draft: { position, status: "editing" },
 };
 const sending: CommentState = {
   ...initialCommentState,
-  draft: { position, sending: true, failed: false },
+  draft: { position, status: "sending" },
 };
 const pinned: CommentState = { ...initialCommentState, pinnedId: "a" };
 
 test("何も出していないときにスライドを押すと、押した位置に入力の枠を出す", () => {
   expect(commentReducer(initialCommentState, { type: "slidePressed", position }).draft).toEqual({
     position,
-    sending: false,
-    failed: false,
+    status: "editing",
   });
 });
 
@@ -73,11 +72,10 @@ test("送信の結果を待っている間は、「！」を押しても枠を�
 
 test("送信に失敗すると、枠を残してもう一度送信できる状態にする", () => {
   const failed = commentReducer(sending, { type: "sendFailed" });
-  expect(failed.draft).toEqual({ position, sending: false, failed: true });
+  expect(failed.draft).toEqual({ position, status: "failed" });
   expect(commentReducer(failed, { type: "sendStarted" }).draft).toEqual({
     position,
-    sending: true,
-    failed: false,
+    status: "sending",
   });
 });
 

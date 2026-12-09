@@ -31,7 +31,7 @@ async function openInput(canvasElement: HTMLElement, x: number, y: number, text:
   });
   const input = canvas.getByRole("textbox", { name: "コメント" });
   await expect(input).toHaveFocus();
-  if (text !== "") await userEvent.type(input, text);
+  await userEvent.type(input, text);
   return canvas;
 }
 
