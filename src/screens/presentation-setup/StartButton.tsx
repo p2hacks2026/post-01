@@ -8,7 +8,7 @@ export function StartButton({ onStart }: { onStart?: () => void }) {
       <AlertDialog.Trigger
         aria-label="発表を開始"
         disabled={!onStart}
-        className="flex size-40 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-md disabled:bg-neutral-200 disabled:shadow-none"
+        className="flex size-40 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-white enabled:cursor-pointer enabled:hover:shadow-md"
       >
         <IconPlayerPlayFilled className="size-20" />
       </AlertDialog.Trigger>

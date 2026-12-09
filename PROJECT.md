@@ -67,9 +67,9 @@ bun run dev
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
 | 入力の検証 | zod。Hono の `validator` から呼ぶ | [042](docs/adr/042-validate-input-with-zod-in-hono-validator.md) |
-| 同期 | Durable Objects。発表1つにつき1つ作り、発表の途中で変わる値も保存する | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md)、[044](docs/adr/044-store-values-that-change-during-presentation-in-durable-object.md) |
+| 同期 | Durable Objects。発表1つにつき1つ作り、発表の途中で変わる値も保存する | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md)、[067](docs/adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md) |
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
-| データベース | D1。準備で決まる値と「！」を保存する。Drizzle ORM で読み書きする | [044](docs/adr/044-store-values-that-change-during-presentation-in-durable-object.md)、[038](docs/adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md) |
+| データベース | D1。準備で決まる値と「！」を保存する。Drizzle ORM で読み書きする | [067](docs/adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)、[038](docs/adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md) |
 | ファイルの保存 | R2。元の PDF とスライドの画像を保存する。画像は Worker を通して返す | [036](docs/adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) |
 | スライドの画像 | PDF.js。PDF を取り込むときに、発表者のブラウザーでページごとの WebP にする | [034](docs/adr/034-deliver-slides-as-per-page-webp-images.md)、[035](docs/adr/035-generate-slide-images-in-presenter-browser-with-pdfjs.md)、[053](docs/adr/053-serve-pdfjs-runtime-files-copied-at-build.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |
