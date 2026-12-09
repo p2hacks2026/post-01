@@ -83,5 +83,5 @@
       }
     }
   ],
-  "ignorePatterns": ["src/routeTree.gen.ts", "scripts/fixtures"]
+  "ignorePatterns": ["src/routeTree.gen.ts"]
 }
