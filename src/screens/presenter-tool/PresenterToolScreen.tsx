@@ -3,6 +3,7 @@ import type { PresenterSlide } from "@shared/presentation";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { PresenterActions } from "./PresenterActions";
+import { presenterButtonBaseClass } from "./presenter-button";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
 export type PresenterToolScreenProps = {
@@ -91,10 +92,9 @@ export function PresenterToolScreen({
           >
             <IconChevronLeft aria-hidden="true" className="size-6" />
           </button>
-          <span className="flex items-baseline gap-1 text-center tracking-[0.04em] tabular-nums">
-            {currentSlide}
-            <span>/</span>
-            {slides.length}
+          <span className="text-center tabular-nums">
+            <span className="tracking-[0.27em]">{currentSlide}/</span>
+            <span className="tracking-[0.04em]">{slides.length}</span>
           </span>
           <button
             type="button"
@@ -109,7 +109,17 @@ export function PresenterToolScreen({
         <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
           <RecentExclamations key={currentSlide} items={exclamations} />
           {/* TODO(#60): ワードクラウドを渡す。1440 × 900 のフレームでは 472 × 264。 */}
-          <div className="min-h-0 min-w-0">{wordCloud}</div>
+          <div className="min-h-0 min-w-0">
+            {wordCloud ?? (
+              // TODO: 0件のときの見た目は Figma にないので、#60 のワードクラウドと同じく仮に見出しだけを出している。
+              <section
+                aria-label="みんなの注目！"
+                className="flex size-full flex-col rounded-xl border border-dark-border bg-dark-surface p-4"
+              >
+                <h2 className="font-noto text-xs leading-[1.18] font-bold">みんなの注目！</h2>
+              </section>
+            )}
+          </div>
         </div>
       </div>
       <div className="flex min-h-0 min-w-0 flex-col gap-4">
@@ -133,16 +143,18 @@ export function PresenterToolScreen({
           {current?.script}
         </section>
         <div className="flex shrink-0 items-stretch gap-5">
-          <div className="@container flex h-22 min-w-0 flex-1 items-center justify-center rounded-xl border border-base-bg bg-dark-surface font-noto leading-none font-bold">
-            {elapsedTime === null ? (
-              <button
-                type="button"
-                className="size-full cursor-pointer rounded-xl text-[min(26px,13cqw)]"
-                onClick={onStartTimer}
-              >
-                発表計測スタート
-              </button>
-            ) : (
+          {elapsedTime === null ? (
+            // TODO: 開始前のボタンの見た目は Figma にないので、仮に経過時間の枠と同じ大きさで、
+            // 「参加リンク」「終了」ボタンと同じ見た目にしている。デザインが決まったら合わせる。
+            <button
+              type="button"
+              className={`${presenterButtonBaseClass} h-22 min-w-0 flex-1 font-noto`}
+              onClick={onStartTimer}
+            >
+              発表計測スタート
+            </button>
+          ) : (
+            <div className="@container flex h-22 min-w-0 flex-1 items-center justify-center rounded-xl border border-base-bg bg-dark-surface font-noto leading-none font-bold">
               <span
                 role="timer"
                 aria-label="経過時間"
@@ -150,8 +162,8 @@ export function PresenterToolScreen({
               >
                 {elapsedTime}
               </span>
-            )}
-          </div>
+            </div>
+          )}
           <PresenterActions
             joinUrl={joinUrl}
             displayUrl={displayUrl}

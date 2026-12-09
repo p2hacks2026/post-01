@@ -9,10 +9,10 @@ import {
   IconRotateClockwise,
 } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { presenterButtonClass } from "./presenter-button";
 
-const buttonClass =
-  "flex h-10 cursor-pointer items-center justify-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold text-white hover:border-dark-text focus-visible:outline-2 focus-visible:outline-secondary";
-const menuItemClass = buttonClass + " data-highlighted:outline data-highlighted:outline-dark-text";
+const menuItemClass =
+  presenterButtonClass + " data-highlighted:outline data-highlighted:outline-dark-text";
 
 type PresenterActionsProps = {
   joinUrl: string;
@@ -41,7 +41,12 @@ function CopyJoinLink({ joinUrl }: { joinUrl: string }) {
 
   return (
     <div className="relative">
-      <button type="button" aria-label="参加リンクをコピー" className={buttonClass} onClick={copy}>
+      <button
+        type="button"
+        aria-label="参加リンクをコピー"
+        className={presenterButtonClass}
+        onClick={copy}
+      >
         {status === "copied" ? (
           <IconCheck aria-hidden="true" className="size-5.5" />
         ) : (
@@ -77,7 +82,7 @@ export function PresenterActions({
       <div className="flex gap-2">
         {/* TODO: 終了確認のデザインが決まったら、文言と見た目を合わせる。 */}
         <AlertDialog.Root onOpenChange={onOverlayChange}>
-          <AlertDialog.Trigger className={buttonClass}>
+          <AlertDialog.Trigger className={presenterButtonClass}>
             <IconPower aria-hidden="true" className="size-5.5" />
             終了
           </AlertDialog.Trigger>
@@ -88,8 +93,8 @@ export function PresenterActions({
                 発表を終了しますか？
               </AlertDialog.Title>
               <div className="flex justify-end gap-3">
-                <AlertDialog.Close className={buttonClass}>キャンセル</AlertDialog.Close>
-                <AlertDialog.Close className={buttonClass} onClick={onEnd}>
+                <AlertDialog.Close className={presenterButtonClass}>キャンセル</AlertDialog.Close>
+                <AlertDialog.Close className={presenterButtonClass} onClick={onEnd}>
                   発表を終了
                 </AlertDialog.Close>
               </div>
@@ -97,7 +102,7 @@ export function PresenterActions({
           </AlertDialog.Portal>
         </AlertDialog.Root>
         <Menu.Root onOpenChange={onOverlayChange}>
-          <Menu.Trigger aria-label="発表メニュー" className={buttonClass}>
+          <Menu.Trigger aria-label="発表メニュー" className={presenterButtonClass}>
             <IconMenu2 aria-hidden="true" className="size-5.5" />
           </Menu.Trigger>
           <Menu.Portal>
