@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[044-store-values-that-change-during-presentation-in-durable-object.md](044-store-values-that-change-during-presentation-in-durable-object.md) を参照）
 
 ## 背景
 
