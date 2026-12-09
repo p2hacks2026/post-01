@@ -63,7 +63,7 @@ bun run dev
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
 | アイコン | Tabler Icons | [025](docs/adr/025-use-tabler-icons.md) |
 | デザインの確認 | Storybook。画面の stories は、Preview では出しにくい状態がある画面にだけ書く | [027](docs/adr/027-write-screen-stories-only-for-states-hard-to-reproduce.md) |
-| lint と整形 | oxlint、oxfmt。型情報を使うルールも実行する | [072](docs/adr/072-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md) |
+| lint と整形 | oxlint、oxfmt。型情報を使うルールも実行する | [073](docs/adr/073-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
 | 入力の検証 | zod。Hono の `validator` から呼ぶ | [042](docs/adr/042-validate-input-with-zod-in-hono-validator.md) |
