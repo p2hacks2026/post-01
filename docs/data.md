@@ -30,9 +30,8 @@ flowchart LR
 
 | 部分 | 状況 |
 | --- | --- |
-| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書き、発表を引くときに読む。`scripts` も発表を引くときに読む。`scripts` を書く処理と、`exclamations` を読む処理は、まだない（#54、#84） |
+| D1 の `exclamations` の表 | 表はある。書く処理はある。読む処理は、まだない（#54） |
 | Durable Object の値を変えるメソッド | 開始、終了、スライドを切り替えるメソッドはある。経過時間のメソッドは、まだない（#69） |
-| R2 への画像の保存 | まだない（#85） |
 
 ## D1
 
@@ -49,6 +48,7 @@ erDiagram
     text pdf_filename
     integer page_count
     text scripts
+    integer slides_completed_at
   }
   exclamations {
     text id PK
@@ -76,9 +76,13 @@ erDiagram
 | `pdf_filename` | text | NOT NULL | 元の PDF のファイル名 |
 | `page_count` | integer | NOT NULL | PDF のページ数。スライドの枚数として使う |
 | `scripts` | text | NOT NULL、既定値は `'{}'` | 台本。スライド番号をキーにした JSON |
+| `slides_completed_at` | integer | NULL 可 | スライドの画像がそろった時刻。Unix 時刻のミリ秒。そろうまでは NULL |
 
 - `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
+- スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
+- 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `pdf_filename` と `page_count` は発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
+- `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[065](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
 
 ### `exclamations`
 
@@ -168,6 +172,7 @@ CREATE TABLE IF NOT EXISTS progress (
 - 画像を返すルートは、URL のパスから先頭の `/api/slide-images/` を除き、残りの前に `slides/` を付けたものをキーにして、R2 から読む。このルートから `pdfs/` の下は読めない
 - キーのための列は D1 に置かない。キーは `presentations` の `id` と `join_code` から作る（[046](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)）
 - 元の PDF は `Content-Type` を `application/pdf` にして保存する。ほかのメタデータは付けない
+- 画像は `Content-Type` を `image/webp` にして保存する。ほかのメタデータは付けない
 - 画像の形式と大きさは [034](adr/034-deliver-slides-as-per-page-webp-images.md) に、保存先と返し方は [036](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) にある
 
 ## 操作の流れ
@@ -190,6 +195,31 @@ sequenceDiagram
 - PDF を R2 に保存してから、D1 に行を作る（[054](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)）
 - R2 への保存に失敗したときは、D1 に行を作らずに500を返す
 - D1 に行を作れなかったときは、保存した PDF を R2 から消して500を返す
+- 作った行の `slides_completed_at` は NULL である。画像がそろうまで、発表はほかのルートから引けない
+
+### スライドの画像を保存する
+
+```mermaid
+sequenceDiagram
+  participant S as 操作する画面
+  participant W as Worker のルート
+  participant R as R2
+  participant D as D1
+  loop ページごと
+    S->>W: PUT /api/presenter/:presenterToken/slides/:slideNumber/images
+    W->>D: 発表を引く（画像がそろう前の発表も引く）
+    W->>R: slides/<参加リンクの文字列>/<スライド番号>/ に2枚を保存する
+    W-->>S: 204
+  end
+  S->>W: POST /api/presenter/:presenterToken/slides/complete
+  W->>R: slides/<参加リンクの文字列>/ のキーを list で読む
+  W->>D: slides_completed_at を書く
+  W-->>S: 204
+```
+
+- 2枚のどちらかの保存に失敗したときは、500を返す。保存できた画像は消さない。同じスライドを送り直すと上書きする
+- 取り込みを途中でやめた発表の行、PDF、画像は消さない。`slides_completed_at` が NULL のままなので、画面からは引けない
+- `list` は1回で最大1000件を返すので、`cursor` で続きを読む
 
 ### 発表の途中で変わる値を変える
 
@@ -261,7 +291,8 @@ sequenceDiagram
 | 操作 | D1 | Durable Object | R2 |
 | --- | --- | --- | --- |
 | 発表を作る | `pdf_filename`、`page_count` を書く | 呼ばない | `pdfs/` に書く |
-| スライドの画像を保存する | `page_count` を読む | 準備中かを読む | `slides/` に書く |
+| スライドの画像を保存する | `page_count`、`slides_completed_at` を読む | 呼ばない | `slides/` に書く |
+| 画像がそろったことを記録する | `page_count`、`slides_completed_at` を読み、`slides_completed_at` を書く | 呼ばない | `slides/` のキーを読む |
 | 台本を保存する | `page_count` を読み、`scripts` を書く | 準備中かを読む | |
 | 発表を引く | `page_count` を読む。発表者用のときは `pdf_filename` と `scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む | |
 | WebSocket でつなぐ | | 接続を渡す。今の状態を送る | |
@@ -294,3 +325,4 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)
 - [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
 - [発表中の発表への開始と、終了した発表への終了は、409と `invalid_state` で断る](adr/062-reject-repeated-start-and-end-with-invalid-state.md)
+- [スライドの画像は1枚ずつフォームで受け取り、全ページがそろうまで発表を引けないようにする](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)
