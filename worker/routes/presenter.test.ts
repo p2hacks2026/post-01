@@ -34,6 +34,12 @@ async function scripts(token: string) {
   return body.slides.map((slide) => slide.script);
 }
 
+async function names(token: string) {
+  const res = await exports.default.fetch(url(token));
+  const { presentationName, presenterName }: PresenterPresentation = await res.json();
+  return { presentationName, presenterName };
+}
+
 function post(token: string, path: string) {
   return exports.default.fetch(url(token, path), { method: "POST" });
 }
@@ -64,7 +70,7 @@ test("参加リンクの文字列で引いたとき404で presentation_not_found
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("準備中の発表を発表者用の文字列で引いたとき200でファイル名とスライドごとの画像の URL と台本を返す", async () => {
+test("準備中の発表を発表者用の文字列で引いたとき200で発表名と発表者名とスライドごとの画像の URL と台本を返す", async () => {
   const db = createDb(env.DB);
   const { id, presenterToken, joinCode } = await createTestPresentation(db, { pageCount: 2 });
   await db
@@ -81,7 +87,8 @@ test("準備中の発表を発表者用の文字列で引いたとき200でフ�
     startedAt: null,
     endedAt: null,
     joinCode,
-    pdfFilename: "slides.pdf",
+    presentationName: "slides",
+    presenterName: "",
     slides: [
       {
         thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
@@ -241,6 +248,119 @@ test("台本が文字列でないとき400で invalid_input を返す", async ()
 
   expect(res.status).toBe(400);
   expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("準備中の発表に発表名と発表者名を保存したとき204を返し発表を引くとその値が返る", async () => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/names", {
+    presentationName: "最終発表",
+    presenterName: "発表 太郎",
+  });
+
+  expect(res.status).toBe(204);
+  expect(await names(presenterToken)).toEqual({
+    presentationName: "最終発表",
+    presenterName: "発表 太郎",
+  });
+});
+
+test("発表名と発表者名を2回保存したとき後の値になり、空の発表者名で保存すると発表者名が空に戻る", async () => {
+  const { presenterToken } = await create();
+  await put(presenterToken, "/names", {
+    presentationName: "前の発表名",
+    presenterName: "前の名前",
+  });
+
+  const res = await put(presenterToken, "/names", {
+    presentationName: "後の発表名",
+    presenterName: "",
+  });
+
+  expect(res.status).toBe(204);
+  expect(await names(presenterToken)).toEqual({
+    presentationName: "後の発表名",
+    presenterName: "",
+  });
+});
+
+test.each([
+  ["発表中", "presenting"],
+  ["終了", "ended"],
+] as const)(
+  "%sの発表に発表名と発表者名を保存したとき409で invalid_state を返し値を変えない",
+  async (_, state) => {
+    const { id, presenterToken } = await create();
+    await saveTestProgress(id, { state, currentSlide: 1, maxShownSlide: 1 });
+
+    const res = await put(presenterToken, "/names", {
+      presentationName: "新しい発表名",
+      presenterName: "名前",
+    });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "invalid_state" });
+    expect(await names(presenterToken)).toEqual({ presentationName: "slides", presenterName: "" });
+  },
+);
+
+test("参加リンクの文字列で発表名と発表者名を保存したとき404で presentation_not_found を返し値を変えない", async () => {
+  const { presenterToken, joinCode } = await create();
+
+  const res = await put(joinCode, "/names", { presentationName: "発表名", presenterName: "名前" });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+  expect(await names(presenterToken)).toEqual({ presentationName: "slides", presenterName: "" });
+});
+
+test("画像がそろう前の発表に発表名と発表者名を保存したとき404で presentation_not_found を返す", async () => {
+  const { presenterToken } = await createTestPresentation(createDb(env.DB), {
+    slidesCompleted: false,
+  });
+
+  const res = await put(presenterToken, "/names", {
+    presentationName: "発表名",
+    presenterName: "名前",
+  });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+test("空の発表名を保存したとき400で invalid_input を返し値を変えない", async () => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/names", { presentationName: "", presenterName: "名前" });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+  expect(await names(presenterToken)).toEqual({ presentationName: "slides", presenterName: "" });
+});
+
+test.each([
+  ["発表者名がない", { presentationName: "発表名" }],
+  ["発表名がない", { presenterName: "名前" }],
+  ["発表名が文字列でない", { presentationName: 1, presenterName: "名前" }],
+])("%sとき400で invalid_input を返す", async (_, body) => {
+  const { presenterToken } = await create();
+
+  const res = await put(presenterToken, "/names", body);
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("発表名と発表者名を保存しても、表示用と参加リンクで引いた応答には入らない", async () => {
+  const { presenterToken, joinCode } = await create();
+  await put(presenterToken, "/names", { presentationName: "発表名", presenterName: "名前" });
+
+  for (const kind of ["screen", "join"]) {
+    const res = await exports.default.fetch(`http://example.com/api/${kind}/${joinCode}`);
+    const body = await res.json();
+    expect(body).not.toHaveProperty("presentationName");
+    expect(body).not.toHaveProperty("presenterName");
+  }
 });
 
 test("スライド番号が整数でないとき400で invalid_input を返す", async () => {

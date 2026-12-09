@@ -38,7 +38,8 @@ test("ファイル名とページ数が NULL の行がある presentations に�
       joinCode: "W1TH11",
       presenterTokenHash: "hash-with",
       createdAt: new Date(2),
-      pdfFilename: "slides.pdf",
+      presentationName: "slides.pdf",
+      presenterName: "",
       pageCount: 3,
       scripts: { "1": "1枚目" },
       slidesCompletedAt: null,
@@ -47,13 +48,13 @@ test("ファイル名とページ数が NULL の行がある presentations に�
   expect(await db.$count(exclamations)).toBe(1);
 });
 
-test("ファイル名とページ数を入れずに行を挿入したとき失敗する", async () => {
+test("発表名とページ数を入れずに行を挿入したとき失敗する", async () => {
   const insert = env.DB.prepare(
     "INSERT INTO presentations (id, join_code, presenter_token_hash, created_at) VALUES ('old', '0LDW0R', 'hash-old', 1)",
   );
 
   await expect(insert.run()).rejects.toThrow(
-    "NOT NULL constraint failed: presentations.pdf_filename",
+    "NOT NULL constraint failed: presentations.presentation_name",
   );
 });
 
@@ -73,7 +74,7 @@ test("スライド1枚の台本を1文の UPDATE で書いたときほかのス�
   const { id } = await createTestPresentation(db);
   await db
     .update(presentations)
-    .set({ pdfFilename: "slides.pdf", pageCount: 3, scripts: { "1": "1枚目" } })
+    .set({ presentationName: "slides", pageCount: 3, scripts: { "1": "1枚目" } })
     .where(eq(presentations.id, id));
 
   await db
@@ -83,7 +84,7 @@ test("スライド1枚の台本を1文の UPDATE で書いたときほかのス�
 
   const rows = await db.select().from(presentations).where(eq(presentations.id, id));
   expect(rows[0]).toMatchObject({
-    pdfFilename: "slides.pdf",
+    presentationName: "slides",
     pageCount: 3,
     scripts: { "1": "1枚目", "3": "3枚目\n改行" },
   });
