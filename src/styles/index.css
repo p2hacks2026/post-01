@@ -15,7 +15,7 @@
   /* Figma での名前は「base」（--color-base だと text-base が文字サイズではなく色を出すので -bg を付ける） */
   --color-base-bg: #3e3d45;
 
-  /* light は発表準備画面・振り返り画面・スタート画面のカード、dark は発表ツール画面・コメント画面で使う */
+  /* light は発表準備画面・スタート画面のカード、dark は発表ツール画面・コメント画面・振り返り画面で使う */
   --color-light-bg: #ffffff;
   --color-light-text: #1a1a1a;
   /* Figma での名前は、light-border が「line」、light-text-muted が「text/help」 */
@@ -28,6 +28,9 @@
   --color-dark-surface: #2c2c2c;
   --color-dark-border: #404040;
   --color-dark-text: #eeeeee;
+  /* 次の 2 色は Figma の変数にない。振り返り画面の発表者名と、スライドの画像の枠に使う */
+  --color-dark-text-muted: #5c5c5c;
+  --color-dark-slide-border: #777777;
 }
 
 /* Base UI の Quick start にある設定（https://base-ui.com/react/overview/quick-start） */
