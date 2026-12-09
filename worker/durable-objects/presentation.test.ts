@@ -175,3 +175,74 @@ test("種類のヘッダーがないリクエストではつながずに例外�
     ),
   ).toBe(0);
 });
+
+test("発表中に switchSlide を呼ぶと現在のスライドと出した中で最大の番号を保存して3種類の接続に配る", async () => {
+  const { id, stub, presenter, screen, join } = await setUp();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 1, maxShownSlide: 1 });
+
+  const result = await stub.switchSlide(3, 3);
+
+  expect(result).toEqual({ ok: true, progress: { state: "presenting", currentSlide: 3 } });
+  expect(await stub.getProgress()).toMatchObject({ currentSlide: 3, maxShownSlide: 3 });
+  for (const connection of [presenter, screen, join]) {
+    expect(await connection.next()).toEqual({ type: "current_slide_changed", currentSlide: 3 });
+    connection.ws.close(1000);
+  }
+});
+
+test("前のスライドに戻しても出した中で最大の番号は下がらない", async () => {
+  const { id } = await createTestPresentation(createDb(env.DB));
+  await saveTestProgress(id, { state: "presenting", currentSlide: 3, maxShownSlide: 3 });
+  const stub = env.PRESENTATION.getByName(id);
+
+  await stub.switchSlide(1, 3);
+
+  expect(await stub.getProgress()).toMatchObject({ currentSlide: 1, maxShownSlide: 3 });
+});
+
+test("現在のスライドと同じ番号でも保存して配る", async () => {
+  const { id, stub, presenter, screen, join } = await setUp();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 2, maxShownSlide: 2 });
+
+  const result = await stub.switchSlide(2, 3);
+
+  expect(result.ok).toBe(true);
+  for (const connection of [presenter, screen, join]) {
+    expect(await connection.next()).toEqual({ type: "current_slide_changed", currentSlide: 2 });
+    connection.ws.close(1000);
+  }
+});
+
+test.each([
+  { name: "準備中", progress: undefined },
+  { name: "終了", progress: { state: "ended", currentSlide: 2, maxShownSlide: 2 } as const },
+])(
+  "$name の発表で switchSlide を呼ぶと invalid_state を返して保存も配信もしない",
+  async ({ progress }) => {
+    const { id, stub, presenter, screen, join } = await setUp();
+    if (progress) await saveTestProgress(id, progress);
+    const before = await stub.getProgress();
+
+    const result = await stub.switchSlide(1, 3);
+
+    expect(result).toEqual({ ok: false, error: "invalid_state" });
+    expect(await stub.getProgress()).toEqual(before);
+    await stub.broadcast(message);
+    expect(await presenter.next()).toEqual(message);
+    for (const connection of [presenter, screen, join]) connection.ws.close(1000);
+  },
+);
+
+test("スライドの枚数を超える番号で switchSlide を呼ぶと slide_not_found を返して保存も配信もしない", async () => {
+  const { id, stub, presenter, screen, join } = await setUp();
+  await saveTestProgress(id, { state: "presenting", currentSlide: 1, maxShownSlide: 1 });
+  const before = await stub.getProgress();
+
+  const result = await stub.switchSlide(4, 3);
+
+  expect(result).toEqual({ ok: false, error: "slide_not_found" });
+  expect(await stub.getProgress()).toEqual(before);
+  await stub.broadcast(message);
+  expect(await presenter.next()).toEqual(message);
+  for (const connection of [presenter, screen, join]) connection.ws.close(1000);
+});
