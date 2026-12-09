@@ -1,6 +1,6 @@
 import type { ConnectionStatus } from "./connection";
 
-// デザインが決まるまでの仮の見た目
+// TODO: デザインが決まるまでの仮の見た目
 export function ConnectionLostNotice({ status }: { status: ConnectionStatus }) {
   if (status !== "reconnecting") return null;
   return (
