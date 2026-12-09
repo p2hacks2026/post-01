@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PresenterPresenterTokenRouteImport } from './routes/presenter.$presenterToken'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PresenterPresenterTokenRoute = PresenterPresenterTokenRouteImport.update({
+  id: '/presenter/$presenterToken',
+  path: '/presenter/$presenterToken',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/presenter/$presenterToken': typeof PresenterPresenterTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/presenter/$presenterToken': typeof PresenterPresenterTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/presenter/$presenterToken': typeof PresenterPresenterTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/presenter/$presenterToken'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/presenter/$presenterToken'
+  id: '__root__' | '/' | '/presenter/$presenterToken'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PresenterPresenterTokenRoute: typeof PresenterPresenterTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/presenter/$presenterToken': {
+      id: '/presenter/$presenterToken'
+      path: '/presenter/$presenterToken'
+      fullPath: '/presenter/$presenterToken'
+      preLoaderRoute: typeof PresenterPresenterTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PresenterPresenterTokenRoute: PresenterPresenterTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
