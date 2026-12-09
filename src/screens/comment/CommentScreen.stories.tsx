@@ -1,7 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState, type ComponentProps } from "react";
 import { fireEvent, fn, userEvent, within } from "storybook/test";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
@@ -13,8 +12,7 @@ const meta = {
     slideNumber: 1,
     slideImageUrl,
     exclamations: [],
-    submission: "idle",
-    onSubmit: fn(),
+    onSubmit: fn(async () => {}),
     onInputOpenChange: fn(),
   },
 } satisfies Meta<typeof CommentScreen>;
@@ -100,23 +98,6 @@ export const Overlapping: Story = {
   },
 };
 
-function SubmissionDemo(
-  props: ComponentProps<typeof CommentScreen> & { result: "sending" | "failed" },
-) {
-  const { result, ...screenProps } = props;
-  const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
-  return (
-    <CommentScreen
-      {...screenProps}
-      submission={submission}
-      onSubmit={(exclamation) => {
-        screenProps.onSubmit(exclamation);
-        setSubmission(result);
-      }}
-    />
-  );
-}
-
 async function sendText(canvasElement: HTMLElement) {
   const input = await openInputAt(canvasElement, 0.5, 0.4);
   fireEvent.change(input, { target: { value: "この視点はなかった！" } });
@@ -124,14 +105,14 @@ async function sendText(canvasElement: HTMLElement) {
 }
 
 export const Sending: Story = {
-  render: (args) => <SubmissionDemo {...args} result="sending" />,
+  args: { onSubmit: fn(() => new Promise<void>(() => {})) },
   play: async ({ canvasElement }) => {
     await sendText(canvasElement);
   },
 };
 
 export const Failed: Story = {
-  render: (args) => <SubmissionDemo {...args} result="failed" />,
+  args: { onSubmit: fn(() => Promise.reject(new Error("送信に失敗した"))) },
   play: async ({ canvasElement }) => {
     await sendText(canvasElement);
   },

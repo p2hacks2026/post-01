@@ -24,10 +24,10 @@ type CommentScreenProps = {
   slideImageUrl: string;
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: Exclamation[];
-  // sending から idle に変わると、送信に成功したものとして入力の枠を閉じる
-  submission: "idle" | "sending" | "failed";
-  onSubmit: (exclamation: Omit<NewExclamation, "username">) => void;
-  // 入力の枠が出ている間は、呼び出し側がスライドを切り替えないようにする
+  // 解決すると送信に成功したものとして入力の枠を閉じ、拒否すると枠に失敗を出す
+  onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
+  // 入力の枠が出ている間は、呼び出し側がスライドを切り替えないようにする。
+  // 枠が出たまま CommentScreen を外したときは false を呼ばないので、外した側が閉じたものとして扱う
   onInputOpenChange: (open: boolean) => void;
 };
 
@@ -35,7 +35,6 @@ export function CommentScreen({
   slideNumber,
   slideImageUrl,
   exclamations,
-  submission,
   onSubmit,
   onInputOpenChange,
 }: CommentScreenProps) {
@@ -44,30 +43,17 @@ export function CommentScreen({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
-  const [previousSubmission, setPreviousSubmission] = useState(submission);
+  const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
   const [previousSlideNumber, setPreviousSlideNumber] = useState(slideNumber);
   const slideRef = useRef<HTMLDivElement>(null);
   const sending = submission === "sending";
-  const inputOpen = draft !== null;
   const selectedKind = getExclamationKind(selectedKindId);
-
-  useEffect(() => {
-    onInputOpenChange(inputOpen);
-  }, [inputOpen, onInputOpenChange]);
 
   useEffect(() => {
     if (ownBubble === null) return;
     const timer = setTimeout(() => setOwnBubble(null), OWN_BUBBLE_MILLISECONDS);
     return () => clearTimeout(timer);
   }, [ownBubble]);
-
-  if (previousSubmission !== submission) {
-    setPreviousSubmission(submission);
-    if (previousSubmission === "sending" && submission === "idle") {
-      setOwnBubble(draft && { position: draft.position, kind: selectedKindId, text: draft.text });
-      setDraft(null);
-    }
-  }
 
   if (previousSlideNumber !== slideNumber) {
     setPreviousSlideNumber(slideNumber);
@@ -76,32 +62,51 @@ export function CommentScreen({
     setOwnBubble(null);
   }
 
+  function openDraft(position: Position) {
+    setDraft({ position, text: "" });
+    onInputOpenChange(true);
+  }
+
+  function closeDraft() {
+    setDraft(null);
+    setSubmission("idle");
+    onInputOpenChange(false);
+  }
+
   function handleBackgroundClick(event: MouseEvent) {
     if (sending) return;
     if (pinnedId !== null) return setPinnedId(null);
-    if (draft !== null) return setDraft(null);
+    if (draft !== null) return closeDraft();
     const point = { x: event.clientX, y: event.clientY };
     const slide = slideRef.current!.getBoundingClientRect();
-    if (isInSlide(point, slide)) setDraft({ position: toSlideRatio(point, slide), text: "" });
+    if (isInSlide(point, slide)) openDraft(toSlideRatio(point, slide));
   }
 
   function pressExclamation(id: string) {
     if (sending) return;
     if (draft !== null) {
-      setDraft(null);
+      closeDraft();
     } else {
       setPinnedId(id);
     }
   }
 
-  function submit() {
+  async function submit() {
     if (draft === null) return;
-    onSubmit({
-      slideNumber,
-      position: draft.position,
-      kind: selectedKindId,
-      ...(draft.text === "" ? {} : { text: draft.text }),
-    });
+    setSubmission("sending");
+    try {
+      await onSubmit({
+        slideNumber,
+        position: draft.position,
+        kind: selectedKindId,
+        ...(draft.text === "" ? {} : { text: draft.text }),
+      });
+    } catch {
+      setSubmission("failed");
+      return;
+    }
+    setOwnBubble({ position: draft.position, kind: selectedKindId, text: draft.text });
+    closeDraft();
   }
 
   return (
@@ -114,7 +119,11 @@ export function CommentScreen({
         onClick={handleBackgroundClick}
         className="absolute inset-0 cursor-default"
       />
-      <div ref={slideRef} className="pointer-events-none relative aspect-video w-full max-w-250">
+      {/* 低い画面でも種類のバーまで収まるよう、高さからも幅の上限を決める。346px は上下の余白（117px と 96px）、バーとの間（55px）、KindBar の高さ（78px）の合計 */}
+      <div
+        ref={slideRef}
+        className="pointer-events-none relative aspect-video w-full max-w-[min(1000px,calc((100dvh-346px)*16/9))]"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute bottom-full left-0 mb-20 h-[562px] w-full bg-linear-to-b from-dark-peek/0 from-[80.769%] to-dark-peek"
