@@ -1,6 +1,8 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import type { Exclamation } from "@shared/exclamation";
 import type { Db } from "./db";
+import { insertExclamation, newExclamationId } from "./db/exclamations";
 import { completeSlides, createPresentation, newPresentationId } from "./db/presentations";
 import type { Progress } from "./durable-objects/presentation";
 
@@ -10,7 +12,7 @@ export async function createTestPresentation(
 ) {
   const created = await createPresentation(db, {
     id: newPresentationId(),
-    pdfFilename: "slides.pdf",
+    presentationName: "slides",
     pageCount,
   });
   if (slidesCompleted) await completeSlides(db, created.id);
@@ -21,4 +23,23 @@ export function saveTestProgress(id: string, value: Partial<Progress>) {
   return runInDurableObject(env.PRESENTATION.getByName(id), (_, state) => {
     state.storage.sql.exec("INSERT INTO progress (id, value) VALUES (1, ?)", JSON.stringify(value));
   });
+}
+
+export async function saveTestExclamation(
+  db: Db,
+  presentationId: string,
+  value: Partial<Exclamation> = {},
+): Promise<Exclamation> {
+  const exclamation: Exclamation = {
+    id: newExclamationId(),
+    slideNumber: 1,
+    position: { x: 0.5, y: 0.5 },
+    kind: "wa",
+    text: null,
+    username: null,
+    sentAt: Date.now(),
+    ...value,
+  };
+  await insertExclamation(db, presentationId, exclamation);
+  return exclamation;
 }

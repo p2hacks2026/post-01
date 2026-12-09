@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import * as z from "zod";
 import { apiError } from "@shared/api-error";
-import type { ExclamationList } from "@shared/exclamation";
 import type {
   PresentationProgress,
   PresenterPresentation,
@@ -10,12 +9,14 @@ import type {
 } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { withConnectionKind } from "../durable-objects/presentation";
+import { exclamationList } from "../exclamation-list";
 import { createDb } from "../db";
 import {
   completeSlides,
   findPresentationByPresenterToken,
   findPresentationForImportByPresenterToken,
   findPresentationWithScriptsByPresenterToken,
+  saveNames,
   saveScript,
 } from "../db/presentations";
 import { hasAllSlideImages, slideImageKey, slideImageUrls } from "../slides";
@@ -47,6 +48,7 @@ const slideImagesParam = validator("param", (value, c) => {
 
 const currentSlideSchema = z.object({ slideNumber: z.int().min(1) });
 const scriptSchema = z.object({ script: z.string() });
+const namesSchema = z.object({ presentationName: z.string().min(1), presenterName: z.string() });
 
 export const presenter = new Hono<{ Bindings: Env }>()
   .get("/:presenterToken", async (c) => {
@@ -55,13 +57,18 @@ export const presenter = new Hono<{ Bindings: Env }>()
       c.req.param("presenterToken"),
     );
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const { joinCode, pdfFilename, pageCount, scripts } = found;
-    const { state, currentSlide } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    const { joinCode, presentationName, presenterName, pageCount, scripts } = found;
+    const { state, currentSlide, startedAt, endedAt } = await c.env.PRESENTATION.getByName(
+      found.id,
+    ).getProgress();
     const body: PresenterPresentation = {
       state,
       currentSlide,
+      startedAt,
+      endedAt,
       joinCode,
-      pdfFilename,
+      presentationName,
+      presenterName,
       slides: slideImageUrls(joinCode, pageCount).map((slide, index) => ({
         ...slide,
         script: scripts[index + 1] ?? "",
@@ -107,6 +114,14 @@ export const presenter = new Hono<{ Bindings: Env }>()
     if (state !== "preparing") return c.json(apiError("invalid_state"), 409);
     if (slideNumber > found.pageCount) return c.json(apiError("slide_not_found"), 404);
     await saveScript(createDb(c.env.DB), found.id, slideNumber, c.req.valid("json").script);
+    return c.body(null, 204);
+  })
+  .put("/:presenterToken/names", jsonInput(namesSchema), async (c) => {
+    const found = await find(c.env.DB, c.req.param("presenterToken"));
+    if (!found) return c.json(apiError("presentation_not_found"), 404);
+    const { state } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    if (state !== "preparing") return c.json(apiError("invalid_state"), 409);
+    await saveNames(createDb(c.env.DB), found.id, c.req.valid("json"));
     return c.body(null, 204);
   })
   .put(
@@ -161,28 +176,29 @@ export const presenter = new Hono<{ Bindings: Env }>()
   .get("/:presenterToken/exclamations", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const body: ExclamationList = { exclamations: [], timeOrigin: null };
-    return c.json(body, 200);
+    return c.json(await exclamationList(c.env, found.id), 200);
   })
   .get("/:presenterToken/timer", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const body: PresenterTimer = { timerStartedAt: null };
+    const { timerStartedAt } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    const body: PresenterTimer = { timerStartedAt };
     return c.json(body, 200);
   })
   .post("/:presenterToken/timer/start", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("presenting");
-    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
-    const body: PresenterTimer = { timerStartedAt: Date.now() };
+    const now = Date.now();
+    const result = await c.env.PRESENTATION.getByName(found.id).startTimer(now);
+    if (!result.ok) return c.json(apiError(result.error), 409);
+    const body: PresenterTimer = { timerStartedAt: now };
     return c.json(body, 200);
   })
   .post("/:presenterToken/timer/reset", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("presenting");
-    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
+    const result = await c.env.PRESENTATION.getByName(found.id).resetTimer();
+    if (!result.ok) return c.json(apiError(result.error), 409);
     const body: PresenterTimer = { timerStartedAt: null };
     return c.json(body, 200);
   })
