@@ -26,7 +26,7 @@
 
 - 仕様書の「[状態と遷移](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=102-2)」と「[コメント画面](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=135-2)」では、聴取者の画面は発表者がまだ出していないスライドを出さない。「！」のスライド番号は、入力の枠を出したときのスライドの番号である。仕様どおりに動く画面は、`maxShownSlide` を超える番号を送らないと判断した
 - `maxShownSlide` は、発表中かどうかを確かめるために呼ぶ `getProgress` の戻り値に入っている。確かめるために Durable Object の呼び出しも D1 の問い合わせも増えない
-- スライドを切り替える操作は、切り替える先がスライドの枚数以下であることを確かめてから `maxShownSlide` を書く（[データの置き場所と構造](../data.md) の「値を変える操作」）。そのため `maxShownSlide` はスライドの枚数を超えず、`maxShownSlide` で確かめればスライドの枚数を超える番号も受け付けないと判断した。スライドを切り替える操作はまだ作っていないので、確かめていない
+- スライドを切り替える操作（`switchSlide`）は、切り替える先がスライドの枚数以下であることを確かめてから `maxShownSlide` を書く（[データの置き場所と構造](../data.md) の「値を変える操作」）。そのため `maxShownSlide` はスライドの枚数を超えず、`maxShownSlide` で確かめればスライドの枚数を超える番号も受け付けないと判断した
 - Durable Object の値を変えるメソッドは D1 を読み書きしない（[044](044-store-values-that-change-during-presentation-in-durable-object.md)）。確かめることと D1 への保存を Durable Object の中で続けて行うことはできない。終了と重なる場面は終了の操作の直前に限られ、起きても終了の直前に送った「！」が残るだけだと判断した。重なる場面は試していない
 - 仕様書の「[！](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=102-148)」では、「！」は発表者ツール画面、発表画面に映る画面、コメント画面に届く。`broadcast` は種類を渡さなければすべての接続に送る
 - 発表中の発表に送った「！」が3種類の接続に届くことと、応答と同じ「！」が届くことを、テストで確かめた。`maxShownSlide` ちょうどの番号は受け付け、1つ超えた番号は404になることも、テストで確かめた
