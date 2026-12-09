@@ -125,7 +125,9 @@ function WordCloud({ words }: { words: readonly HtmlExportWord[] }) {
       {/* TODO: フレームは言葉を散らして置いている。ファイルの中で位置を決める方法が決まるまで、中央に寄せて折り返す */}
       <div className="cloud-words">
         {words.map((word, index) => (
-          // 省略した言葉は同じ文字列になることがあるので、並び順を key にする
+          // 省略した言葉は同じ文字列になることがあるので、並び順を key にする。
+          // renderToStaticMarkup で1回出力するだけで並び替えないので、添字でも困らない
+          // oxlint-disable-next-line react/no-array-index-key
           <span key={index} style={{ fontSize: `${word.fontSize}px`, color: word.color }}>
             {word.label}
           </span>
@@ -220,6 +222,8 @@ function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
             <WordCloud words={input.words} />
           </div>
           {input.slides.map((slide, index) => (
+            // スライドには ID がない。renderToStaticMarkup で1回出力するだけで並び替えないので、添字でも困らない
+            // oxlint-disable-next-line react/no-array-index-key
             <section key={index} className="slide" aria-label={`スライド ${index + 1}`}>
               <div className="slide-frame">
                 <div className="slide-canvas">
