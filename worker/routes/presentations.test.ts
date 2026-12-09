@@ -1,20 +1,27 @@
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import { PDF_MAX_BYTES } from "@shared/limits";
 import type { CreatedPresentation } from "@shared/presentation";
+import app from "../index";
 
-function create(pdf?: File) {
-  const body = new FormData();
-  if (pdf) body.set("pdf", pdf);
-  return exports.default.fetch("http://example.com/api/presentations", { method: "POST", body });
-}
+type Input = { bytes?: number; type?: string; filename?: string; pageCount?: string };
 
-function pdfOf(bytes: number) {
-  return new File([new Uint8Array(bytes)], "slides.pdf", { type: "application/pdf" });
+function create({
+  bytes = 1,
+  type = "application/pdf",
+  filename = "slides.pdf",
+  pageCount = "1",
+}: Input = {}) {
+  const query = new URLSearchParams({ filename, pageCount });
+  return exports.default.fetch(`http://example.com/api/presentations?${query}`, {
+    method: "POST",
+    headers: { "Content-Type": type },
+    body: new Uint8Array(bytes),
+  });
 }
 
 test("上限ちょうどの PDF を送ったとき201で発表者用の文字列と参加リンクの文字列を返す", async () => {
-  const res = await create(pdfOf(PDF_MAX_BYTES));
+  const res = await create({ bytes: PDF_MAX_BYTES });
 
   expect(res.status).toBe(201);
   expect(await res.json()).toEqual({
@@ -24,28 +31,53 @@ test("上限ちょうどの PDF を送ったとき201で発表者用の文字列
 });
 
 test("上限を1バイト超えた PDF を送ったとき413で file_too_large を返す", async () => {
-  const res = await create(pdfOf(PDF_MAX_BYTES + 1));
+  const res = await create({ bytes: PDF_MAX_BYTES + 1 });
 
   expect(res.status).toBe(413);
   expect(await res.json()).toEqual({ error: "file_too_large" });
 });
 
 test("PDF でないファイルを送ったとき415で unsupported_file_type を返す", async () => {
-  const res = await create(new File(["hello"], "slides.txt", { type: "text/plain" }));
+  const res = await create({ type: "text/plain" });
 
   expect(res.status).toBe(415);
   expect(await res.json()).toEqual({ error: "unsupported_file_type" });
 });
 
-test("ファイルを送らなかったとき400で invalid_input を返す", async () => {
-  const res = await create();
+test("本文が空のとき400で invalid_input を返す", async () => {
+  const res = await create({ bytes: 0 });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("Content-Length がないとき400で invalid_input を返す", async () => {
+  const res = await app.request(
+    "/api/presentations?filename=slides.pdf&pageCount=1",
+    { method: "POST", headers: { "Content-Type": "application/pdf" }, body: new Uint8Array(1) },
+    env,
+  );
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("ファイル名が空のとき400で invalid_input を返す", async () => {
+  const res = await create({ filename: "" });
+
+  expect(res.status).toBe(400);
+  expect(await res.json()).toEqual({ error: "invalid_input" });
+});
+
+test("ページ数が0のとき400で invalid_input を返す", async () => {
+  const res = await create({ pageCount: "0" });
 
   expect(res.status).toBe(400);
   expect(await res.json()).toEqual({ error: "invalid_input" });
 });
 
 test("作った発表の文字列で3種類の URL のどれからも発表を引けて WebSocket をつなげる", async () => {
-  const res = await create(pdfOf(1));
+  const res = await create();
   const { presenterToken, joinCode } = (await res.json()) as CreatedPresentation;
   const upgrade = { headers: { Upgrade: "websocket" } };
 

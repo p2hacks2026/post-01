@@ -11,7 +11,7 @@ import type {
 import { createDb } from "../db";
 import { findPresentationByPresenterToken } from "../db/presentations";
 import { stubPresentation, type StubPresentation } from "../stub";
-import { jsonInput, pdfForm, slideImagesForm } from "../validators";
+import { jsonInput, pdfUpload, slideImagesForm } from "../validators";
 
 const slideParamSchema = z.object({
   presenterToken: z.string(),
@@ -86,7 +86,7 @@ export const presenter = new Hono<{ Bindings: Env }>()
     if (slideNumber > presentation.slides.length) return c.json(apiError("slide_not_found"), 404);
     return c.body(null, 204);
   })
-  .put("/:presenterToken/pdf", pdfForm, async (c) => {
+  .put("/:presenterToken/pdf", pdfUpload, async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
     const presentation = stubPresentation();
