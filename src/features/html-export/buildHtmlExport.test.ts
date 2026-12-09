@@ -1,0 +1,147 @@
+import { EXCLAMATION_KIND_IDS } from "@shared/exclamation-kinds";
+import { expect, test } from "vitest";
+import {
+  buildHtmlExport,
+  type HtmlExportExclamation,
+  type HtmlExportInput,
+} from "./buildHtmlExport";
+
+const ICON = "data:image/svg+xml;base64,PHN2Zy8+";
+const SLIDE_IMAGE = "data:image/webp;base64,AAAA";
+
+function exclamation(overrides: Partial<HtmlExportExclamation> = {}): HtmlExportExclamation {
+  return {
+    id: "e1",
+    slideNumber: 1,
+    position: { x: 0.25, y: 0.5 },
+    kind: "wa",
+    text: "おもしろい",
+    username: "びっくりくん",
+    sentAt: 0,
+    time: "00:12",
+    ...overrides,
+  };
+}
+
+function input(overrides: Partial<HtmlExportInput> = {}): HtmlExportInput {
+  return {
+    title: "発表",
+    presentationName: "P2HACKS2026",
+    presenterName: "FUtureNova",
+    startedAt: new Date(2026, 11, 13, 12, 45).getTime(),
+    endedAt: new Date(2026, 11, 13, 12, 52).getTime(),
+    slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] }],
+    words: [{ label: "おもしろい", fontSize: 64, color: "#ff2d42" }],
+    kindIconDataUrls: Object.fromEntries(
+      EXCLAMATION_KIND_IDS.map((id) => [id, ICON]),
+    ) as HtmlExportInput["kindIconDataUrls"],
+    ...overrides,
+  };
+}
+
+// 一覧の行1つ分の HTML
+function rowsOf(html: string): string[] {
+  return html.match(/<button type="button" class="row"[\s\S]*?<\/button>/g) ?? [];
+}
+
+test("ファイルの外を指す URL を含まない", () => {
+  const html = buildHtmlExport(input());
+  // 属性の中の " は &quot; になる
+  const urls = [
+    ...html.matchAll(/(?:src|href)="([^"]*)"/g),
+    ...html.matchAll(/url\((?:&quot;|")?([^)]*)\)/g),
+  ].map((match) => match[1]);
+  // スライドの画像1枚と、種類のアイコン6個
+  expect(urls).toHaveLength(7);
+  expect(urls.every((url) => url?.startsWith("data:"))).toBe(true);
+  expect(html).not.toMatch(/@import|<link|<script[^>]*\ssrc=/);
+});
+
+test("文章とユーザーネームの <script> は、タグにならず文字として出る", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          exclamations: [
+            exclamation({
+              text: "<script>alert(1)</script>",
+              username: '"><img src=x onerror=alert(1)>',
+            }),
+          ],
+        },
+      ],
+      words: [{ label: "<script>alert(1)</script>", fontSize: 20, color: "#ff2d42" }],
+    }),
+  );
+  // ファイルに入れた動きのスクリプトだけが <script> になる
+  expect(html.match(/<script/g)).toHaveLength(1);
+  expect(html).not.toContain("<img src=x");
+  expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  expect(html).toContain("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;");
+});
+
+test("「！」が1件もないスライドも、まとまりと空の一覧を出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        { imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] },
+        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+      ],
+    }),
+  );
+  expect(html).toContain('aria-label="スライド 2"');
+  expect(html).toContain('src="data:image/webp;base64,BBBB"');
+  expect(html).toContain('<ol class="rows"></ol>');
+});
+
+test("文章のない「！」は、一覧の行に名前と時間だけを出し、吹き出しはアイコンだけにする", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ text: null })] }],
+    }),
+  );
+  const [row] = rowsOf(html);
+  expect(row).toContain("びっくりくん");
+  expect(row).toContain("00:12");
+  expect(row).not.toContain('class="row-body"');
+  expect(html).not.toContain('class="callout-text"');
+});
+
+test("ユーザーネームのない「！」は、匿名と出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ username: null })] }],
+    }),
+  );
+  expect(rowsOf(html)[0]).toContain("匿名");
+});
+
+test("「！の個数」は、すべてのスライドの「！」を種類ごとに数え、0件の種類も出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          exclamations: [exclamation({ id: "a" }), exclamation({ id: "b", kind: "atsui" })],
+        },
+        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [exclamation({ id: "c" })] },
+      ],
+    }),
+  );
+  const counts = [
+    ...html.matchAll(/class="count-number">(\d+)<\/span><span class="count-name">([^<]+)</g),
+  ].map((match) => `${match[2]}${match[1]}`);
+  expect(counts).toEqual([
+    "ワァ！2",
+    "アツイ！1",
+    "オモシロイ！0",
+    "ナルホド！0",
+    "ナイチャウ！0",
+    "キニナル！0",
+  ]);
+});
+
+test("日付と時間は、開始の日付と開始から終了までの時刻を出す", () => {
+  expect(buildHtmlExport(input())).toContain("12月13日 12:45~12:52");
+});
