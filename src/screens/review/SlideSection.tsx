@@ -64,7 +64,9 @@ export function SlideSection({
       aria-label={`スライド ${slideNumber}`}
       className="flex scroll-mt-10 items-start gap-5"
     >
-      <div className="relative min-w-0 flex-1 border border-dark-slide-border">
+      {/* sticky の止まる範囲は親の section の中なので、「！」の一覧が終わると次のまとまりと入れ替わる。
+          top はスクロールする場所の上の余白から数えるので、0 で余白のすぐ下に止まる */}
+      <div className="sticky top-0 min-w-0 flex-1 border border-dark-slide-border">
         <img
           src={slide.imageUrl}
           alt={`スライド ${slideNumber}`}
