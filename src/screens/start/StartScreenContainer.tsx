@@ -2,8 +2,8 @@ import { useState } from "react";
 import { readJoinRecord, saveJoinRecord } from "./join-record";
 import { StartScreen } from "./StartScreen";
 
-// 終了した発表はルートが閲覧専用のコメント画面を出すので、state に終了は来ない
-// TODO: 参加リンクのルートに組み込み、サーバーから取った発表の状態を渡す
+// state は参加リンクの画面を切り替える部分（JoinSwitch）が、発表を引いた応答と WebSocket のメッセージから渡す。
+// 終了した発表はそこで閲覧専用のコメント画面を出すので、state に終了は来ない
 export function StartScreenContainer({
   joinCode,
   state,
@@ -29,7 +29,7 @@ export function StartScreenContainer({
   return <CommentScreenPlaceholder username={record.username} />;
 }
 
-// TODO: コメント画面に差し替える
+// TODO: #93 でコメント画面のコンテナーに差し替え、参加コードとユーザーネームを渡す
 function CommentScreenPlaceholder({ username }: { username: string }) {
   return (
     <main className="min-h-dvh bg-light-bg p-4 text-light-text">

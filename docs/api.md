@@ -37,7 +37,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 仮の値を返すルート
 
-発表を引く3つのルートは D1 と Durable Object から読んだ値を返し、スライドを切り替えるルートは Durable Object の値を書き換える。「！」を送るルートは、D1 に保存した「！」を返す。そのほかのルートには、仮の値を返すものがある。仮の値を返すルートでも、入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
+発表を引く3つのルートは D1 と Durable Object から読んだ値を返し、開始、終了、スライドを切り替えるルートは Durable Object の値を書き換える。「！」を送るルートは、D1 に保存した「！」を返す。そのほかのルートには、仮の値を返すものがある。仮の値を返すルートでも、入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
 
 ## ルートの一覧
 
@@ -70,6 +70,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
 - 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
+- 発表中の発表への開始と、終了した発表への終了も、409と `invalid_state` を返す。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる（[062](adr/062-reject-repeated-start-and-end-with-invalid-state.md)）
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、画像の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
 - 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）
@@ -217,7 +218,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_added` は3種類すべての接続に送る。送った本人の画面にも、応答と同じ ID の「！」が届く。
 
-いまの Durable Object が送るのは、つないだ直後の `snapshot`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added` である。ほかのメッセージは型を定義しただけで、まだ送っていない。
+いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added` である。ほかのメッセージは型を定義しただけで、まだ送っていない。
 
 ### 画面からつなぐ
 
