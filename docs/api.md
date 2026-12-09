@@ -47,7 +47,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 仮の値を返すルート
 
-発表を引く3つのルートは D1 と Durable Object から読んだ値を返し、開始、終了、スライドを切り替えるルートは Durable Object の値を書き換える。「！」を送るルートは、D1 に保存した「！」を返す。そのほかのルートには、仮の値を返すものがある。仮の値を返すルートでも、入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
+発表を引く3つのルートと経過時間の状態を取るルートは D1 と Durable Object から読んだ値を返し、開始、終了、スライドの切り替え、経過時間を始める操作と0:00に戻す操作のルートは Durable Object の値を書き換える。「！」を送るルートは、D1 に保存した「！」を返す。そのほかのルートには、仮の値を返すものがある。仮の値を返すルートでも、入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
 
 ## ルートの一覧
 
@@ -90,6 +90,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 画像は `File.type` が `image/webp` で、先頭の4バイトが `RIFF`、8バイト目からの4バイトが `WEBP` のものだけを受け付ける
 - 完了は、R2 に全ページの一覧用と表示用の画像があるときだけ受け付ける。1枚でもないときは409と `invalid_state` を返す。すでに完了した発表には、何もせずに204を返す
 - 経過時間を始める操作と0:00に戻す操作を受け付けるのは、発表中の発表だけである
+- 経過時間が動いているときの始める操作も、409と `invalid_state` を返す。止まっているときの0:00に戻す操作は成功し、`timer_changed` を配る（[066](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)）
+- `GET …/timer` は発表の状態を確かめず、保存してある値を返す。終了したあとは最後に始めた時刻が返る
 - 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
 
 ### 表示用
@@ -234,9 +236,11 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 経過時間の表示は、`GET /api/presenter/:presenterToken/timer` の応答と `timer_changed` で変える。経過時間を始める操作と0:00に戻す操作の応答は、成否を画面に出すことにだけ使う（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。
 
+`timer_changed` は発表者用 URL の接続にだけ送る（[066](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)）。
+
 `exclamation_added` は3種類すべての接続に送る。送った本人の画面にも、応答と同じ ID の「！」が届く。
 
-いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added` である。ほかのメッセージは型を定義しただけで、まだ送っていない。
+いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、経過時間を始めたときと0:00に戻したときの `timer_changed` である。
 
 ### 画面からつなぐ
 

@@ -31,7 +31,6 @@ flowchart LR
 | 部分 | 状況 |
 | --- | --- |
 | D1 の `exclamations` の表 | 表はある。書く処理はある。読む処理は、まだない（#54） |
-| Durable Object の値を変えるメソッド | 開始、終了、スライドを切り替えるメソッドはある。経過時間のメソッドは、まだない（#69） |
 
 ## D1
 
@@ -143,8 +142,11 @@ CREATE TABLE IF NOT EXISTS progress (
 | 開始する | 準備中である | `state`、`currentSlide`（1にする）、`maxShownSlide`（1にする）、`startedAt` | `state_changed` |
 | 終了する | 発表中である | `state`、`endedAt` | `state_changed` |
 | スライドを切り替える | 発表中で、切り替える先がスライドの枚数以下である | `currentSlide`、`maxShownSlide` | `current_slide_changed` |
-| 経過時間を始める | 発表中である | `timerStartedAt` | `timer_changed` |
-| 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | `timer_changed` |
+| 経過時間を始める | 発表中で、経過時間が止まっている | `timerStartedAt` | `timer_changed`（発表者用 URL の接続にだけ） |
+| 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | `timer_changed`（発表者用 URL の接続にだけ） |
+
+- 経過時間を始めた時刻は、ルートが1回だけ作ってメソッドに渡し、応答にも同じ値を使う（[066](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)）
+- 終了しても `timerStartedAt` は消さない
 
 「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。
 
@@ -328,3 +330,4 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
 - [発表中の発表への開始と、終了した発表への終了は、409と `invalid_state` で断る](adr/062-reject-repeated-start-and-end-with-invalid-state.md)
 - [スライドの画像は1枚ずつフォームで受け取り、全ページがそろうまで発表を引けないようにする](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)
+- [動いている経過時間を始める操作は409で断り、`timer_changed` は発表者用 URL の接続にだけ配る](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)
