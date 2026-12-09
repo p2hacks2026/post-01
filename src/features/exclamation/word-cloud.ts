@@ -15,6 +15,8 @@ export type CloudWord = {
 type Tally = {
   text: string;
   count: number;
+  // 最後に届いた「！」が、届いた順で何番目か
+  lastOrder: number;
   kinds: Map<ExclamationKindId, { count: number; lastOrder: number }>;
 };
 
@@ -56,24 +58,26 @@ export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
     const key = normalize(text);
     let tally = tallies.get(key);
     if (!tally) {
-      tally = { text, count: 0, kinds: new Map() };
+      tally = { text, count: 0, lastOrder: order, kinds: new Map() };
       tallies.set(key, tally);
     }
     tally.count += 1;
+    tally.lastOrder = order;
     const kind = tally.kinds.get(exclamation.kind) ?? { count: 0, lastOrder: order };
     tally.kinds.set(exclamation.kind, { count: kind.count + 1, lastOrder: order });
   });
 
-  // Map は最初に届いた順を保つので、件数が同じ言葉は最初に届いた順に並ぶ
+  // 件数が同じ言葉は、最後の「！」が新しく届いた順に並べる。
+  // コメントが重ならないときも、新しいコメントが届くたびに出す言葉が入れ替わる
   return [...tallies.values()]
+    .toSorted((a, b) => b.count - a.count || b.lastOrder - a.lastOrder)
     .map(({ text, count, kinds }) => {
       const kind = topKind(kinds);
       return { text, count, kind, color: colorOf(kind) };
-    })
-    .toSorted((a, b) => b.count - a.count);
+    });
 }
 
-// ワードクラウドに出す言葉の数。件数の多い順に選ぶ
+// ワードクラウドに出す言葉の数。countWords の並びの先頭から選ぶ
 export const MAX_CLOUD_WORDS = 30;
 
 export const MIN_FONT_SIZE_PX = 20;
@@ -95,7 +99,7 @@ export function truncate(text: string, length: number): string {
   return `${chars.slice(0, length - 1).join("")}…`;
 }
 
-// words は countWords が返す件数の降順。先頭の30語を選び、件数を文字の大きさに直線で割り当てる。
+// words は countWords が返す並び。先頭の30語を選び、件数を文字の大きさに直線で割り当てる。
 // 件数がすべて同じときは d3-scale の決まりどおり、範囲の中央の大きさにする。
 export function sizeWords(
   words: readonly CloudWord[],
@@ -118,10 +122,10 @@ const SHRINK_STEP_PX = 4;
 // 一番大きい文字は、一番小さい文字の2倍までしか小さくしない。件数の差が大きさで見えるようにするため
 const MIN_SHRUNK_MAX_FONT_SIZE_PX = MIN_FONT_SIZE_PX * 2;
 
-// カードに入る大きさで言葉を置く。words は countWords が返す件数の降順。
+// カードに入る大きさで言葉を置く。words は countWords が返す並び。
 // place は渡された順に言葉を置き、置けない言葉が出たらそこで止めて、置けた言葉を返す。
 // 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ 40px まで小さくし、全部の言葉を同じ割合で縮める。
-// それでも入りきらないときは、件数の少ない言葉から出さないことにし、残った言葉で大きさを決め直す。
+// それでも入りきらないときは、words の後ろの言葉から出さないことにし、残った言葉で大きさを決め直す。
 // どちらの場合も大きさは件数で決まるので、件数の多い言葉が少ない言葉より小さくなることはない。
 export function fitWords<P>(
   words: readonly CloudWord[],

@@ -67,8 +67,8 @@ describe("countWords", () => {
   test("上付き数字と通常の数字を含む文章は別々の言葉として数える", () => {
     const words = countWords([exclamation("10²で合ってる"), exclamation("102で合ってる")]);
     expect(words.map((word) => [word.text, word.count])).toEqual([
-      ["10²で合ってる", 1],
       ["102で合ってる", 1],
+      ["10²で合ってる", 1],
     ]);
   });
 
@@ -119,6 +119,45 @@ describe("countWords", () => {
       ["たしかに", 2],
       ["いいね", 1],
     ]);
+  });
+
+  test("件数が同じ言葉は、新しく届いた順に並べる", () => {
+    const words = countWords([
+      exclamation("いいね"),
+      exclamation("すごい"),
+      exclamation("たしかに"),
+    ]);
+    expect(words.map((word) => word.text)).toEqual(["たしかに", "すごい", "いいね"]);
+  });
+
+  test("件数が同じ言葉の新しさを、最初の「！」ではなく最後の「！」で比べる", () => {
+    const words = countWords([
+      exclamation("すごい"),
+      exclamation("たしかに"),
+      exclamation("たしかに"),
+      exclamation("すごい"),
+    ]);
+    expect(words.map((word) => [word.text, word.count])).toEqual([
+      ["すごい", 2],
+      ["たしかに", 2],
+    ]);
+  });
+
+  test("件数が同じ言葉の新しさを、配列の順ではなく届いた時刻で比べる", () => {
+    const words = countWords([
+      exclamation("すごい", "wa", { sentAt: 2 }),
+      exclamation("たしかに", "wa", { sentAt: 1 }),
+    ]);
+    expect(words.map((word) => word.text)).toEqual(["すごい", "たしかに"]);
+  });
+
+  test("どれも違う文章が30件を超えて届いたとき、新しい30件が出す言葉に入る", () => {
+    const words = countWords(
+      Array.from({ length: MAX_CLOUD_WORDS + 10 }, (_, i) => exclamation(`コメント${i}`)),
+    );
+    const shown = sizeWords(words).map((word) => word.text);
+    expect(shown[0]).toBe("コメント39");
+    expect(shown.at(-1)).toBe("コメント10");
   });
 
   test("言葉の色を、付いた種類のうち一番多い種類の定義の色にする", () => {
@@ -228,6 +267,12 @@ describe("fitWords", () => {
     const shown = words.slice(0, 4);
     expect(placed.map((w) => w.text)).toEqual(shown.map((w) => w.text));
     expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(shown, 40).map((w) => w.fontSize));
+  });
+
+  test("件数が同じ言葉が入りきらないときは、words の後ろの言葉から出さない", () => {
+    const same = [word("あたらしい", 1), word("まんなか", 1), word("ふるい", 1)];
+    const placed = fitWords(same, placeWithin(300));
+    expect(placed.map((w) => w.text)).toEqual(["あたらしい", "まんなか"]);
   });
 
   test("件数の多い言葉を、件数の少ない言葉より小さくしない", () => {
