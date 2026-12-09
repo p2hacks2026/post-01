@@ -21,12 +21,13 @@ export function useElapsedTime(startedAt: number | null): string | null {
 
   useEffect(() => {
     if (startedAt === null) return;
+    const start = startedAt;
     let timeoutId: ReturnType<typeof setTimeout>;
     function tick() {
       const current = Date.now();
       setNow(current);
       // 秒が変わる瞬間に合わせて数える。一定の間隔で数えると、複数の画面で表示が最大 1 秒ずれる
-      timeoutId = setTimeout(tick, msUntilNextSecond(current - startedAt!));
+      timeoutId = setTimeout(tick, msUntilNextSecond(current - start));
     }
     tick();
     return () => clearTimeout(timeoutId);
