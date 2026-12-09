@@ -10,6 +10,9 @@ export type Slide = { thumbnailUrl: string; imageUrl: string };
 export type PresenterSlide = Slide & { script: string };
 
 export type PresenterPresentation = PresentationProgress & {
+  // 発表中になった時刻と終了した時刻。Unix 時刻のミリ秒で、その時点になるまでは null
+  startedAt: number | null;
+  endedAt: number | null;
   joinCode: string;
   pdfFilename: string;
   slides: PresenterSlide[];

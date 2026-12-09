@@ -80,6 +80,7 @@ test("値がまだ保存されていないとき getProgress は準備中の既�
     maxShownSlide: 0,
     startedAt: null,
     timerStartedAt: null,
+    endedAt: null,
   });
 });
 
@@ -93,6 +94,7 @@ test("保存した JSON にないキーを getProgress は既定値で補う", a
     maxShownSlide: 0,
     startedAt: null,
     timerStartedAt: null,
+    endedAt: null,
   });
 });
 
@@ -212,7 +214,7 @@ test("start で開始したあとにつないだ接続には発表中の snapsho
   ws.close(1000);
 });
 
-test("発表中の発表を end で終了すると状態だけを変えてすべての接続に state_changed が届く", async () => {
+test("発表中の発表を end で終了すると状態と終了した時刻だけを変えてすべての接続に state_changed が届く", async () => {
   const { id, stub, presenter, screen, join } = await setUp();
   const presenting = {
     state: "presenting",
@@ -220,13 +222,18 @@ test("発表中の発表を end で終了すると状態だけを変えてすべ
     maxShownSlide: 4,
     startedAt: 1,
     timerStartedAt: 2,
+    endedAt: null,
   } as const;
   await saveTestProgress(id, presenting);
+  const before = Date.now();
 
   const result = await stub.end();
 
   expect(result).toEqual({ ok: true, progress: { state: "ended", currentSlide: 3 } });
-  expect(await stub.getProgress()).toEqual({ ...presenting, state: "ended" });
+  const progress = await stub.getProgress();
+  expect(progress).toEqual({ ...presenting, state: "ended", endedAt: expect.any(Number) });
+  expect(progress.endedAt).toBeGreaterThanOrEqual(before);
+  expect(progress.endedAt).toBeLessThanOrEqual(Date.now());
   for (const connection of [presenter, screen, join]) {
     expect(await connection.next()).toEqual({
       type: "state_changed",
@@ -250,6 +257,7 @@ test.each([
     maxShownSlide: state === "preparing" ? 0 : 2,
     startedAt: state === "preparing" ? null : 1,
     timerStartedAt: null,
+    endedAt: state === "ended" ? 3 : null,
   };
   await saveTestProgress(id, saved);
 
@@ -341,6 +349,7 @@ const presenting = {
   maxShownSlide: 3,
   startedAt: 1,
   timerStartedAt: null,
+  endedAt: null,
 } as const;
 
 test("止まっている経過時間を startTimer で始めると時刻を保存して発表者の接続にだけ timer_changed が届く", async () => {
