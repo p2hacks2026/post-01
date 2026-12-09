@@ -64,10 +64,15 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `PUT …/slides/:slideNumber/images` | スライド1枚の画像を保存する | `multipart/form-data` の `thumbnail`（一覧用）と `image`（表示用）。どちらも `image/webp` のファイル | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state`、415 `unsupported_file_type` |
 | `PUT …/pdf` | PDF を入れ直す | `POST /api/presentations` と同じ | 200、`{ "slides": PresenterSlide[] }` | 400 `invalid_input`、409 `invalid_state`、413 `file_too_large`、415 `unsupported_file_type` |
 | `GET …/exclamations` | 「！」の一覧を返す | なし | 200、`ExclamationList` | |
+| `GET …/timer` | 経過時間の状態を取る | なし | 200、`PresenterTimer` | |
+| `POST …/timer/start` | 経過時間を始める | なし | 200、`PresenterTimer` | 409 `invalid_state` |
+| `POST …/timer/reset` | 経過時間を止めて0:00に戻す | なし | 200、`PresenterTimer` | 409 `invalid_state` |
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
 - 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
 - 台本の保存、画像の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
+- 経過時間を始める操作と0:00に戻す操作を受け付けるのは、発表中の発表だけである
+- 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
 
 ### 表示用
 
@@ -108,7 +113,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ## 応答と入力の型
 
-型は `shared/presentation.ts` と `shared/exclamation.ts` にある。
+型は `shared/presentation.ts`、`shared/exclamation.ts`、`shared/timer.ts` にある。
 
 ```ts
 type PresentationState = "preparing" | "presenting" | "ended";
@@ -149,6 +154,8 @@ type ExclamationList = {
   exclamations: Exclamation[];
   timeOrigin: number | null;
 };
+
+type PresenterTimer = { timerStartedAt: number | null };
 ```
 
 - 発表が準備中のあいだ、`currentSlide` は null である。終了のあとは最後に出していたスライドの番号になる
@@ -157,6 +164,8 @@ type ExclamationList = {
 - `shownSlides` は発表者が一度でも出したスライドの番号の一覧である
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である
 - `exclamations` は送信時刻の古い順に並ぶ
+- `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
+- 画面は端末の今の時刻から `timerStartedAt` を引いて経過時間を数える。端末の時計がサーバーとずれていると、その分だけ表示がずれる
 
 「！」を送るときの入力（`NewExclamation`）は、`shared/exclamation.ts` の `newExclamationSchema` で確かめる。
 
@@ -183,7 +192,8 @@ type ExclamationList = {
 - ルートは URL の文字列で D1 から発表を引き、発表ごとの Durable Object にリクエストを渡す。Durable Object が接続を受ける
 - 発表が見つからないときは、Durable Object を呼ばずに404と `presentation_not_found` を返す
 - `Upgrade: websocket` のヘッダーがないときは、426と `upgrade_required` を返す
-- 画面からサーバーへはメッセージを送らない。操作は HTTP のルートで送る（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
+- ルートは接続の種類（`presenter`、`screen`、`join`）を `X-Connection-Kind` ヘッダーに入れて、Durable Object に渡す。画面が送った同じ名前のヘッダーは上書きする（[049](adr/049-pass-connection-kind-in-header-and-keep-it-in-websocket-tags.md)）
+- 画面からサーバーへはメッセージを送らない。操作は HTTP のルートで送る（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。接続が切れていないかを確かめるメッセージも送らない（[048](adr/048-do-not-send-heartbeat-messages-over-websocket.md)）
 
 ### サーバーが送るメッセージ
 
@@ -191,10 +201,14 @@ type ExclamationList = {
 
 | `type` | ほかのキー | 送るとき |
 | --- | --- | --- |
-| `connected` | なし | つないだ直後。仮のメッセージである |
 | `snapshot` | `state`、`currentSlide` | つないだ直後。今の状態を送る |
 | `state_changed` | `state`、`currentSlide` | 発表の状態が変わったとき |
 | `current_slide_changed` | `currentSlide` | 現在のスライドが変わったとき |
 | `exclamation_added` | `exclamation`（`Exclamation`） | 「！」が送られたとき |
+| `timer_changed` | `timerStartedAt` | 経過時間の状態が変わったとき |
 
-いまの Durable Object が送るのは、`connected` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。
+画面は、発表の状態と現在のスライドをこのメッセージだけで変える。値を変える操作の HTTP の応答は、成否を画面に出すことにだけ使う（[047](adr/047-update-screens-only-from-websocket-messages.md)）。
+
+経過時間の表示は、`GET /api/presenter/:presenterToken/timer` の応答と `timer_changed` で変える。経過時間を始める操作と0:00に戻す操作の応答は、成否を画面に出すことにだけ使う（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。
+
+いまの Durable Object が送るのは、つないだ直後の `snapshot` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。
