@@ -11,8 +11,9 @@
   --color-primary: #ff2d42;
   --color-secondary: #1b9cf2;
 
-  /* スタート画面の背景。「色」の md になく、スタート画面のデザインのフレームにある。Figma での名前は「base」 */
-  --color-base: #3e3d45;
+  /* スタート画面の背景。「色」の md になく、スタート画面のデザインのフレームにある。Figma での名前は「base」
+     --color-base にすると、Tailwind の text-base が文字サイズではなくこの色を出すようになるので、-bg を付ける */
+  --color-base-bg: #3e3d45;
 
   /* light は発表準備画面・振り返り画面・スタート画面のカード、dark は発表ツール画面・コメント画面で使う */
   --color-light-bg: #ffffff;
