@@ -35,6 +35,7 @@ const meta = {
     exclamations,
     timer: { state: "running", elapsedTime: "00:12" },
     joinUrl: "https://example.com/join/ABC123",
+    errorMessage: null,
     onPreviousSlide: fn(),
     onNextSlide: fn(),
     onStartTimer: fn(),
@@ -75,6 +76,10 @@ export const LastSlide: Story = {
 
 export const TimerNotStarted: Story = {
   args: { timer: { state: "notStarted" } },
+};
+
+export const OperationFailed: Story = {
+  args: { errorMessage: "スライドを切り替えられませんでした" },
 };
 
 export const NoExclamations: Story = {

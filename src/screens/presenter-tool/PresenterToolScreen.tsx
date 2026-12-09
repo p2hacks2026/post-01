@@ -38,8 +38,9 @@ type PresenterToolScreenProps = {
   exclamations: PresenterToolExclamation[];
   timer: PresenterToolTimer;
   joinUrl: string;
-  // 最初のスライドでの前へと、最後のスライドでの次へでは呼ばれない。
-  // この判定は渡された currentSlide で行うので、呼ばれたら応答を待たずに currentSlide を進めて渡す
+  // 操作が失敗したことを出す。null のときは何も出さない
+  errorMessage: string | null;
+  // 最初のスライドでの前へと、最後のスライドでの次へでは呼ばれない。この判定は渡された currentSlide で行う
   onPreviousSlide: () => void;
   onNextSlide: () => void;
   onStartTimer: () => void;
@@ -52,6 +53,7 @@ export function PresenterToolScreen({
   exclamations,
   timer,
   joinUrl,
+  errorMessage,
   onPreviousSlide,
   onNextSlide,
   onStartTimer,
@@ -88,7 +90,15 @@ export function PresenterToolScreen({
   }, [hasNext, hasPrevious, onNextSlide, onPreviousSlide]);
 
   return (
-    <main className="grid h-dvh grid-cols-[minmax(0,960fr)_minmax(0,432fr)] grid-rows-1 gap-4 bg-dark-bg p-4 text-dark-text">
+    <main className="relative grid h-dvh grid-cols-[minmax(0,960fr)_minmax(0,432fr)] grid-rows-1 gap-4 bg-dark-bg p-4 text-dark-text">
+      {errorMessage !== null && (
+        <p
+          role="alert"
+          className="absolute top-8 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-primary px-4 py-2 font-bold text-white"
+        >
+          {errorMessage}
+        </p>
+      )}
       <div className="flex min-h-0 flex-col items-center gap-4">
         <div className="aspect-video w-full shrink-0">
           <img
