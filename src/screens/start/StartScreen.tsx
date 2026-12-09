@@ -7,7 +7,7 @@ export type StartScreenProps =
 
 export function StartScreen(props: StartScreenProps) {
   return (
-    <main className="flex min-h-dvh bg-base p-4 text-light-text">
+    <main className="flex min-h-dvh bg-base-bg p-4 text-light-text">
       {props.view === "form" ? <JoinCard onJoin={props.onJoin} /> : <WaitingCard />}
     </main>
   );
