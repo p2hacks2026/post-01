@@ -30,6 +30,8 @@ export default defineConfig({
           name: "node",
           include: ["scripts/**/*.test.js"],
           environment: "node",
+          // 検査が起動する TypeScript のプロセスが CPU を使い、workerd のテストが時間切れになるので、workerd のあとに動かす
+          sequence: { groupOrder: 1 },
         },
       },
     ],
