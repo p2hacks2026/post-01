@@ -2,12 +2,12 @@ import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationList } from "@shared/exclamation";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
 import { exclamations } from "../db/schema";
 import type { Progress } from "../durable-objects/presentation";
-import { createTestPresentation, saveTestProgress } from "../test-helpers";
+import { createTestPresentation, saveTestExclamation, saveTestProgress } from "../test-helpers";
 
 const url = (joinCode: string, path = "") => `http://example.com/api/join/${joinCode}${path}`;
 const upgrade = { headers: { Upgrade: "websocket" } };
@@ -286,4 +286,50 @@ test("参加リンクの文字列でつないだとき発表の ID を名前に�
 
   const created = (await durableObjectIds()).filter((objectId) => !before.includes(objectId));
   expect(created).toEqual([env.PRESENTATION.idFromName(id).toString()]);
+});
+
+function listExclamations(joinCode: string) {
+  return exports.default.fetch(url(joinCode, "/exclamations"));
+}
+
+test("終了した発表で「！」の一覧を取ったとき200で発表のすべての「！」を送信時刻の古い順に起点と一緒に返す", async () => {
+  const db = createDb(env.DB);
+  const { id, joinCode } = await create();
+  await saveTestProgress(id, {
+    state: "ended",
+    currentSlide: 2,
+    maxShownSlide: 2,
+    startedAt: 1_765_000_000_000,
+    timerStartedAt: 1_765_000_060_000,
+  });
+  const second = await saveTestExclamation(db, id, { slideNumber: 1, sentAt: 1_765_000_090_000 });
+  const first = await saveTestExclamation(db, id, {
+    slideNumber: 2,
+    username: "はなこ",
+    sentAt: 1_765_000_030_000,
+  });
+
+  const res = await listExclamations(joinCode);
+
+  expect(res.status).toBe(200);
+  expect(await res.json<ExclamationList>()).toEqual({
+    exclamations: [first, second],
+    timeOrigin: 1_765_000_060_000,
+  });
+});
+
+test("発表者用の文字列で「！」の一覧を取ったとき404で presentation_not_found を返す", async () => {
+  const { presenterToken } = await create();
+
+  const res = await listExclamations(presenterToken);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+test("発行していない文字列で「！」の一覧を取ったとき404で presentation_not_found を返す", async () => {
+  const res = await listExclamations("ABC123");
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });

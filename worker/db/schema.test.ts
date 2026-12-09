@@ -93,7 +93,7 @@ test("「！」を保存したとき発表ごとに送信時刻の古い順で�
   const db = createDb(env.DB);
   const { id } = await createTestPresentation(db);
   const other = await createTestPresentation(db);
-  const base = { slideNumber: 2, positionX: 0.25, positionY: 1, kind: "wa" };
+  const base = { slideNumber: 2, positionX: 0.25, positionY: 1, kind: "wa" as const };
   await db.insert(exclamations).values([
     {
       ...base,

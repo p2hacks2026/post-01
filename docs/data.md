@@ -24,14 +24,6 @@ flowchart LR
 - 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[067](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）
 - Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す
 
-## 実装の状況
-
-まだ実装していない部分がある。実装したら、その行をこの表から消す。
-
-| 部分 | 状況 |
-| --- | --- |
-| D1 の `exclamations` の表 | 表はある。書く処理はある。読む処理は、まだない（#54） |
-
 ## D1
 
 表の定義は `worker/db/schema.ts` に書き、マイグレーションは `migrations/` に置く（[038](adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md)）。
