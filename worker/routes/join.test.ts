@@ -127,7 +127,7 @@ test("発表者用の文字列でつなごうとしたとき404を返す", async
   expect(res.status).toBe(404);
 });
 
-test("参加リンクの文字列でつないだとき発表の ID を名前にした Durable Object から connected のメッセージが届く", async () => {
+test("参加リンクの文字列でつないだとき発表の ID を名前にした Durable Object から snapshot が届く", async () => {
   const { id, joinCode } = await create();
   const before = await durableObjectIds();
 
@@ -143,7 +143,7 @@ test("参加リンクの文字列でつないだとき発表の ID を名前に�
   });
   ws.accept();
 
-  expect(await message).toEqual({ type: "connected" });
+  expect(await message).toEqual({ type: "snapshot", state: "preparing", currentSlide: null });
   ws.close(1000);
 
   const created = (await durableObjectIds()).filter((objectId) => !before.includes(objectId));
