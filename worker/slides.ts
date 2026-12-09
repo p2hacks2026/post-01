@@ -7,3 +7,28 @@ export function slideImageUrls(joinCode: string, pageCount: number): Slide[] {
     return { thumbnailUrl: `${base}/thumbnail.webp`, imageUrl: `${base}/image.webp` };
   });
 }
+
+export type SlideImageFile = "thumbnail.webp" | "image.webp";
+
+const SLIDE_IMAGE_FILES: readonly SlideImageFile[] = ["thumbnail.webp", "image.webp"];
+
+export function slideImageKey(joinCode: string, slideNumber: number, file: SlideImageFile) {
+  return `slides/${joinCode}/${slideNumber}/${file}`;
+}
+
+// list は1回で最大1000件なので、cursor で続きを読む
+export async function hasAllSlideImages(bucket: R2Bucket, joinCode: string, pageCount: number) {
+  const stored = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const listed = await bucket.list({ prefix: `slides/${joinCode}/`, cursor });
+    for (const object of listed.objects) stored.add(object.key);
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor !== undefined);
+  for (let slideNumber = 1; slideNumber <= pageCount; slideNumber++) {
+    for (const file of SLIDE_IMAGE_FILES) {
+      if (!stored.has(slideImageKey(joinCode, slideNumber, file))) return false;
+    }
+  }
+  return true;
+}

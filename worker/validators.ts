@@ -1,7 +1,7 @@
 import { validator } from "hono/validator";
 import * as z from "zod";
 import { apiError } from "@shared/api-error";
-import { PDF_MAX_BYTES } from "@shared/limits";
+import { PDF_MAX_BYTES, SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
 
 export function jsonInput<Schema extends z.ZodType>(schema: Schema) {
   return validator("json", (value, c) => {
@@ -30,13 +30,26 @@ export const pdfUpload = validator("query", (value, c) => {
   return parsed.success ? parsed.data : c.json(apiError("invalid_input"), 400);
 });
 
-export const slideImagesForm = validator("form", (value, c) => {
+// 一覧用と表示用の2枚に、フォームの区切りの分を足した大きさ
+export const SLIDE_IMAGES_BODY_MAX_BYTES = 2 * SLIDE_IMAGE_MAX_BYTES + 64 * 1024;
+
+export const slideImagesForm = validator("form", async (value, c) => {
   const { thumbnail, image } = value;
   if (!(thumbnail instanceof File) || !(image instanceof File)) {
     return c.json(apiError("invalid_input"), 400);
   }
-  if (thumbnail.type !== "image/webp" || image.type !== "image/webp") {
+  if (!(await isWebp(thumbnail)) || !(await isWebp(image))) {
     return c.json(apiError("unsupported_file_type"), 415);
+  }
+  if (thumbnail.size > SLIDE_IMAGE_MAX_BYTES || image.size > SLIDE_IMAGE_MAX_BYTES) {
+    return c.json(apiError("file_too_large"), 413);
   }
   return { thumbnail, image };
 });
+
+// File.type は送る側が名乗った値なので、先頭の RIFF と WEBP も見る
+async function isWebp(file: File) {
+  if (file.type !== "image/webp") return false;
+  const header = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()));
+  return header.startsWith("RIFF") && header.slice(8) === "WEBP";
+}

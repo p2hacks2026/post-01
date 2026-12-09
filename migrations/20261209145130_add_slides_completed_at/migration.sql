@@ -1,0 +1,1 @@
+ALTER TABLE `presentations` ADD `slides_completed_at` integer;
