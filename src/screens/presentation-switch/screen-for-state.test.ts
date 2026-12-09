@@ -8,7 +8,7 @@ test("発表者用 URL は準備中に発表準備画面、発表中に発表者
 });
 
 test("参加リンクは準備中と発表中にスタート画面、終了で閲覧専用のコメント画面を出す", () => {
-  expect(joinScreenFor("preparing")).toBe("start");
-  expect(joinScreenFor("presenting")).toBe("start");
-  expect(joinScreenFor("ended")).toBe("read-only-comment");
+  expect(joinScreenFor("preparing")).toEqual({ screen: "start", state: "preparing" });
+  expect(joinScreenFor("presenting")).toEqual({ screen: "start", state: "presenting" });
+  expect(joinScreenFor("ended")).toEqual({ screen: "read-only-comment" });
 });

@@ -1,5 +1,6 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { client } from "../../api";
+import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { LookupFallback } from "./LookupFallback";
 import { Placeholder } from "./Placeholder";
 import { presenterScreenFor } from "./screen-for-state";
@@ -26,16 +27,30 @@ function ByState({
   presenterToken: string;
   presentation: PresenterPresentation;
 }) {
-  const state = usePresentationState({ kind: "presenter", presenterToken }, presentation.state);
+  const { state, status } = usePresentationState(
+    { kind: "presenter", presenterToken },
+    presentation.state,
+  );
+  // 発表者ツール画面は自分で WebSocket につないで切れたことを出すので、それ以外の画面のときだけここで出す
   switch (presenterScreenFor(state)) {
     case "presentation-setup":
-      // TODO: #81 で PresentationSetupScreenContainer に差し替える
-      return <Placeholder name="発表準備画面" />;
+      return (
+        <>
+          <ConnectionLostNotice status={status} />
+          {/* TODO: #81 で PresentationSetupScreenContainer に差し替える */}
+          <Placeholder name="発表準備画面" />
+        </>
+      );
     case "presenter-tool":
       // TODO: #63 で PresenterToolScreenContainer に差し替える
       return <Placeholder name="発表者ツール画面" />;
     case "review":
-      // TODO: #103 で ReviewScreenContainer に差し替える
-      return <Placeholder name="振り返り画面" />;
+      return (
+        <>
+          <ConnectionLostNotice status={status} />
+          {/* TODO: #103 で ReviewScreenContainer に差し替える */}
+          <Placeholder name="振り返り画面" />
+        </>
+      );
   }
 }

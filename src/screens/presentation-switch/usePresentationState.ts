@@ -1,17 +1,17 @@
 import type { PresentationState } from "@shared/presentation";
 import { useState } from "react";
+import type { ConnectionStatus } from "../../features/sync/connection";
 import type { PresentationTarget } from "../../features/sync/presentation-connection";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 
-// WebSocket のメッセージが届くまでは発表を引いたときの状態を使い、届いたあとはメッセージの状態だけを使う。
-// 発表を引く応答がメッセージより後に届いても、古い状態に戻さない
+// メッセージが届くまでは発表を引いたときの状態を使い、届いたあとはメッセージの状態だけを使う
 export function usePresentationState(
   target: PresentationTarget,
   initialState: PresentationState,
-): PresentationState {
+): { state: PresentationState; status: ConnectionStatus } {
   const [received, setReceived] = useState<PresentationState | null>(null);
 
-  usePresentationConnection(target, {
+  const status = usePresentationConnection(target, {
     onOpen: () => {},
     onMessage: (message) => {
       if (message.type === "snapshot" || message.type === "state_changed") {
@@ -20,5 +20,5 @@ export function usePresentationState(
     },
   });
 
-  return received ?? initialState;
+  return { state: received ?? initialState, status };
 }

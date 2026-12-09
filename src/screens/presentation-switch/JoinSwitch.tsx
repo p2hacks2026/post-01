@@ -1,5 +1,6 @@
 import type { AudiencePresentation } from "@shared/presentation";
 import { client } from "../../api";
+import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { LookupFallback } from "./LookupFallback";
 import { Placeholder } from "./Placeholder";
 import { joinScreenFor } from "./screen-for-state";
@@ -26,13 +27,25 @@ function ByState({
   joinCode: string;
   presentation: AudiencePresentation;
 }) {
-  const state = usePresentationState({ kind: "join", joinCode }, presentation.state);
-  switch (joinScreenFor(state)) {
+  const { state, status } = usePresentationState({ kind: "join", joinCode }, presentation.state);
+  const screen = joinScreenFor(state);
+  switch (screen.screen) {
     case "start":
-      // TODO: #131 で StartScreenContainer に差し替える
-      return <Placeholder name="スタート画面" />;
+      return (
+        <>
+          {/* 発表中に参加したあとのコメント画面は、自分で WebSocket につないで切れたことを出す */}
+          {screen.state === "preparing" && <ConnectionLostNotice status={status} />}
+          {/* TODO: #131 で StartScreenContainer に差し替え、screen.state を渡す */}
+          <Placeholder name="スタート画面" />
+        </>
+      );
     case "read-only-comment":
-      // TODO: #110 で閲覧専用のコメント画面に差し替える
-      return <Placeholder name="閲覧専用のコメント画面" />;
+      return (
+        <>
+          <ConnectionLostNotice status={status} />
+          {/* TODO: #110 で閲覧専用のコメント画面に差し替える */}
+          <Placeholder name="閲覧専用のコメント画面" />
+        </>
+      );
   }
 }
