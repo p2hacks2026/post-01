@@ -66,7 +66,6 @@ export async function uploadSlides(
 ): Promise<{ ok: true } | { ok: false; reason: ImportError }> {
   const presenter = client.api.presenter[":presenterToken"];
   const slides = presenter.slides[":slideNumber"];
-  // TODO(#85, #143): R2 への画像保存と、画像がそろう前に失敗した発表の扱いを Preview で確かめる。
   for (const form of upload.pages.slice(upload.nextPageIndex)) {
     const response = await slides.images.$put(
       {

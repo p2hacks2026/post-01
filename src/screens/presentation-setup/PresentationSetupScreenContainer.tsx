@@ -74,7 +74,6 @@ function PreparedScreen({ presenterToken, slides: initialSlides }: PreparedProps
   const [autosave] = useState(
     () =>
       new ScriptAutosave(async (slideNumber, script) => {
-        // TODO(#84, #143): 台本を D1 に保存する実装が入ったら、再読み込みして確かめる。
         const response = await client.api.presenter[":presenterToken"].scripts[":slideNumber"].$put(
           {
             param: { presenterToken, slideNumber: String(slideNumber) },
@@ -97,7 +96,6 @@ function PreparedScreen({ presenterToken, slides: initialSlides }: PreparedProps
     setStartFailed(false);
     try {
       if (!(await autosave.flush())) return;
-      // TODO(#52, #143): 開始の実装後、state_changed で PresenterSwitch が切り替わることを確かめる。
       const response = await client.api.presenter[":presenterToken"].start.$post({
         param: { presenterToken },
       });
