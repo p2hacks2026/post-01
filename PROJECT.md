@@ -29,7 +29,7 @@ bun run dev
 | `bun run build` | 本番用にビルドする。出力先は `dist/` |
 | `bun run typecheck` | Workers の型を生成してから型チェックをする |
 | `bun run test` | Vitest でテストをする。Worker のコードは手元の workerd で動く |
-| `bun run lint` | [機能間の import](docs/adr/060-check-relative-imports-between-features.md) を検査し、oxlint を実行する |
+| `bun run lint` | [機能間の import](docs/adr/061-check-relative-imports-between-features.md) を検査し、oxlint を実行する |
 | `bun run fmt` | oxfmt で整形する |
 | `bun run fmt:check` | 整形されているかを確かめる。ファイルは書き換えない |
 | `bun run db:generate` | `worker/db/schema.ts` の定義から、マイグレーションの SQL を `migrations/` に作る |
