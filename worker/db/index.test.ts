@@ -11,6 +11,9 @@ test("発表を保存したとき同じ発表を読み出せる", async () => {
     joinCode: "TEST11",
     presenterTokenHash: "test-hash",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    pdfFilename: "slides.pdf",
+    pageCount: 3,
+    scripts: { "1": "1枚目の台本" },
   };
   await db.insert(presentations).values(values);
 

@@ -1,0 +1,242 @@
+# API
+
+API は Hono で書き、すべてのルートを `/api` の下に置く（[008](adr/008-build-api-with-hono.md)）。フロントエンドは Hono RPC で呼び、入力と応答の型を `worker/index.ts` の `AppType` から推論する。このページはルート、応答の型、WebSocket のメッセージの一覧である。データの置き場所と、操作ごとにどこを読み書きするかは [データの置き場所と構造](data.md) にある。
+
+ルートのコードは `worker/routes/` に、応答とメッセージの型は `shared/` にある。ルートや型を変えたときは、このページも直す。
+
+## 共通の決まり
+
+### URL の文字列
+
+| パスの引数 | 中身 |
+| --- | --- |
+| `:presenterToken` | 発表者用の文字列。22文字 |
+| `:joinCode` | 参加リンクの文字列。6文字。大文字と小文字、ハイフンの有無を区別しない |
+
+- ルートは URL の種類ごとに `presenter`、`screen`、`join` に分ける。発表者だけができる操作は `/api/presenter/:presenterToken` の下に置く（[040](adr/040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）
+- 発表者用のパスに参加リンクの文字列を渡したときと、その逆のときは、発表が見つからないものとして扱う（[039](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
+
+### 失敗の応答
+
+失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[041](adr/041-return-api-errors-as-status-and-error-code.md)）。コードの型は `shared/api-error.ts` にある。
+
+| ステータスコード | コード | 場面 |
+| --- | --- | --- |
+| 400 | `invalid_input` | 入力が正しくない |
+| 404 | `presentation_not_found` | 発表が見つからない |
+| 404 | `slide_not_found` | スライド番号がスライドの枚数を超えている。パスのスライド番号が1以上の整数でない |
+| 404 | `slide_image_not_found` | 画像が見つからない |
+| 404 | `not_found` | ルートがない |
+| 409 | `invalid_state` | 発表の状態が操作と合わない |
+| 413 | `file_too_large` | ファイルが上限を超えている |
+| 415 | `unsupported_file_type` | ファイルの形式が違う |
+| 426 | `upgrade_required` | WebSocket のルートに `Upgrade` ヘッダーがない |
+| 500 | `internal_error` | 処理の途中で例外が起きた |
+
+どのルートも500と `internal_error` を返すことがある。下の一覧の「失敗」の欄には書かない。
+
+### 仮の値を返すルート
+
+発表の中身を返すルートと、状態を変えるルートには、`worker/stub.ts` の仮の値を返すものがある。入力の検証、発表を引く処理、応答の型は、下の一覧のとおりに動く。どの部分をまだ実装していないかは [データの置き場所と構造](data.md) の「実装の状況」にある。
+
+## ルートの一覧
+
+### 発表を作る
+
+| メソッドとパス | すること | 入力 | 成功 | 失敗 |
+| --- | --- | --- | --- | --- |
+| `POST /api/presentations` | PDF を受け取り、準備中の発表を作る | クエリの `filename`（元のファイル名）と `pageCount`（ページ数。1以上の整数）。本文は PDF そのもの。`Content-Type` は `application/pdf` | 201、`CreatedPresentation` | 400 `invalid_input`、413 `file_too_large`、415 `unsupported_file_type` |
+
+- PDF の大きさは `Content-Length` で確かめる。上限は50MBで、値は `shared/limits.ts` の `PDF_MAX_BYTES` にある
+- `Content-Length` がないときと0のときは、400と `invalid_input` を返す（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
+
+### 発表者用
+
+パスはどれも `/api/presenter/:presenterToken` で始まる。表ではこの部分を `…` と書く。どのルートも発表が見つからないときは404と `presentation_not_found` を返す。
+
+| メソッドとパス | すること | 入力 | 成功 | そのほかの失敗 |
+| --- | --- | --- | --- | --- |
+| `GET …` | 発表を引く | なし | 200、`PresenterPresentation` | |
+| `POST …/start` | 開始する | なし | 200、`PresentationProgress` | 409 `invalid_state` |
+| `POST …/end` | 終了する | なし | 200、`PresentationProgress` | 409 `invalid_state` |
+| `PUT …/current-slide` | スライドを切り替える | JSON の `{ "slideNumber": 数値 }`。1以上の整数 | 200、`{ "currentSlide": 数値 }` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
+| `PUT …/scripts/:slideNumber` | スライド1枚の台本を保存する | JSON の `{ "script": 文字列 }` | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
+| `PUT …/slides/:slideNumber/images` | スライド1枚の画像を保存する | `multipart/form-data` の `thumbnail`（一覧用）と `image`（表示用）。どちらも `image/webp` のファイル | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state`、415 `unsupported_file_type` |
+| `PUT …/pdf` | PDF を入れ直す | `POST /api/presentations` と同じ | 200、`{ "slides": PresenterSlide[] }` | 400 `invalid_input`、409 `invalid_state`、413 `file_too_large`、415 `unsupported_file_type` |
+| `GET …/exclamations` | 「！」の一覧を返す | なし | 200、`ExclamationList` | |
+| `GET …/timer` | 経過時間の状態を取る | なし | 200、`PresenterTimer` | |
+| `POST …/timer/start` | 経過時間を始める | なし | 200、`PresenterTimer` | 409 `invalid_state` |
+| `POST …/timer/reset` | 経過時間を止めて0:00に戻す | なし | 200、`PresenterTimer` | 409 `invalid_state` |
+| `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
+
+- 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
+- 台本の保存、画像の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
+- 経過時間を始める操作と0:00に戻す操作を受け付けるのは、発表中の発表だけである
+- 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
+
+### 表示用
+
+| メソッドとパス | すること | 入力 | 成功 | 失敗 |
+| --- | --- | --- | --- | --- |
+| `GET /api/screen/:joinCode` | 発表を引く | なし | 200、`ScreenPresentation` | 404 `presentation_not_found` |
+| `GET /api/screen/:joinCode/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 404 `presentation_not_found`、426 `upgrade_required` |
+
+### 聴取者用
+
+パスはどれも `/api/join/:joinCode` で始まる。表ではこの部分を `…` と書く。どのルートも発表が見つからないときは404と `presentation_not_found` を返す。
+
+| メソッドとパス | すること | 入力 | 成功 | そのほかの失敗 |
+| --- | --- | --- | --- | --- |
+| `GET …` | 発表を引く | なし | 200、`AudiencePresentation` | |
+| `GET …/exclamations` | 「！」の一覧を返す | なし | 200、`ExclamationList` | |
+| `POST …/exclamations` | 「！」を送る | JSON の `NewExclamation` | 201、`Exclamation` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
+| `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
+
+- 「！」を受け付けるのは、発表中の発表だけである
+
+### スライドの画像
+
+| メソッドとパス | すること | 入力 | 成功 | 失敗 |
+| --- | --- | --- | --- | --- |
+| `GET /api/slide-images/:joinCode/:slideNumber/:file` | スライドの画像を返す | なし | 200、`Content-Type` は `image/webp`、`Cache-Control` は `private, max-age=31536000, immutable` | 404 `slide_image_not_found`、`Cache-Control` は `no-store` |
+
+- 画面は発表を引いたときの応答に入っている URL をそのまま使う。画面で URL を組み立てない（[040](adr/040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）
+- `:file` は `thumbnail.webp` か `image.webp` である。R2 のキーとの対応は [データの置き場所と構造](data.md) の「R2」にある
+- 元の PDF を返すルートはない（[034](adr/034-deliver-slides-as-per-page-webp-images.md)）
+
+### そのほか
+
+| メソッドとパス | すること | 成功 |
+| --- | --- | --- |
+| `GET /api/health` | D1 と R2 を読めるかを確かめる | 200、`{ "d1": "ok", "r2": "ok" }` |
+| `GET /api/hello` | 仮のルート。`{ "message": "Hello World" }` を返す | 200 |
+
+## 応答と入力の型
+
+型は `shared/presentation.ts`、`shared/exclamation.ts`、`shared/timer.ts` にある。
+
+```ts
+type PresentationState = "preparing" | "presenting" | "ended";
+
+type PresentationProgress = {
+  state: PresentationState;
+  currentSlide: number | null;
+};
+
+type Slide = { thumbnailUrl: string; imageUrl: string };
+type PresenterSlide = Slide & { script: string };
+
+type PresenterPresentation = PresentationProgress & {
+  joinCode: string;
+  slides: PresenterSlide[];
+};
+
+type ScreenPresentation = PresentationProgress & { slides: Slide[] };
+
+type AudiencePresentation = PresentationProgress & {
+  slides: Slide[];
+  shownSlides: number[];
+};
+
+type CreatedPresentation = { presenterToken: string; joinCode: string };
+
+type Exclamation = {
+  id: string;
+  slideNumber: number;
+  position: { x: number; y: number };
+  kind: ExclamationKindId;
+  text: string | null;
+  username: string | null;
+  sentAt: number;
+};
+
+type ExclamationList = {
+  exclamations: Exclamation[];
+  timeOrigin: number | null;
+};
+
+type PresenterTimer = { timerStartedAt: number | null };
+```
+
+- 発表が準備中のあいだ、`currentSlide` は null である。終了のあとは最後に出していたスライドの番号になる
+- `slides` はスライド番号の順に並ぶ。`thumbnailUrl` は一覧用の画像の URL、`imageUrl` は表示用の画像の URL である
+- 台本（`script`）が入るのは、発表者用の応答だけである。表示用と聴取者用の応答には、台本、参加リンクの文字列、発表者用の文字列が入らない
+- `shownSlides` は発表者が一度でも出したスライドの番号の一覧である
+- `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である
+- `exclamations` は送信時刻の古い順に並ぶ
+- `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
+- 画面は端末の今の時刻から `timerStartedAt` を引いて経過時間を数える。端末の時計がサーバーとずれていると、その分だけ表示がずれる
+
+「！」を送るときの入力（`NewExclamation`）は、`shared/exclamation.ts` の `newExclamationSchema` で確かめる。
+
+| キー | 型 | 決まり |
+| --- | --- | --- |
+| `slideNumber` | 数値 | 1以上の整数 |
+| `position` | `{ x: 数値, y: 数値 }` | どちらも0以上1以下 |
+| `kind` | 文字列 | `shared/exclamation-kinds.ts` の定義にある種類の ID |
+| `text` | 文字列。省ける | 100字まで。改行を含められない |
+| `username` | 文字列。省ける | 20字まで |
+
+空白だけの `text` と `username` はないものとして扱い、応答では null になる。
+
+## WebSocket
+
+### つなぐルート
+
+| ルート | つなぐ画面 |
+| --- | --- |
+| `GET /api/presenter/:presenterToken/ws` | 発表者用 URL の画面 |
+| `GET /api/screen/:joinCode/ws` | 表示用 URL の画面 |
+| `GET /api/join/:joinCode/ws` | 参加リンクの画面 |
+
+- ルートは URL の文字列で D1 から発表を引き、発表ごとの Durable Object にリクエストを渡す。Durable Object が接続を受ける
+- 発表が見つからないときは、Durable Object を呼ばずに404と `presentation_not_found` を返す
+- `Upgrade: websocket` のヘッダーがないときは、426と `upgrade_required` を返す
+- ルートは接続の種類（`presenter`、`screen`、`join`）を `X-Connection-Kind` ヘッダーに入れて、Durable Object に渡す。画面が送った同じ名前のヘッダーは上書きする（[049](adr/049-pass-connection-kind-in-header-and-keep-it-in-websocket-tags.md)）
+- 画面からサーバーへはメッセージを送らない。操作は HTTP のルートで送る（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。接続が切れていないかを確かめるメッセージも送らない（[048](adr/048-do-not-send-heartbeat-messages-over-websocket.md)）
+
+### サーバーが送るメッセージ
+
+メッセージは JSON の文字列で、型は `shared/messages.ts` の `ServerMessage` である。`type` で種類を見分ける。
+
+| `type` | ほかのキー | 送るとき |
+| --- | --- | --- |
+| `snapshot` | `state`、`currentSlide` | つないだ直後。今の状態を送る |
+| `state_changed` | `state`、`currentSlide` | 発表の状態が変わったとき |
+| `current_slide_changed` | `currentSlide` | 現在のスライドが変わったとき |
+| `exclamation_added` | `exclamation`（`Exclamation`） | 「！」が送られたとき |
+| `timer_changed` | `timerStartedAt` | 経過時間の状態が変わったとき |
+
+画面は、発表の状態と現在のスライドをこのメッセージだけで変える。値を変える操作の HTTP の応答は、成否を画面に出すことにだけ使う（[047](adr/047-update-screens-only-from-websocket-messages.md)）。
+
+経過時間の表示は、`GET /api/presenter/:presenterToken/timer` の応答と `timer_changed` で変える。経過時間を始める操作と0:00に戻す操作の応答は、成否を画面に出すことにだけ使う（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。
+
+いまの Durable Object が送るのは、つないだ直後の `snapshot` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。
+
+### 画面からつなぐ
+
+画面は `src/features/sync/` の `usePresentationConnection` でつなぐ（[052](adr/052-connect-websocket-with-hook-and-reconnect-with-backoff.md)）。hook は接続の状態を返す。接続が切れていることを画面に出すには、その状態を `ConnectionLostNotice` に渡す。
+
+```tsx
+const status = usePresentationConnection(
+  { kind: "presenter", presenterToken },
+  {
+    onOpen: (isReconnect) => {},
+    onMessage: (message) => {},
+  },
+);
+
+return <ConnectionLostNotice status={status} />;
+```
+
+| 渡すもの | 中身 |
+| --- | --- |
+| 1つ目の引数 | つなぐ先。`{ kind: "presenter", presenterToken }`、`{ kind: "screen", joinCode }`、`{ kind: "join", joinCode }` のどれかで、`kind` に合うルートにつなぐ |
+| 2つ目の引数の `onOpen` | つながるたびに呼ばれる。2回目以降につながったときは、引数が `true` になる |
+| 2つ目の引数の `onMessage` | 届いたメッセージを `ServerMessage` のまま受け取る。hook はメッセージを種類で振り分けない |
+
+- hook が返す状態は最初につないでいる間の `connecting`、つながっている間の `open`、つなぎ直している間の `reconnecting` の3つである
+- 接続が切れたら、間隔を1秒から倍ずつ5秒まで延ばしてつなぎ直す。回数の上限はない
+- hook を使う部品が外れると、接続を閉じる
+- `ConnectionLostNotice` は状態が `reconnecting` のときだけ出る。見た目はデザインが決まるまでの仮のものである
+- つなぎ直したあとに「！」を取り直すかどうかは、画面ごとに決める。取り直す画面は `onOpen` の中で「！」の一覧を返すルートを呼ぶ

@@ -45,6 +45,8 @@ bun run dev
 | プロジェクトの進行（役割分担、相談、決まったこと） | [FigJam のボード](https://www.figma.com/board/zcWuF8OxXjIYknxM7pFWsz/) |
 | 技術的な決定とその理由 | `docs/adr/` の ADR |
 | デプロイの流れ（環境、Preview、データの分かれ方） | [docs/deployment.md](docs/deployment.md) |
+| データの置き場所と構造（D1、Durable Object、R2） | [docs/data.md](docs/data.md) |
+| API のルート、応答の型、WebSocket のメッセージ | [docs/api.md](docs/api.md) |
 | エージェントが守る決まり | [AGENTS.md](AGENTS.md) |
 | ADR の書き方 | [.claude/skills/adr/SKILL.md](.claude/skills/adr/SKILL.md) |
 | 大会に提出するアピールシート | [README.md](README.md)。人間が編集する |
@@ -64,9 +66,10 @@ bun run dev
 | lint と整形 | oxlint、oxfmt | [006](docs/adr/006-lint-and-format-with-oxc.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
 | API | Hono。フロントエンドからは Hono RPC で呼ぶ | [008](docs/adr/008-build-api-with-hono.md) |
-| 同期 | Durable Objects。発表1つにつき1つ作る | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md) |
+| 入力の検証 | zod。Hono の `validator` から呼ぶ | [042](docs/adr/042-validate-input-with-zod-in-hono-validator.md) |
+| 同期 | Durable Objects。発表1つにつき1つ作り、発表の途中で変わる値も保存する | [020](docs/adr/020-sync-with-one-durable-object-per-presentation.md)、[044](docs/adr/044-store-values-that-change-during-presentation-in-durable-object.md) |
 | WebSocket | Durable Objects の Hibernation WebSocket API。配信だけに使い、操作は HTTP で送る | [021](docs/adr/021-send-operations-over-http-and-deliver-over-websocket.md) |
-| データベース | D1。発表のデータを保存する。Drizzle ORM で読み書きする | [037](docs/adr/037-store-presentation-data-in-d1.md)、[038](docs/adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md) |
+| データベース | D1。準備で決まる値と「！」を保存する。Drizzle ORM で読み書きする | [044](docs/adr/044-store-values-that-change-during-presentation-in-durable-object.md)、[038](docs/adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md) |
 | ファイルの保存 | R2。元の PDF とスライドの画像を保存する。画像は Worker を通して返す | [036](docs/adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) |
 | スライドの画像 | PDF.js。PDF を取り込むときに、発表者のブラウザーでページごとの WebP にする | [034](docs/adr/034-deliver-slides-as-per-page-webp-images.md)、[035](docs/adr/035-generate-slide-images-in-presenter-browser-with-pdfjs.md)、[053](docs/adr/053-serve-pdfjs-runtime-files-copied-at-build.md) |
 | テスト | Vitest。Worker のコードは workerd の中で動かす | [009](docs/adr/009-test-with-vitest.md) |

@@ -1,14 +1,12 @@
 import { Hono } from "hono";
+import type { CreatedPresentation } from "@shared/presentation";
 import { createDb } from "../db";
-import { findPresentationByJoinCode } from "../db/presentations";
+import { createPresentation } from "../db/presentations";
+import { pdfUpload } from "../validators";
 
-export const presentations = new Hono<{ Bindings: Env }>().get("/:joinCode/ws", async (c) => {
-  if (c.req.header("Upgrade")?.toLowerCase() !== "websocket")
-    return c.text("Upgrade Required", 426);
-  const presentation = await findPresentationByJoinCode(
-    createDb(c.env.DB),
-    c.req.param("joinCode"),
-  );
-  if (!presentation) return c.text("Not Found", 404);
-  return c.env.PRESENTATION.getByName(presentation.id).fetch(c.req.raw);
+// PDF はまだ保存しない
+export const presentations = new Hono<{ Bindings: Env }>().post("/", pdfUpload, async (c) => {
+  const { presenterToken, joinCode } = await createPresentation(createDb(c.env.DB));
+  const body: CreatedPresentation = { presenterToken, joinCode };
+  return c.json(body, 201);
 });
