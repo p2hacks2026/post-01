@@ -349,6 +349,7 @@ const presenting = {
   maxShownSlide: 3,
   startedAt: 1,
   timerStartedAt: null,
+  endedAt: null,
 } as const;
 
 test("止まっている経過時間を startTimer で始めると時刻を保存して発表者の接続にだけ timer_changed が届く", async () => {
