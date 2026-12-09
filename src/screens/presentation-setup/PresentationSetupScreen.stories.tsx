@@ -102,6 +102,8 @@ const preparedArgs = {
   names: { presentationName: "P2HACKS2026_発表資料", presenterName: "" },
   onNamesSave: fn(async () => true),
   slides: mockSlides(9),
+  joinUrl: "https://example.com/join/abc123",
+  displayUrl: "https://example.com/screen/abc123",
   scriptSaveFailed: false,
   onScriptChange: fn(),
   onStart: fn(),

@@ -1,5 +1,6 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { presentationNameFromFilename } from "@shared/presentation-name";
+import { joinPath, screenPath } from "@shared/paths";
 import { useEffect, useRef, useState } from "react";
 import { client } from "../../api";
 import type { SlideUpload } from "./import-pdf";
@@ -11,7 +12,10 @@ import type { PresentationNames } from "./SettingsCard";
 type TopProps = { onCreated: (presenterToken: string) => Promise<void> };
 type PreparedProps = {
   presenterToken: string;
-  presentation: Pick<PresenterPresentation, "presentationName" | "presenterName" | "slides">;
+  presentation: Pick<
+    PresenterPresentation,
+    "joinCode" | "presentationName" | "presenterName" | "slides"
+  >;
 };
 
 async function saveNames(presenterToken: string, names: PresentationNames) {
@@ -164,6 +168,8 @@ function PreparedScreen({ presenterToken, presentation }: PreparedProps) {
         return saved;
       }}
       slides={slides}
+      joinUrl={new URL(joinPath(presentation.joinCode), location.origin).href}
+      displayUrl={new URL(screenPath(presentation.joinCode), location.origin).href}
       scriptSaveFailed={scriptSaveFailed}
       starting={starting}
       startFailed={startFailed}

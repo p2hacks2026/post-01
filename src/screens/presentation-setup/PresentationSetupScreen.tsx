@@ -1,4 +1,7 @@
+import { IconPresentation } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
+import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
+import { openDisplayWindow } from "../../features/presentation-links/open-display-window";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { SlideList } from "./SlideList";
@@ -7,6 +10,9 @@ import { StartButton } from "./StartButton";
 const LEFT_COLUMN_MIN_WIDTH = 200;
 const LEFT_COLUMN_MAX_WIDTH = 480;
 const LEFT_COLUMN_KEY_STEP = 16;
+
+const linkButtonClass =
+  "flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[7px] border border-light-border bg-white p-2 font-bold text-light-text hover:border-light-text focus-visible:outline-2 focus-visible:outline-secondary";
 
 function clampLeftColumnWidth(width: number) {
   return Math.min(LEFT_COLUMN_MAX_WIDTH, Math.max(LEFT_COLUMN_MIN_WIDTH, width));
@@ -28,6 +34,8 @@ export type PresentationSetupScreenProps = {
     }
   | {
       slides: readonly Slide[];
+      joinUrl: string;
+      displayUrl: string;
       scriptSaveFailed: boolean;
       starting?: boolean;
       startFailed?: boolean;
@@ -41,6 +49,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   let slideList: ReactNode = null;
+  let links: ReactNode = null;
   let slideArea: ReactNode;
   let script: ReactNode = null;
   let scriptSaveFailed = false;
@@ -80,6 +89,21 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         className="size-full resize-none bg-transparent px-6 py-4 text-xl leading-snug font-bold tracking-wider text-[#4b4b4b]"
       />
     );
+    // TODO: 参加リンクのコピーボタンと「発表画面を開く」ボタンは Figma にないので、仮に左の列の下に置いている。
+    // デザインが決まったら、置く場所と見た目を合わせる
+    links = (
+      <div className="flex shrink-0 flex-col gap-2 border-t border-primary p-4">
+        <CopyJoinLinkButton joinUrl={props.joinUrl} className={linkButtonClass} />
+        <button
+          type="button"
+          className={linkButtonClass}
+          onClick={() => openDisplayWindow(props.displayUrl)}
+        >
+          <IconPresentation aria-hidden="true" className="size-5.5" />
+          発表画面を開く
+        </button>
+      </div>
+    );
     scriptSaveFailed = props.scriptSaveFailed;
     onStart = props.starting ? undefined : props.onStart;
   }
@@ -102,6 +126,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
           />
         </div>
         <div className="flex-1 overflow-y-auto">{slideList}</div>
+        {links}
         <div
           // hr は lint が操作できない要素として扱い、tabIndex とハンドラーを付けられない
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
