@@ -14,6 +14,8 @@ export const presentations = sqliteTable(
       .$type<Record<string, string>>()
       .notNull()
       .default({}),
+    // 画像がそろうまでは NULL で、その発表はどのルートからも引けない
+    slidesCompletedAt: integer("slides_completed_at", { mode: "timestamp_ms" }),
   },
   (table) => [primaryKey({ columns: [table.id] })],
 );
