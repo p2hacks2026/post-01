@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
-import { SettingsCard } from "./SettingsCard";
+import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { SlideList } from "./SlideList";
 import { StartButton } from "./StartButton";
 
@@ -15,7 +15,10 @@ function clampLeftColumnWidth(width: number) {
 export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
 
 // slides がないときは PDF を取り込む前、あるときは準備中の発表として描く
-export type PresentationSetupScreenProps =
+export type PresentationSetupScreenProps = {
+  names: PresentationNames;
+  onNamesSave: (names: PresentationNames) => Promise<boolean>;
+} & (
   | {
       slides?: undefined;
       importing: boolean;
@@ -30,15 +33,12 @@ export type PresentationSetupScreenProps =
       startFailed?: boolean;
       onScriptChange: (slideIndex: number, script: string) => void;
       onStart: () => void;
-    };
+    }
+);
 
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const [leftColumnWidth, setLeftColumnWidth] = useState(280);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  // TODO: #143 で、#161 の発表名と発表者名を保存する API につなぐ。PDF を取り込む前に入力した値を、発表を作ったあとに保存するのも #143 で行う。
-  // それまでは画面の中だけで持ち、開き直すと消える
-  const [title, setTitle] = useState("");
-  const [presenterName, setPresenterName] = useState("");
 
   let slideList: ReactNode = null;
   let slideArea: ReactNode;
@@ -92,16 +92,13 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       >
         <div className="flex h-16 shrink-0 items-center gap-1 border-b border-primary px-6">
           <div className="min-w-0 flex-1 font-bold">
-            <p className="min-h-lh truncate text-xl text-black">{title}</p>
-            <p className="truncate text-[#5c5c5c]">{presenterName}</p>
+            <p className="min-h-lh truncate text-xl text-black">{props.names.presentationName}</p>
+            <p className="truncate text-[#5c5c5c]">{props.names.presenterName}</p>
           </div>
           <SettingsCard
-            title={title}
-            presenterName={presenterName}
-            onSave={(newTitle, newPresenterName) => {
-              setTitle(newTitle);
-              setPresenterName(newPresenterName);
-            }}
+            names={props.names}
+            presentationNameRequired={props.slides !== undefined}
+            onSave={props.onNamesSave}
           />
         </div>
         <div className="flex-1 overflow-y-auto">{slideList}</div>

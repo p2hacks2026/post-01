@@ -9,6 +9,7 @@ import type { ImportError } from "./PdfDropZone";
 
 export type SlideUpload = {
   presenterToken: string;
+  filename: string;
   pages: { thumbnail: File; image: File }[];
   nextPageIndex: number;
 };
@@ -57,7 +58,7 @@ export async function preparePresentation(
   if (created.status === 415) return { ok: false, reason: "not-pdf" };
   if (created.status !== 201) return { ok: false, reason: "failed" };
   const { presenterToken } = await created.json();
-  return { ok: true, upload: { presenterToken, pages, nextPageIndex: 0 } };
+  return { ok: true, upload: { presenterToken, filename: file.name, pages, nextPageIndex: 0 } };
 }
 
 export async function uploadSlides(
