@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[050-split-worker-and-pass-connection-kind-to-durable-object-in-header.md](050-split-worker-and-pass-connection-kind-to-durable-object-in-header.md) を参照）
 
 ## 背景
 
