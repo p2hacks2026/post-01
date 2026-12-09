@@ -30,7 +30,7 @@ flowchart LR
 
 | 部分 | 状況 |
 | --- | --- |
-| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書き、発表を引くときに読む。`scripts` も発表を引くときに読む。`scripts` を書く処理と、`exclamations` を読む処理は、まだない（#54、#84） |
+| D1 の `exclamations` の表 | 表はある。書く処理はある。読む処理は、まだない（#54） |
 | Durable Object の値を変えるメソッド | 開始、終了、スライドを切り替えるメソッドはある。経過時間のメソッドは、まだない（#69） |
 | R2 への画像の保存 | まだない（#85） |
 
@@ -78,6 +78,8 @@ erDiagram
 | `scripts` | text | NOT NULL、既定値は `'{}'` | 台本。スライド番号をキーにした JSON |
 
 - `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
+- スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
+- 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `pdf_filename` と `page_count` は発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
 
 ### `exclamations`
