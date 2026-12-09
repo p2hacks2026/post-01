@@ -31,7 +31,7 @@ flowchart LR
 | 部分 | 状況 |
 | --- | --- |
 | D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。`pdf_filename` と `page_count` は発表を作るときに書き、発表を引くときに読む。`scripts` も発表を引くときに読む。`scripts` を書く処理と、`exclamations` を読み書きする処理は、まだない（#54、#55、#84） |
-| Durable Object の値を変えるメソッド | まだない（#52、#53、#69） |
+| Durable Object の値を変えるメソッド | 開始と終了はある。スライドの切り替えと経過時間は、まだない（#53、#69） |
 | R2 への画像の保存 | まだない（#85） |
 
 ## D1
@@ -286,3 +286,5 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
+- [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/060-change-durable-object-values-with-one-sync-method-per-operation.md)
+- [発表中の発表への開始と、終了した発表への終了は、409と `invalid_state` で断る](adr/061-reject-repeated-start-and-end-with-invalid-state.md)
