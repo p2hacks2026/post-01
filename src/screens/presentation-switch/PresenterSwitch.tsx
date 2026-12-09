@@ -43,6 +43,8 @@ function ByState({
       );
     case "presenter-tool":
       // TODO: #63 で PresenterToolScreenContainer に差し替える
+      // TODO: #60 の WordCloud を、#57 の PresenterToolScreen の「みんなの注目！」の場所に置く。
+      // #63 の PresenterToolScreenContainer で、届いたすべての「！」を countWords に渡す
       return <Placeholder name="発表者ツール画面" />;
     case "review":
       return (

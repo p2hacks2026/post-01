@@ -6,7 +6,7 @@
 
 ## 背景
 
-D1 には準備で決まる値と「！」を保存する（[044](044-store-values-that-change-during-presentation-in-durable-object.md)）。`presentations` の列と「！」の表は [056](056-require-pdf-filename-and-page-count-in-presentations.md) で決めていた。056 は元の PDF のファイル名を `pdf_filename` の列に持ち、発表者用の応答で返すとしていた。
+D1 には準備で決まる値と「！」を保存する（[067](067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）。`presentations` の列と「！」の表は [056](056-require-pdf-filename-and-page-count-in-presentations.md) で決めていた。056 は元の PDF のファイル名を `pdf_filename` の列に持ち、発表者用の応答で返すとしていた。
 
 仕様書の「[発表準備画面](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=114-2)」では、発表者が発表名と発表者名を設定する。設定した値は振り返り画面と HTML 出力に出る。発表名と元の PDF のファイル名は、同じものとして扱うことにした。
 
