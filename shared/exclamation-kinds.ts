@@ -1,8 +1,12 @@
-// 種類の数、名前、色は未決で、仮の3種類を入れている
+// 種類の名前と色の仕様は Figma の「色」の md（node 233:3420）の「！色」にある。
+// 並び順は、コメント画面の種類のバーに出す順である
 export const EXCLAMATION_KINDS = [
   { id: "wa", name: "ワァ！", color: "#ff2d42" },
-  { id: "atsui", name: "アツイ！", color: "#ff6200" },
   { id: "naichau", name: "ナイチャウ！", color: "#1b9cf2" },
+  { id: "naruhodo", name: "ナルホド！", color: "#67dd30" },
+  { id: "omoshiroi", name: "オモシロイ！", color: "#ffae17" },
+  { id: "kininaru", name: "キニナル！", color: "#cb6be9" },
+  { id: "atsui", name: "アツイ！", color: "#ff6200" },
 ] as const;
 
 export type ExclamationKind = (typeof EXCLAMATION_KINDS)[number];

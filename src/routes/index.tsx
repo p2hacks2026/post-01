@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HelloScreenContainer } from "../screens/hello/HelloScreenContainer";
+import { Placeholder } from "../screens/presentation-switch/Placeholder";
 
-export const Route = createFileRoute("/")({ component: HelloScreenContainer });
+// TODO: #81 で PresentationSetupScreenContainer に差し替える
+export const Route = createFileRoute("/")({
+  component: () => <Placeholder name="発表準備画面" />,
+});
