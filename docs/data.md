@@ -30,7 +30,7 @@ flowchart LR
 
 | 部分 | 状況 |
 | --- | --- |
-| D1 の `exclamations` の表 | 表はある。読み書きする処理は、まだない（#54、#55） |
+| D1 の `exclamations` の表 | 表はある。書く処理はある。読む処理は、まだない（#54） |
 | Durable Object の値を変えるメソッド | スライドを切り替えるメソッドはある。開始、終了、経過時間のメソッドは、まだない（#52、#69） |
 | R2 への画像の保存 | まだない（#85） |
 
@@ -240,16 +240,21 @@ sequenceDiagram
   participant O as Durable Object
   participant A as つないでいる画面
   S->>W: POST /api/join/:joinCode/exclamations
-  W->>D: 発表を引く（ID、スライドの枚数）
+  W->>D: 発表を引く（ID）
   W->>O: 今の値を読む
-  O-->>W: 発表中である
+  O-->>W: 状態、出した中で最大のスライド番号
   W->>D: exclamations に保存する
   W->>O: 配信を頼む
   O-->>A: exclamation_added
   W-->>S: 201
 ```
 
-状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。
+状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。「！」の確かめ方は [060](adr/060-check-exclamation-slide-against-max-shown-slide.md) にある。
+
+- 発表中でないときは409を、スライド番号が出した中で最大のスライド番号を超えるときは404を返す。どちらのときも保存も配信もしない
+- 出した中で最大のスライド番号はスライドの枚数を超えないので、スライドの枚数は読まない
+- ID と送信時刻はルートで1回だけ作り、保存、配信、応答に同じ値を使う
+- 確かめてから保存するまでの間に発表が終了しても、その「！」は保存して配る
 
 ## 操作ごとの読み書き
 
@@ -267,7 +272,7 @@ sequenceDiagram
 | スライドを切り替える | `page_count` を読む | `currentSlide`、`maxShownSlide` を書く | |
 | 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
 | 経過時間の状態を取る | | `timerStartedAt` を読む | |
-| 「！」を送る | `page_count` を読み、`exclamations` に書く | 発表中かを読む。配信する | |
+| 「！」を送る | `exclamations` に書く | `state`、`maxShownSlide` を読む。配信する | |
 | 「！」の一覧を返す | `exclamations` を読む | `startedAt`、`timerStartedAt` を読む | |
 | スライドの画像を返す | | 呼ばない | `slides/` から読む |
 
@@ -288,3 +293,4 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
+- [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)

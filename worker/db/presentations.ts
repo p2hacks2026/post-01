@@ -81,7 +81,7 @@ export async function saveScript(db: Db, id: string, slideNumber: number, script
     .where(eq(presentations.id, id));
 }
 
-function randomToken(): string {
+export function randomToken(): string {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
 }
 
