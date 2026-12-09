@@ -1,8 +1,12 @@
 import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
+import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
+import type { Exclamation } from "@shared/exclamation";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
+import { exclamations } from "../db/schema";
+import type { Progress } from "../durable-objects/presentation";
 import { createTestPresentation, saveTestProgress } from "../test-helpers";
 
 const url = (joinCode: string, path = "") => `http://example.com/api/join/${joinCode}${path}`;
@@ -15,6 +19,35 @@ function send(joinCode: string, body: unknown) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+const exclamation = { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" };
+const presenting: Partial<Progress> = { state: "presenting", currentSlide: 1, maxShownSlide: 1 };
+
+async function createPresenting(progress: Partial<Progress> = {}) {
+  const created = await create();
+  await saveTestProgress(created.id, { ...presenting, ...progress });
+  return created;
+}
+
+function savedExclamations(presentationId: string) {
+  return createDb(env.DB)
+    .select()
+    .from(exclamations)
+    .where(eq(exclamations.presentationId, presentationId));
+}
+
+async function connect(path: string) {
+  const res = await exports.default.fetch(`http://example.com/api/${path}/ws`, upgrade);
+  const ws = res.webSocket;
+  if (!ws) throw new Error("webSocket not found");
+  const received: ServerMessage[] = [];
+  ws.addEventListener("message", (event) => {
+    received.push(JSON.parse(event.data as string));
+  });
+  ws.accept();
+  await expect.poll(() => received.length).toBe(1);
+  return { ws, received };
 }
 
 async function durableObjectIds() {
@@ -73,43 +106,129 @@ test("発表中の値が保存されている発表を引いたとき200で出�
 test("位置が1を超える「！」を送ったとき400で invalid_input を返す", async () => {
   const { joinCode } = await create();
 
-  const res = await send(joinCode, { slideNumber: 1, position: { x: 1.1, y: 0 }, kind: "wa" });
+  const res = await send(joinCode, { ...exclamation, position: { x: 1.1, y: 0 } });
 
   expect(res.status).toBe(400);
   expect(await res.json()).toEqual({ error: "invalid_input" });
 });
 
-test("文章とユーザーネームのない「！」を送ったとき201でどちらも null の「！」を返す", async () => {
-  const { joinCode } = await create();
+test("発表中の発表に送ったとき201でサーバーが受け取った時刻と22文字の ID を付けて保存した「！」を返す", async () => {
+  const { id, joinCode } = await createPresenting();
+  const before = Date.now();
 
-  const res = await send(joinCode, { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" });
+  const res = await send(joinCode, { ...exclamation, text: "すごい", username: "taro" });
 
+  const after = Date.now();
   expect(res.status).toBe(201);
-  expect(await res.json()).toMatchObject({
-    slideNumber: 1,
-    kind: "wa",
-    text: null,
-    username: null,
-  });
+  const body = (await res.json()) as Exclamation;
+  expect(body).toMatchObject({ ...exclamation, text: "すごい", username: "taro" });
+  expect(body.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  expect(body.sentAt).toBeGreaterThanOrEqual(before);
+  expect(body.sentAt).toBeLessThanOrEqual(after);
+  expect(await savedExclamations(id)).toEqual([
+    {
+      id: body.id,
+      presentationId: id,
+      slideNumber: 1,
+      positionX: 0,
+      positionY: 1,
+      kind: "wa",
+      text: "すごい",
+      username: "taro",
+      sentAt: new Date(body.sentAt),
+    },
+  ]);
 });
 
-test("空白だけの文章と空のユーザーネームの「！」を送ったとき201でどちらも null の「！」を返す", async () => {
-  const { joinCode } = await create();
+test("発表中の発表に送ったとき3種類の接続すべてに応答と同じ「！」が届く", async () => {
+  const { id, joinCode, presenterToken } = await createPresenting();
+  const connections = await Promise.all([
+    connect(`presenter/${presenterToken}`),
+    connect(`screen/${joinCode}`),
+    connect(`join/${joinCode}`),
+  ]);
 
-  const res = await send(joinCode, {
-    slideNumber: 1,
-    position: { x: 0, y: 1 },
-    kind: "wa",
-    text: " 　",
-    username: "",
-  });
+  const res = await send(joinCode, exclamation);
+
+  expect(res.status).toBe(201);
+  const body = await res.json();
+  for (const { ws, received } of connections) {
+    await expect.poll(() => received.length).toBe(2);
+    expect(received[1]).toEqual({ type: "exclamation_added", exclamation: body });
+    ws.close(1000);
+  }
+  expect(await savedExclamations(id)).toHaveLength(1);
+});
+
+test("文章とユーザーネームのない「！」を送ったときどちらも null で保存する", async () => {
+  const { id, joinCode } = await createPresenting();
+
+  const res = await send(joinCode, exclamation);
 
   expect(res.status).toBe(201);
   expect(await res.json()).toMatchObject({ text: null, username: null });
+  expect(await savedExclamations(id)).toMatchObject([{ text: null, username: null }]);
+});
+
+test("空白だけの文章と空のユーザーネームの「！」を送ったときどちらも null で保存する", async () => {
+  const { id, joinCode } = await createPresenting();
+
+  const res = await send(joinCode, { ...exclamation, text: " 　", username: "" });
+
+  expect(res.status).toBe(201);
+  expect(await res.json()).toMatchObject({ text: null, username: null });
+  expect(await savedExclamations(id)).toMatchObject([{ text: null, username: null }]);
+});
+
+test("出した中で最大のスライド番号ちょうどの「！」を送ったとき201を返す", async () => {
+  const { joinCode } = await createPresenting({ currentSlide: 1, maxShownSlide: 2 });
+
+  const res = await send(joinCode, { ...exclamation, slideNumber: 2 });
+
+  expect(res.status).toBe(201);
+});
+
+test("出した中で最大のスライド番号を超える「！」を送ったとき404で slide_not_found を返して保存しない", async () => {
+  const { id, joinCode } = await createPresenting({ currentSlide: 1, maxShownSlide: 2 });
+
+  const res = await send(joinCode, { ...exclamation, slideNumber: 3 });
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "slide_not_found" });
+  expect(await savedExclamations(id)).toEqual([]);
+});
+
+test("準備中の発表に送ったとき409で invalid_state を返して保存しない", async () => {
+  const { id, joinCode } = await create();
+
+  const res = await send(joinCode, exclamation);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedExclamations(id)).toEqual([]);
+});
+
+test("終了した発表に送ったとき409で invalid_state を返して保存しない", async () => {
+  const { id, joinCode } = await createPresenting({ state: "ended" });
+
+  const res = await send(joinCode, exclamation);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedExclamations(id)).toEqual([]);
+});
+
+test("発表者用の文字列で送ったとき404で presentation_not_found を返す", async () => {
+  const { presenterToken } = await createPresenting();
+
+  const res = await send(presenterToken, exclamation);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
 test("発行していない文字列に「！」を送ったとき404で presentation_not_found を返す", async () => {
-  const res = await send("ABC123", { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" });
+  const res = await send("ABC123", exclamation);
 
   expect(res.status).toBe(404);
   expect(await res.json()).toEqual({ error: "presentation_not_found" });

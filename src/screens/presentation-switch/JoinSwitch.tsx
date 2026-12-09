@@ -1,6 +1,7 @@
 import type { AudiencePresentation } from "@shared/presentation";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
+import { StartScreenContainer } from "../start/StartScreenContainer";
 import { LookupFallback } from "./LookupFallback";
 import { Placeholder } from "./Placeholder";
 import { joinScreenFor } from "./screen-for-state";
@@ -35,8 +36,8 @@ function ByState({
         <>
           {/* 発表中に参加したあとのコメント画面は、自分で WebSocket につないで切れたことを出す */}
           {screen.state === "preparing" && <ConnectionLostNotice status={status} />}
-          {/* TODO: #131 で StartScreenContainer に差し替え、screen.state を渡す */}
-          <Placeholder name="スタート画面" />
+          {/* 準備中から発表中に変わっても同じ位置に描くので、参加の記録を持ったまま表示が切り替わる */}
+          <StartScreenContainer joinCode={joinCode} state={screen.state} />
         </>
       );
     case "read-only-comment":
