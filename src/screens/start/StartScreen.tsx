@@ -39,7 +39,6 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
           onJoin(username.trim());
         }}
       >
-        {/* TODO: 字数の表示（今の字数と上限）は、デザインのフレームに足されてから作る */}
         <label className="flex w-full flex-col gap-2">
           ユーザーネーム
           <input
