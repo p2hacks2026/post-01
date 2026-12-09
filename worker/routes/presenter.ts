@@ -56,10 +56,14 @@ export const presenter = new Hono<{ Bindings: Env }>()
     );
     if (!found) return c.json(apiError("presentation_not_found"), 404);
     const { joinCode, pdfFilename, pageCount, scripts } = found;
-    const { state, currentSlide } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    const { state, currentSlide, startedAt, endedAt } = await c.env.PRESENTATION.getByName(
+      found.id,
+    ).getProgress();
     const body: PresenterPresentation = {
       state,
       currentSlide,
+      startedAt,
+      endedAt,
       joinCode,
       pdfFilename,
       slides: slideImageUrls(joinCode, pageCount).map((slide, index) => ({

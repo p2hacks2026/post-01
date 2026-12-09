@@ -7,7 +7,7 @@
 | 置き場所 | 置くもの | 単位 |
 | --- | --- | --- |
 | D1 | 準備で決まる値（URL の文字列、元の PDF のファイル名、スライドの枚数、台本）と「！」 | データベースは1つで、発表1つが `presentations` の1行になる |
-| Durable Object | 発表の途中で変わる値（状態、現在のスライド、出した中で最大のスライド番号、発表中になった時刻、経過時間を数え始めた時刻）と、WebSocket の接続 | 発表1つにつき1つ |
+| Durable Object | 発表の途中で変わる値（状態、現在のスライド、出した中で最大のスライド番号、発表中になった時刻、経過時間を数え始めた時刻、終了した時刻）と、WebSocket の接続 | 発表1つにつき1つ |
 | R2 | 元の PDF とスライドの画像 | バケットは1つ |
 
 ```mermaid
@@ -21,7 +21,7 @@ flowchart LR
 
 - 操作は HTTP で送り、WebSocket は配信だけに使う（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
 - どの操作でも、Worker は最初に URL の文字列で D1 の `presentations` から発表を引く。Durable Object を呼ぶときは、引いた ID を名前にする（[039](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
-- 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[044](adr/044-store-values-that-change-during-presentation-in-durable-object.md)）
+- 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[067](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）
 - Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す
 
 ## 実装の状況
@@ -129,6 +129,7 @@ CREATE TABLE IF NOT EXISTS progress (
 | `maxShownSlide` | 数値 | 0 | 発表者が出した中で最大のスライド番号。1からこの番号までを、出したスライドとして扱う |
 | `startedAt` | 数値か null | null | 発表中になった時刻。Unix 時刻のミリ秒 |
 | `timerStartedAt` | 数値か null | null | 経過時間を最後に数え始めた時刻。Unix 時刻のミリ秒。経過時間が止まっているときは null |
+| `endedAt` | 数値か null | null | 終了した時刻。Unix 時刻のミリ秒 |
 
 - 行は発表を開始する操作のときに初めて作られる。それまでは行がなく、準備中として扱う
 - キーと値の API（`ctx.storage.kv`）は使わない。この API で保存した値は、SQL からも Data Studio からも読めない
@@ -139,7 +140,7 @@ CREATE TABLE IF NOT EXISTS progress (
 | 操作 | 確かめること | 書くキー | 配るメッセージ |
 | --- | --- | --- | --- |
 | 開始する | 準備中である | `state`、`currentSlide`（1にする）、`maxShownSlide`（1にする）、`startedAt` | `state_changed` |
-| 終了する | 発表中である | `state` | `state_changed` |
+| 終了する | 発表中である | `state`、`endedAt` | `state_changed` |
 | スライドを切り替える | 発表中で、切り替える先がスライドの枚数以下である | `currentSlide`、`maxShownSlide` | `current_slide_changed` |
 | 経過時間を始める | 発表中で、経過時間が止まっている | `timerStartedAt` | `timer_changed`（発表者用 URL の接続にだけ） |
 | 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | `timer_changed`（発表者用 URL の接続にだけ） |
@@ -296,10 +297,10 @@ sequenceDiagram
 | スライドの画像を保存する | `page_count`、`slides_completed_at` を読む | 呼ばない | `slides/` に書く |
 | 画像がそろったことを記録する | `page_count`、`slides_completed_at` を読み、`slides_completed_at` を書く | 呼ばない | `slides/` のキーを読む |
 | 台本を保存する | `page_count` を読み、`scripts` を書く | 準備中かを読む | |
-| 発表を引く | `page_count` を読む。発表者用のときは `pdf_filename` と `scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む | |
+| 発表を引く | `page_count` を読む。発表者用のときは `pdf_filename` と `scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む。発表者用のときは `startedAt` と `endedAt` も読む | |
 | WebSocket でつなぐ | | 接続を渡す。今の状態を送る | |
 | 開始する | | `state`、`currentSlide`、`maxShownSlide`、`startedAt` を書く | |
-| 終了する | | `state` を書く | |
+| 終了する | | `state`、`endedAt` を書く | |
 | スライドを切り替える | `page_count` を読む | `currentSlide`、`maxShownSlide` を書く | |
 | 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
 | 経過時間の状態を取る | | `timerStartedAt` を読む | |
@@ -320,7 +321,8 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [D1 は Drizzle ORM で読み書きし、マイグレーションは drizzle-kit で作って Wrangler で適用する](adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md)
 - [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
-- [発表の途中で変わる値は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/044-store-values-that-change-during-presentation-in-durable-object.md)
+- [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
+- [開始と終了の時刻は、発表者用の発表を引く応答で返す](adr/068-return-start-and-end-times-in-presenter-presentation.md)
 - [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
