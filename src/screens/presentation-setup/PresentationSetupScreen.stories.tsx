@@ -1,13 +1,91 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { PresentationSetupScreen } from "./PresentationSetupScreen";
+import { useState } from "react";
+import { fn } from "storybook/test";
+import {
+  PresentationSetupScreen,
+  type PresentationSetupScreenProps,
+  type Slide,
+} from "./PresentationSetupScreen";
+
+// 本物のスライドの画像は R2 にある WebP。stories では番号を書いた SVG で代える
+function mockSlides(count: number): Slide[] {
+  return Array.from({ length: count }, (_, index) => {
+    const imageUrl = `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#d9d9d9"/><text x="800" y="480" font-size="120" text-anchor="middle" fill="#4b4b4b">スライド ${index + 1}</text></svg>`,
+    )}`;
+    return {
+      thumbnailUrl: imageUrl,
+      imageUrl,
+      script: index === 0 ? "" : `スライド ${index + 1} の台本です。\n改行もできます。`,
+    };
+  });
+}
+
+// 台本を書き換えたら slides も書き換え、入力した文字が入力欄に残るようにする。
+// useArgs で args を書き換えると反映が非同期になり、速く打つと文字が抜ける
+function ScreenWithScriptState(props: PresentationSetupScreenProps) {
+  const [slides, setSlides] = useState(props.slides);
+  if (props.slides === undefined || slides === undefined) {
+    return <PresentationSetupScreen {...props} />;
+  }
+  const { onScriptChange } = props;
+  return (
+    <PresentationSetupScreen
+      {...props}
+      slides={slides}
+      onScriptChange={(slideIndex: number, script: string) => {
+        onScriptChange(slideIndex, script);
+        setSlides((current) =>
+          current?.map((slide, index) => (index === slideIndex ? { ...slide, script } : slide)),
+        );
+      }}
+    />
+  );
+}
 
 const meta = {
   component: PresentationSetupScreen,
   parameters: { layout: "fullscreen" },
+  render: (args) => <ScreenWithScriptState {...args} />,
 } satisfies Meta<typeof PresentationSetupScreen>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+const beforeImportArgs = { importing: false, onFileSelect: fn() };
+
+export const BeforeImport: Story = { args: beforeImportArgs };
+
+export const Importing: Story = { args: { ...beforeImportArgs, importing: true } };
+
+export const NotPdf: Story = { args: { ...beforeImportArgs, importError: "not-pdf" } };
+
+export const TooLarge: Story = { args: { ...beforeImportArgs, importError: "too-large" } };
+
+export const UnsupportedBrowser: Story = {
+  args: { ...beforeImportArgs, importError: "unsupported-browser" },
+};
+
+export const ImportFailed: Story = { args: { ...beforeImportArgs, importError: "failed" } };
+
+const preparedArgs = {
+  slides: mockSlides(9),
+  scriptSaveFailed: false,
+  onScriptChange: fn(),
+  onStart: fn(),
+};
+
+export const Prepared: Story = { args: preparedArgs };
+
+export const OneSlide: Story = {
+  args: { ...preparedArgs, slides: mockSlides(1) },
+};
+
+export const ManySlides: Story = {
+  args: { ...preparedArgs, slides: mockSlides(60) },
+};
+
+export const ScriptSaveFailed: Story = {
+  args: { ...preparedArgs, scriptSaveFailed: true },
+};
