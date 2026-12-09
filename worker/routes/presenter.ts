@@ -59,26 +59,31 @@ export const presenter = new Hono<{ Bindings: Env }>()
   .post("/:presenterToken/start", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("preparing");
-    if (presentation.state !== "preparing") return c.json(apiError("invalid_state"), 409);
-    const body: PresentationProgress = { state: "presenting", currentSlide: 1 };
+    const result = await c.env.PRESENTATION.getByName(found.id).start();
+    if (!result.ok) return c.json(apiError(result.error), 409);
+    const body: PresentationProgress = result.progress;
     return c.json(body, 200);
   })
   .post("/:presenterToken/end", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("presenting");
-    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
-    const body: PresentationProgress = { state: "ended", currentSlide: presentation.currentSlide };
+    const result = await c.env.PRESENTATION.getByName(found.id).end();
+    if (!result.ok) return c.json(apiError(result.error), 409);
+    const body: PresentationProgress = result.progress;
     return c.json(body, 200);
   })
   .put("/:presenterToken/current-slide", jsonInput(currentSlideSchema), async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("presenting");
-    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
     const { slideNumber } = c.req.valid("json");
-    if (slideNumber > presentation.slides.length) return c.json(apiError("slide_not_found"), 404);
+    const result = await c.env.PRESENTATION.getByName(found.id).switchSlide(
+      slideNumber,
+      found.pageCount,
+    );
+    if (!result.ok) {
+      if (result.error === "invalid_state") return c.json(apiError("invalid_state"), 409);
+      return c.json(apiError("slide_not_found"), 404);
+    }
     return c.json({ currentSlide: slideNumber }, 200);
   })
   .put("/:presenterToken/scripts/:slideNumber", slideParam, jsonInput(scriptSchema), async (c) => {
