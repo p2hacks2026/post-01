@@ -1,0 +1,185 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
+import { useState } from "react";
+import { expect, fn, within } from "storybook/test";
+import { PresenterToolScreen, type PresenterToolScreenProps } from "./PresenterToolScreen";
+import type { RecentExclamation } from "./RecentExclamations";
+import currentImageUrl from "./stories/current-slide.webp";
+import nextImageUrl from "./stories/next-slide.webp";
+
+const script =
+  '例えば、小さくなる日本で日本の高齢者率は上がり続け、人口に占める割合は3割近くなっていますほかにも昨年の死亡者数のうち8割が高齢者だったり、65歳以上の約五人に一人が認知症になるという推計が出るなど、\n大切な人と突然話せなくなる"もしも"は、誰にでも訪れうる問題になっています';
+
+const slides = Array.from({ length: 16 }, (_, index) => ({
+  imageUrl: index % 2 === 1 ? currentImageUrl : nextImageUrl,
+  script: index === 3 ? script : `スライド ${index + 1} の台本です。`,
+}));
+
+const recent: RecentExclamation[] = [
+  {
+    id: "3",
+    kind: "wa",
+    username: "びっくりくん",
+    presentationTime: "00:12",
+    text: "プロセの完成度ではない",
+  },
+  {
+    id: "2",
+    kind: "wa",
+    username: "お兄さん",
+    presentationTime: "00:12",
+    text: "ガチで何を言っているの？？？",
+  },
+  {
+    id: "1",
+    kind: "naruhodo",
+    username: "おじさん",
+    presentationTime: "00:10",
+    text: "可愛くなれて嬉しいナ😍",
+  },
+];
+
+function InteractiveScreen(props: PresenterToolScreenProps) {
+  const [currentSlide, setCurrentSlide] = useState(props.currentSlide);
+  const [elapsedTime, setElapsedTime] = useState(props.elapsedTime);
+  return (
+    <PresenterToolScreen
+      {...props}
+      currentSlide={currentSlide}
+      elapsedTime={elapsedTime}
+      exclamations={currentSlide === props.currentSlide ? props.exclamations : []}
+      onPreviousSlide={() => {
+        props.onPreviousSlide();
+        setCurrentSlide(currentSlide - 1);
+      }}
+      onNextSlide={() => {
+        props.onNextSlide();
+        setCurrentSlide(currentSlide + 1);
+      }}
+      onStartTimer={() => {
+        props.onStartTimer();
+        setElapsedTime("00:00");
+      }}
+      onResetTimer={() => {
+        props.onResetTimer();
+        setElapsedTime(null);
+      }}
+    />
+  );
+}
+
+const meta = {
+  component: PresenterToolScreen,
+  parameters: { layout: "fullscreen" },
+  args: {
+    slides,
+    currentSlide: 4,
+    exclamations: recent,
+    elapsedTime: "00:12",
+    joinUrl: "https://example.com/join/123456",
+    displayUrl: "https://example.com/screen/123456",
+    onPreviousSlide: fn(),
+    onNextSlide: fn(),
+    onStartTimer: fn(),
+    onResetTimer: fn(),
+    onEnd: fn(),
+  },
+  render: (args) => (
+    <InteractiveScreen key={`${args.currentSlide}/${args.elapsedTime}`} {...args} />
+  ),
+} satisfies Meta<typeof PresenterToolScreen>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Running: Story = {};
+
+export const BeforeStart: Story = { args: { elapsedTime: null } };
+
+export const LastSlide: Story = {
+  args: { currentSlide: slides.length, exclamations: [] },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByText("次のスライドはありません")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "次のスライド" })).toBeDisabled();
+    await userEvent.keyboard("{ArrowRight}[Space]");
+    await expect(args.onNextSlide).not.toHaveBeenCalled();
+    await expect(args.onEnd).not.toHaveBeenCalled();
+  },
+};
+
+export const NoExclamations: Story = { args: { exclamations: [] } };
+
+export const ManyExclamations: Story = {
+  args: {
+    exclamations: Array.from({ length: 24 }, (_, i) => ({
+      id: String(i),
+      kind: EXCLAMATION_KINDS[i % EXCLAMATION_KINDS.length]!.id,
+      username: i % 3 === 0 ? null : "聴取者",
+      presentationTime: i < 13 ? `00:${String(12 - i).padStart(2, "0")}` : "開始前",
+      text: i % 4 === 1 ? null : `スライドを見て届いたコメント ${24 - i}`,
+    })),
+  },
+};
+
+export const MenuOpen: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "発表メニュー" }));
+    await expect(await within(canvasElement.ownerDocument.body).findByRole("menu")).toBeVisible();
+  },
+};
+
+export const EndConfirmation: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "終了" }));
+    await expect(
+      await within(canvasElement.ownerDocument.body).findByRole("alertdialog"),
+    ).toBeVisible();
+  },
+};
+
+// キーでスライドを切り替えても、フォーカス中のボタンや背後の画面を操作しないことを確かめる。
+export const SlideNavigation: Story = {
+  args: { currentSlide: 1, exclamations: [], elapsedTime: null },
+  play: async ({ canvas, canvasElement, userEvent, args }) => {
+    await expect(canvas.getByRole("button", { name: "前のスライド" })).toBeDisabled();
+    const start = canvas.getByRole("button", { name: "発表計測スタート" });
+    start.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(args.onPreviousSlide).not.toHaveBeenCalled();
+    await userEvent.keyboard("[Space]");
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 2" })).toBeVisible();
+    await expect(args.onStartTimer).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 3" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 2" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 3" })).toBeVisible();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 2" })).toBeVisible();
+    await expect(args.onPreviousSlide).toHaveBeenCalledTimes(2);
+    await expect(args.onNextSlide).toHaveBeenCalledTimes(3);
+
+    await userEvent.click(start);
+    await expect(args.onStartTimer).toHaveBeenCalledOnce();
+    await expect(await canvas.findByRole("timer")).toHaveTextContent("00:00");
+    const body = within(canvasElement.ownerDocument.body);
+    const menu = canvas.getByRole("button", { name: "発表メニュー" });
+    await userEvent.click(menu);
+    await userEvent.keyboard("{ArrowRight}{Escape}");
+    await expect(body.queryByRole("menu")).not.toBeInTheDocument();
+    await expect(args.onNextSlide).toHaveBeenCalledTimes(3);
+    await userEvent.click(menu);
+    await userEvent.click(await body.findByRole("menuitem", { name: "発表をやり直す" }));
+    await expect(args.onResetTimer).toHaveBeenCalledOnce();
+    await expect(await canvas.findByRole("button", { name: "発表計測スタート" })).toBeVisible();
+
+    const end = canvas.getByRole("button", { name: "終了" });
+    await userEvent.click(end);
+    await userEvent.click(await body.findByRole("button", { name: "キャンセル" }));
+    await expect(args.onEnd).not.toHaveBeenCalled();
+    await userEvent.click(end);
+    await userEvent.click(await body.findByRole("button", { name: "発表を終了" }));
+    await expect(args.onEnd).toHaveBeenCalledOnce();
+  },
+};
