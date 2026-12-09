@@ -80,7 +80,7 @@ erDiagram
 
 - `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
 - `pdf_filename` と `page_count` は発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[064](adr/064-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
+- `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[065](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
 
 ### `exclamations`
 
@@ -323,4 +323,4 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)
 - [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
 - [発表中の発表への開始と、終了した発表への終了は、409と `invalid_state` で断る](adr/062-reject-repeated-start-and-end-with-invalid-state.md)
-- [スライドの画像は1枚ずつフォームで受け取り、全ページがそろうまで発表を引けないようにする](adr/064-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)
+- [スライドの画像は1枚ずつフォームで受け取り、全ページがそろうまで発表を引けないようにする](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)
