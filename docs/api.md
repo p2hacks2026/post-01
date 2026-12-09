@@ -72,7 +72,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、画像の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
-- 保存した台本は WebSocket では配らない（[063](adr/063-do-not-deliver-scripts-over-websocket.md)）
+- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）
 - 経過時間を始める操作と0:00に戻す操作を受け付けるのは、発表中の発表だけである
 - 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
 
