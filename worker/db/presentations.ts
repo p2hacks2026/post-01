@@ -92,7 +92,7 @@ export async function completeSlides(db: Db, id: string) {
     .where(and(eq(presentations.id, id), isNull(presentations.slidesCompletedAt)));
 }
 
-function randomToken(): string {
+export function randomToken(): string {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(TOKEN_BYTES)));
 }
 
