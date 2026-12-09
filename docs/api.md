@@ -212,3 +212,31 @@ type PresenterTimer = { timerStartedAt: number | null };
 経過時間の表示は、`GET /api/presenter/:presenterToken/timer` の応答と `timer_changed` で変える。経過時間を始める操作と0:00に戻す操作の応答は、成否を画面に出すことにだけ使う（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）。
 
 いまの Durable Object が送るのは、つないだ直後の `snapshot` だけである。ほかのメッセージは型を定義しただけで、まだ送っていない。
+
+### 画面からつなぐ
+
+画面は `src/features/sync/` の `usePresentationConnection` でつなぐ（[052](adr/052-connect-websocket-with-hook-and-reconnect-with-backoff.md)）。hook は接続の状態を返す。接続が切れていることを画面に出すには、その状態を `ConnectionLostNotice` に渡す。
+
+```tsx
+const status = usePresentationConnection(
+  { kind: "presenter", presenterToken },
+  {
+    onOpen: (isReconnect) => {},
+    onMessage: (message) => {},
+  },
+);
+
+return <ConnectionLostNotice status={status} />;
+```
+
+| 渡すもの | 中身 |
+| --- | --- |
+| 1つ目の引数 | つなぐ先。`{ kind: "presenter", presenterToken }`、`{ kind: "screen", joinCode }`、`{ kind: "join", joinCode }` のどれかで、`kind` に合うルートにつなぐ |
+| 2つ目の引数の `onOpen` | つながるたびに呼ばれる。2回目以降につながったときは、引数が `true` になる |
+| 2つ目の引数の `onMessage` | 届いたメッセージを `ServerMessage` のまま受け取る。hook はメッセージを種類で振り分けない |
+
+- hook が返す状態は最初につないでいる間の `connecting`、つながっている間の `open`、つなぎ直している間の `reconnecting` の3つである
+- 接続が切れたら、間隔を1秒から倍ずつ5秒まで延ばしてつなぎ直す。回数の上限はない
+- hook を使う部品が外れると、接続を閉じる
+- `ConnectionLostNotice` は状態が `reconnecting` のときだけ出る。見た目はデザインが決まるまでの仮のものである
+- つなぎ直したあとに「！」を取り直すかどうかは、画面ごとに決める。取り直す画面は `onOpen` の中で「！」の一覧を返すルートを呼ぶ
