@@ -85,8 +85,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 発表中の発表への開始と、終了した発表への終了も、409と `invalid_state` を返す。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる（[062](adr/062-reject-repeated-start-and-end-with-invalid-state.md)）
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、発表名と発表者名の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
-- PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[066](adr/066-keep-presentation-and-presenter-names-in-presentations.md)）
-- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[066](adr/066-keep-presentation-and-presenter-names-in-presentations.md)）
+- PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[067](adr/067-keep-presentation-and-presenter-names-in-presentations.md)）
+- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[067](adr/067-keep-presentation-and-presenter-names-in-presentations.md)）
 - 画像の保存を受け付けるのは、画像がそろう前の発表だけである。完了したあとの発表には409と `invalid_state` を返す
 - 画像は1枚につき5MBまでで、値は `shared/limits.ts` の `SLIDE_IMAGE_MAX_BYTES` にある。本文を読む前に、`Content-Length` が2枚分の上限とフォームの区切りの分を超えていないかを確かめる。`Content-Length` がないときと0のときは、400と `invalid_input` を返す
 - 画像は `File.type` が `image/webp` で、先頭の4バイトが `RIFF`、8バイト目からの4バイトが `WEBP` のものだけを受け付ける

@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[066-keep-presentation-and-presenter-names-in-presentations.md](066-keep-presentation-and-presenter-names-in-presentations.md) を参照）
+置き換え済み（[067-keep-presentation-and-presenter-names-in-presentations.md](067-keep-presentation-and-presenter-names-in-presentations.md) を参照）
 
 ## 背景
 
