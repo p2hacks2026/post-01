@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { ApiErrorCode } from "@shared/api-error";
 import type { ServerMessage } from "@shared/messages";
 import type { PresentationProgress } from "@shared/presentation";
 
@@ -12,6 +13,10 @@ export type Progress = PresentationProgress & {
   startedAt: number | null;
   timerStartedAt: number | null;
 };
+
+export type ChangeResult<E extends ApiErrorCode> =
+  | { ok: true; progress: PresentationProgress }
+  | { ok: false; error: E };
 
 const PREPARING: Progress = {
   state: "preparing",
@@ -55,6 +60,19 @@ export class Presentation extends DurableObject<Env> {
     return { ...PREPARING, ...(JSON.parse(row.value) as Partial<Progress>) };
   }
 
+  switchSlide(
+    slideNumber: number,
+    pageCount: number,
+  ): ChangeResult<"invalid_state" | "slide_not_found"> {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
+    if (slideNumber > pageCount) return { ok: false, error: "slide_not_found" };
+    const maxShownSlide = Math.max(progress.maxShownSlide, slideNumber);
+    this.saveProgress({ ...progress, currentSlide: slideNumber, maxShownSlide });
+    this.broadcast({ type: "current_slide_changed", currentSlide: slideNumber });
+    return { ok: true, progress: { state: progress.state, currentSlide: slideNumber } };
+  }
+
   broadcast(message: ServerMessage, kinds: readonly ConnectionKind[] = CONNECTION_KINDS): void {
     for (const kind of kinds) {
       for (const ws of this.ctx.getWebSockets(kind)) {
@@ -64,6 +82,14 @@ export class Presentation extends DurableObject<Env> {
         } catch {}
       }
     }
+  }
+
+  // TODO: #52 が足す saveProgress に差し替える
+  private saveProgress(progress: Progress): void {
+    this.ctx.storage.sql.exec(
+      "INSERT INTO progress (id, value) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value",
+      JSON.stringify(progress),
+    );
   }
 }
 
