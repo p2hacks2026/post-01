@@ -1,5 +1,5 @@
 import { USERNAME_MAX_LENGTH } from "@shared/limits";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 export type StartScreenProps =
   | { view: "form"; onJoin: (username: string) => void }
@@ -17,7 +17,7 @@ function Card({ className, children }: { className: string; children: ReactNode 
   // justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない
   return (
     <div
-      className={`m-auto flex w-full max-w-lg flex-col items-center rounded-2xl bg-light-bg ${className}`}
+      className={`m-auto flex w-full max-w-130 flex-col items-center bg-light-bg p-12 leading-[normal] ${className}`}
     >
       {children}
     </div>
@@ -26,41 +26,36 @@ function Card({ className, children }: { className: string; children: ReactNode 
 
 function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
   const [username, setUsername] = useState("");
-  const counterId = useId();
 
   return (
-    <Card className="px-12 pt-28 pb-12">
+    <Card className="gap-12 rounded-[20px]">
+      {/* TODO: デザインのフレームの見出しが仮の「Service Title」なので、サービス名が決まったら差し替える */}
+      <h1 className="text-[40px] font-bold text-black">Service Title</h1>
       {/* 入力欄で Enter を押したときの送信は、form の暗黙の送信に任せる。日本語の変換を確定する Enter では送信されない */}
       <form
-        className="flex w-full flex-col items-center gap-6"
+        className="flex w-full flex-col items-center gap-12"
         onSubmit={(event) => {
           event.preventDefault();
           onJoin(username.trim());
         }}
       >
-        <div className="flex w-full flex-col gap-2">
-          <label className="flex flex-col gap-2">
-            ユーザーネーム
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              maxLength={USERNAME_MAX_LENGTH}
-              placeholder="ゲスト"
-              autoComplete="off"
-              aria-describedby={counterId}
-              className="w-full rounded-md border border-light-border p-4 text-xl placeholder:text-light-text-placeholder"
-            />
-          </label>
-          {/* maxLength も length も UTF-16 のコード単位で数えるので、絵文字は 2 字になるが、表示が上限を超えることはない */}
-          <p id={counterId} className="text-right text-sm text-light-text-muted">
-            {username.length}/{USERNAME_MAX_LENGTH}
-          </p>
-        </div>
+        {/* TODO: 字数の表示（今の字数と上限）は、デザインのフレームに足されてから作る */}
+        <label className="flex w-full flex-col gap-2">
+          ユーザーネーム
+          <input
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            maxLength={USERNAME_MAX_LENGTH}
+            placeholder="ゲスト"
+            autoComplete="off"
+            className="w-full rounded-lg border-2 border-light-border p-4 text-xl/[normal] placeholder:text-light-text-placeholder"
+          />
+        </label>
         <button
           type="submit"
-          className="h-18 w-46 rounded-md bg-primary font-bold text-white shadow-[2px_2px_4px_rgb(0_0_0/0.25)]"
+          className="h-12 w-40 rounded-lg bg-primary text-xl font-bold text-white"
         >
-          入場
+          参加
         </button>
       </form>
     </Card>
@@ -69,8 +64,8 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
 
 function WaitingCard() {
   return (
-    <Card className="gap-2 p-12 text-center">
-      <h1 className="text-xl font-bold">発表が始まるまでお待ちください</h1>
+    <Card className="gap-2 rounded-2xl text-center">
+      <h1 className="text-xl/[normal] font-bold">発表が始まるまでお待ちください</h1>
       <p className="text-light-text-muted">始まると、この画面が自動で切り替わります</p>
     </Card>
   );
