@@ -13,6 +13,7 @@ lint は oxlint で行う（[071](071-lint-with-oxlint-including-type-aware-rule
 ## 決めたこと
 
 - `correctness` のカテゴリを error にする。ほかのカテゴリは全体では有効にせず、要るルールを名前で足す
+- `correctness` のルールのうち、`vi.fn()` に型引数を求めるルールは切る。文字列を `[...text]` のように展開することは検出しない
 - ADR の決まりのうち oxlint のルールで表せるものは、ルールにして確かめる。エラーメッセージを設定できるルールでは、メッセージにもとの ADR の番号を書く
 - ADR の決まりのうち、次のものを確かめる
 
@@ -41,7 +42,8 @@ lint は oxlint で行う（[071](071-lint-with-oxlint-including-type-aware-rule
   - import の循環と、同じモジュールを2回 import すること
   - 型だけの import を、`import type` を使わずに書くこと
   - await のない Promise。Drizzle のクエリのように `then` を持つだけのものも含める
-  - Promise を返す関数を、戻り値を使わないハンドラーに渡すこと。条件に Promise をそのまま書くこと
+  - Promise を返す関数を、戻り値を使わない引数に渡すこと。JSX の属性に渡すことは対象にしない
+  - 条件に Promise をそのまま書くこと
   - `switch` で union の分岐が抜けること。`default` があれば抜けていないと見なす
   - `type` のない `button`、中身のない要素を閉じタグで書くこと、要らない Fragment、要らない波かっこ、`={true}` と書いた属性、配列の添字を `key` にすること
 - `expect` には、2つめの引数にメッセージを渡してよい
@@ -57,6 +59,7 @@ lint は oxlint で行う（[071](071-lint-with-oxlint-including-type-aware-rule
 
 - 足したルールごとに、決まりを破るファイルを一時的に置いて、oxlint が検出することを確かめた。これらのファイルは残していない
 - ルールを足す前のコードに、足したルールを実行すると、検出は4件だった。`worker/routes/presentations.test.ts` の `worker/index.ts` の import、テンプレート文字列に入れた `URLSearchParams`、引数のない `toThrow()`、型引数のない `vi.fn()` である。1件めはテストファイルを対象から外し、残りはコードを直した
+- そのあと main に入ったコードを取り込むと、14件が検出された。JSX の属性に渡した Promise を返す関数が3件、文字列の展開が3件、型引数のない `vi.fn()` が6件、`String()` に渡した `FormData` の値が2件である。`String()` の2件はコードを直し、残りは下のとおりルールの設定を変えた
 
 ### `no-restricted-imports` を override ごとに書く
 
@@ -77,6 +80,9 @@ lint は oxlint で行う（[071](071-lint-with-oxlint-including-type-aware-rule
 - `vitest/valid-title` の `mustMatch` に、ひらがな、カタカナ、漢字のどれかを含む正規表現を渡した。英語だけの名前の `test` は、`describe` の中でも外でも検出された。`describe` の名前は対象にしていない。名前が「〜のとき〜になる」の形であることは確かめていない
 - `vitest/valid-expect` は、既定の設定では `expect(値, メッセージ)` を検出した。ルールを足す前のテストの3か所がこの書き方で、テストは通っている。`maxArgs` を2にすると検出されなくなった
 - `typescript/switch-exhaustiveness-check` は、既定の設定では `default` のある `switch` も検出した。`considerDefaultExhaustiveForUnions` を有効にすると検出されなくなった
+- `typescript/no-misused-promises` の `checksVoidReturn` の `attributes` を無効にすると、`onClick` のような JSX の属性に渡した Promise を返す関数は検出されなくなった。`forEach` の引数に渡した Promise を返す関数と、条件に書いた Promise は検出された
+- `typescript/no-misused-spread` の `allow` に `string` を渡すと、文字列の展開は検出されなくなった。オブジェクトに展開した `Map` は検出された
+- 検出された文字列の展開の3件は、文章を1文字ずつに分けて、長さを数えたり切り詰めたりする処理だった
 - `react/forbid-component-props` の `disallowedForPatterns` に `Icon*` を渡すと、`Icon` で始まるコンポーネントの `size` と `color` だけが検出された
 
 ### lint で確かめないもの
@@ -98,6 +104,18 @@ lint は oxlint で行う（[071](071-lint-with-oxlint-including-type-aware-rule
 
 ルールを足す前のコードで2件が検出された。`src/main.tsx` と `worker/test-setup.ts` で、どちらもライブラリの型に宣言を足すための `interface` である。採用しなかった。
 
-### 検出されたテストに合わせてルールを切る
+### 引数のない `toThrow()` を検出するルールを切る
 
-引数のない `toThrow()` と、型引数のない `vi.fn()` を検出するルールを切る案である。テストを直せば済むので、ルールは有効のままにした。
+検出は1件だった。テストを直せば済むので、ルールは有効のままにした。
+
+### 型引数のない `vi.fn()` を検出するルールを有効のままにする
+
+はじめは検出が1件で、テストを直して有効のままにしていた。main に入ったコードを取り込むと、1つのテストファイルで6件が検出された。型引数がなくてもテストは通っている。ADR の決まりではないので、ルールを切った。
+
+### JSX の属性に渡した Promise を返す関数も検出する
+
+検出は3件だった。そのうち2件のあるファイルには `() => void importPdf()` の形で書いた箇所もあり、そちらは検出されなかった。イベントのハンドラーに `async` の関数をそのまま渡す書き方を、決まりで禁じてはいない。採用しなかった。
+
+### 文字列の展開を `Array.from()` に書き換える
+
+`Array.from(text)` は検出されない。結果は `[...text]` と同じなので、書き換えても動きは変わらない。ルールを通すためだけの書き換えになるので、採用しなかった。

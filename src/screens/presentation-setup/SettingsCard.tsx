@@ -30,7 +30,12 @@ export function SettingsCard({
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
-              onSave(String(form.get("title")).trim(), String(form.get("presenterName")).trim());
+              const title = form.get("title");
+              const presenterName = form.get("presenterName");
+              onSave(
+                typeof title === "string" ? title.trim() : "",
+                typeof presenterName === "string" ? presenterName.trim() : "",
+              );
               setOpen(false);
             }}
           >

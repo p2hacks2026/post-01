@@ -66,7 +66,20 @@
         "checkThenables": true
       }
     ],
-    "typescript/no-misused-promises": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      {
+        "checksVoidReturn": {
+          "attributes": false
+        }
+      }
+    ],
+    "typescript/no-misused-spread": [
+      "error",
+      {
+        "allow": ["string"]
+      }
+    ],
     "typescript/switch-exhaustiveness-check": [
       "error",
       {
@@ -81,6 +94,7 @@
       }
     ],
     "vitest/prefer-importing-vitest-globals": "error",
+    "vitest/require-mock-type-parameters": "off",
     "vitest/valid-expect": [
       "error",
       {
