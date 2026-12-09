@@ -12,6 +12,9 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
     "paths": { "@shared/*": ["./shared/*"] }
   },
   "include": ["src", "shared", ".storybook/**/*", "worker-configuration.d.ts"]

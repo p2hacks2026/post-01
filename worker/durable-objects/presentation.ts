@@ -43,7 +43,7 @@ export class Presentation extends DurableObject<Env> {
     );
   }
 
-  async fetch(request: Request): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
     const kind = request.headers.get(CONNECTION_KIND_HEADER);
     if (!isConnectionKind(kind)) throw new Error("invalid connection kind");
     const { 0: client, 1: server } = new WebSocketPair();
