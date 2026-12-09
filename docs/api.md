@@ -16,6 +16,16 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - ルートは URL の種類ごとに `presenter`、`screen`、`join` に分ける。発表者だけができる操作は `/api/presenter/:presenterToken` の下に置く（[040](adr/040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）
 - 発表者用のパスに参加リンクの文字列を渡したときと、その逆のときは、発表が見つからないものとして扱う（[039](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
 
+### 画像がそろう前の発表
+
+発表を作ってから、全ページの画像を保存して完了を送るまでの発表は、画像の保存（`PUT …/slides/:slideNumber/images`）と完了（`POST …/slides/complete`）のルートからだけ引ける。ほかのルートでは、発表が見つからないものとして扱う（[060](adr/060-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）。
+
+画面が PDF を取り込む流れは次のとおりである。
+
+1. `POST /api/presentations` で PDF を送り、発表を作る
+2. ページごとに `PUT …/slides/:slideNumber/images` で一覧用と表示用の画像を送る
+3. 全ページを送ったら `POST …/slides/complete` を送る。204が返ったら、発表者用 URL へ移る
+
 ### 失敗の応答
 
 失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[041](adr/041-return-api-errors-as-status-and-error-code.md)）。コードの型は `shared/api-error.ts` にある。
@@ -61,7 +71,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `POST …/end` | 終了する | なし | 200、`PresentationProgress` | 409 `invalid_state` |
 | `PUT …/current-slide` | スライドを切り替える | JSON の `{ "slideNumber": 数値 }`。1以上の整数 | 200、`{ "currentSlide": 数値 }` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
 | `PUT …/scripts/:slideNumber` | スライド1枚の台本を保存する | JSON の `{ "script": 文字列 }` | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
-| `PUT …/slides/:slideNumber/images` | スライド1枚の画像を保存する | `multipart/form-data` の `thumbnail`（一覧用）と `image`（表示用）。どちらも `image/webp` のファイル | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state`、415 `unsupported_file_type` |
+| `PUT …/slides/:slideNumber/images` | スライド1枚の画像を保存する | `multipart/form-data` の `thumbnail`（一覧用）と `image`（表示用）。どちらも `image/webp` のファイル | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state`、413 `file_too_large`、415 `unsupported_file_type` |
+| `POST …/slides/complete` | 画像がそろったことを確かめ、発表を引けるようにする | なし | 204 | 409 `invalid_state` |
 | `PUT …/pdf` | PDF を入れ直す | `POST /api/presentations` と同じ | 200、`{ "slides": PresenterSlide[] }` | 400 `invalid_input`、409 `invalid_state`、413 `file_too_large`、415 `unsupported_file_type` |
 | `GET …/exclamations` | 「！」の一覧を返す | なし | 200、`ExclamationList` | |
 | `GET …/timer` | 経過時間の状態を取る | なし | 200、`PresenterTimer` | |
@@ -70,7 +81,11 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
 - 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
-- 台本の保存、画像の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
+- 台本の保存と PDF の入れ直しを受け付けるのは、準備中の発表だけである
+- 画像の保存を受け付けるのは、画像がそろう前の発表だけである。完了したあとの発表には409と `invalid_state` を返す
+- 画像は1枚につき5MBまでで、値は `shared/limits.ts` の `SLIDE_IMAGE_MAX_BYTES` にある。本文を読む前に、`Content-Length` が2枚分の上限とフォームの区切りの分を超えていないかを確かめる。`Content-Length` がないときと0のときは、400と `invalid_input` を返す
+- 画像は `File.type` が `image/webp` で、先頭の4バイトが `RIFF`、8バイト目からの4バイトが `WEBP` のものだけを受け付ける
+- 完了は、R2 に全ページの一覧用と表示用の画像があるときだけ受け付ける。1枚でもないときは409と `invalid_state` を返す。すでに完了した発表には、何もせずに204を返す
 - 経過時間を始める操作と0:00に戻す操作を受け付けるのは、発表中の発表だけである
 - 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
 
