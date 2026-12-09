@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
 import type { PresenterPresentation } from "@shared/presentation";
+import type { PresenterTimer } from "@shared/timer";
 import { createDb } from "../db";
 import { presentations } from "../db/schema";
 import app from "../index";
@@ -30,6 +31,15 @@ async function scripts(token: string) {
   const res = await exports.default.fetch(url(token));
   const body: PresenterPresentation = await res.json();
   return body.slides.map((slide) => slide.script);
+}
+
+function post(token: string, path: string) {
+  return exports.default.fetch(url(token, path), { method: "POST" });
+}
+
+async function timer(token: string): Promise<PresenterTimer> {
+  const res = await exports.default.fetch(url(token, "/timer"));
+  return res.json();
 }
 
 async function durableObjectIds() {
@@ -601,13 +611,27 @@ test("参加リンクの文字列で経過時間を取ったとき404で present
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("発表者用の文字列で経過時間を取ったとき200で止まっている状態を返す", async () => {
+test("開始した直後の発表で経過時間を取ったとき200で止まっている状態を返す", async () => {
   const { presenterToken } = await create();
+  await post(presenterToken, "/start");
 
   const res = await exports.default.fetch(url(presenterToken, "/timer"));
 
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ timerStartedAt: null });
+});
+
+test.each([
+  ["発表中", "presenting"],
+  ["終了した", "ended"],
+] as const)("%sの発表で経過時間を取ったとき200で保存してある時刻を返す", async (_, state) => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, { state, currentSlide: 1, maxShownSlide: 1, timerStartedAt: 5 });
+
+  const res = await exports.default.fetch(url(presenterToken, "/timer"));
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ timerStartedAt: 5 });
 });
 
 test("参加リンクの文字列で経過時間を始めたとき404で presentation_not_found を返す", async () => {
@@ -619,14 +643,39 @@ test("参加リンクの文字列で経過時間を始めたとき404で present
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("発表者用の文字列で経過時間を始めたとき200で始めた時刻を返す", async () => {
+test("発表中の発表で経過時間を始めたとき200で始めた時刻を返して保存する", async () => {
   const { presenterToken } = await create();
+  await post(presenterToken, "/start");
+  const before = Date.now();
 
-  const res = await exports.default.fetch(url(presenterToken, "/timer/start"), { method: "POST" });
+  const res = await post(presenterToken, "/timer/start");
 
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ timerStartedAt: expect.any(Number) });
+  const { timerStartedAt }: PresenterTimer = await res.json();
+  expect(timerStartedAt).toBeGreaterThanOrEqual(before);
+  expect(timerStartedAt).toBeLessThanOrEqual(Date.now());
+  expect(await timer(presenterToken)).toEqual({ timerStartedAt });
 });
+
+test.each([
+  ["動いている経過時間をもう一度始めた", "presenting", 5, "/timer/start"],
+  ["準備中の発表で経過時間を始めた", "preparing", null, "/timer/start"],
+  ["終了した発表で経過時間を始めた", "ended", null, "/timer/start"],
+  ["準備中の発表で経過時間を0:00に戻した", "preparing", null, "/timer/reset"],
+  ["終了した発表で経過時間を0:00に戻した", "ended", 5, "/timer/reset"],
+] as const)(
+  "%sとき409で invalid_state を返して経過時間を変えない",
+  async (_, state, timerStartedAt, path) => {
+    const { id, presenterToken } = await create();
+    await saveTestProgress(id, { state, timerStartedAt });
+
+    const res = await post(presenterToken, path);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "invalid_state" });
+    expect(await timer(presenterToken)).toEqual({ timerStartedAt });
+  },
+);
 
 test("参加リンクの文字列で経過時間を0:00に戻したとき404で presentation_not_found を返す", async () => {
   const { joinCode } = await create();
@@ -637,11 +686,18 @@ test("参加リンクの文字列で経過時間を0:00に戻したとき404で 
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-test("発表者用の文字列で経過時間を0:00に戻したとき200で止まっている状態を返す", async () => {
-  const { presenterToken } = await create();
+test("動いている経過時間を0:00に戻したとき200で止まっている状態を返して保存する", async () => {
+  const { id, presenterToken } = await create();
+  await saveTestProgress(id, {
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    timerStartedAt: 5,
+  });
 
-  const res = await exports.default.fetch(url(presenterToken, "/timer/reset"), { method: "POST" });
+  const res = await post(presenterToken, "/timer/reset");
 
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ timerStartedAt: null });
+  expect(await timer(presenterToken)).toEqual({ timerStartedAt: null });
 });
