@@ -12,6 +12,7 @@ export type Progress = PresentationProgress & {
   maxShownSlide: number;
   startedAt: number | null;
   timerStartedAt: number | null;
+  endedAt: number | null;
 };
 
 export type ChangeResult<E extends ApiErrorCode> =
@@ -24,6 +25,7 @@ const PREPARING: Progress = {
   maxShownSlide: 0,
   startedAt: null,
   timerStartedAt: null,
+  endedAt: null,
 };
 
 // 画面が送ってきた同じ名前のヘッダーは上書きする
@@ -75,7 +77,7 @@ export class Presentation extends DurableObject<Env> {
   end(): ChangeResult<"invalid_state"> {
     const progress = this.getProgress();
     if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
-    return this.changeState({ ...progress, state: "ended" });
+    return this.changeState({ ...progress, state: "ended", endedAt: Date.now() });
   }
 
   switchSlide(

@@ -67,6 +67,8 @@ test("準備中の発表を発表者用の文字列で引いたとき200でフ�
   expect(await res.json()).toEqual({
     state: "preparing",
     currentSlide: null,
+    startedAt: null,
+    endedAt: null,
     joinCode,
     pdfFilename: "slides.pdf",
     slides: [
@@ -92,6 +94,34 @@ test("発表中の値が保存されている発表を発表者用の文字列�
 
   expect(res.status).toBe(200);
   expect(await res.json()).toMatchObject({ state: "presenting", currentSlide: 2 });
+});
+
+test.each([
+  ["発表中", { state: "presenting", currentSlide: 2, maxShownSlide: 3, startedAt: 1 }, 1, null],
+  ["終了", { state: "ended", currentSlide: 2, maxShownSlide: 3, startedAt: 1, endedAt: 2 }, 1, 2],
+] as const)(
+  "%sの発表を発表者用の文字列で引いたとき200で開始と終了の時刻を返す",
+  async (_, progress, startedAt, endedAt) => {
+    const { id, presenterToken } = await create();
+    await saveTestProgress(id, progress);
+
+    const res = await exports.default.fetch(url(presenterToken));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ startedAt, endedAt });
+  },
+);
+
+test("発表を開始して終了したあとに発表者用の文字列で引くと開始より後の終了の時刻を返す", async () => {
+  const { presenterToken } = await create();
+  await exports.default.fetch(url(presenterToken, "/start"), { method: "POST" });
+  await exports.default.fetch(url(presenterToken, "/end"), { method: "POST" });
+
+  const res = await exports.default.fetch(url(presenterToken));
+
+  const body: PresenterPresentation = await res.json();
+  expect(body.startedAt).toEqual(expect.any(Number));
+  expect(body.endedAt).toBeGreaterThanOrEqual(body.startedAt ?? Infinity);
 });
 
 test("準備中の発表に台本を保存したとき204を返し発表を引くと改行を残した台本が返る", async () => {
