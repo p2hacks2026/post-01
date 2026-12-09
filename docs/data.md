@@ -1,0 +1,267 @@
+# データの置き場所と構造
+
+発表のデータは D1、Durable Object、R2 の3か所に分けて置く。このページはどこに何を置くか、それぞれの中の形、操作ごとにどこを読み書きするかをまとめる。API のルートと応答の形は [API](api.md) に、環境ごとのリソースの分かれ方は [デプロイの流れ](deployment.md) にある。
+
+## 置き場所
+
+| 置き場所 | 置くもの | 単位 |
+| --- | --- | --- |
+| D1 | 準備で決まる値（URL の文字列、元の PDF のファイル名、スライドの枚数、台本）と「！」 | データベースは1つで、発表1つが `presentations` の1行になる |
+| Durable Object | 発表の途中で変わる値（状態、現在のスライド、出した中で最大のスライド番号、発表中になった時刻、経過時間を数え始めた時刻）と、WebSocket の接続 | 発表1つにつき1つ |
+| R2 | 元の PDF とスライドの画像 | バケットは1つ |
+
+```mermaid
+flowchart LR
+  screen["画面"] -- "HTTP（操作と取得）" --> worker["Worker（Hono のルート）"]
+  worker -- "読み書き" --> d1[("D1")]
+  worker -- "RPC" --> object["Durable Object（発表ごとに1つ）"]
+  worker -- "読み書き" --> r2[("R2")]
+  object -- "WebSocket（配信）" --> screen
+```
+
+- 操作は HTTP で送り、WebSocket は配信だけに使う（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
+- どの操作でも、Worker は最初に URL の文字列で D1 の `presentations` から発表を引く。Durable Object を呼ぶときは、引いた ID を名前にする（[039](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
+- 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[044](adr/044-store-values-that-change-during-presentation-in-durable-object.md)）
+- Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す
+
+## 実装の状況
+
+まだ実装していない部分がある。実装したら、その行をこの表から消す。
+
+| 部分 | 状況 |
+| --- | --- |
+| D1 の `pdf_filename`、`page_count`、`scripts` の列と `exclamations` の表 | 表と列はある。読み書きする処理は、まだない（#48、#49、#54、#55、#84） |
+| Durable Object の表 `progress` と、値を読むメソッド | まだない（#51） |
+| Durable Object の値を変えるメソッド | まだない（#52、#53、#69） |
+| R2 への PDF と画像の保存 | まだない（#48、#85） |
+
+## D1
+
+表の定義は `worker/db/schema.ts` に書き、マイグレーションは `migrations/` に置く（[038](adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md)）。
+
+```mermaid
+erDiagram
+  presentations ||--o{ exclamations : "presentation_id"
+  presentations {
+    text id PK
+    text join_code UK
+    text presenter_token_hash UK
+    integer created_at
+    text pdf_filename
+    integer page_count
+    text scripts
+  }
+  exclamations {
+    text id PK
+    text presentation_id
+    integer slide_number
+    real position_x
+    real position_y
+    text kind
+    text text
+    text username
+    integer sent_at
+  }
+```
+
+### `presentations`
+
+発表1つが1行になる。
+
+| 列 | 型 | NULL と既定値 | 中身 |
+| --- | --- | --- | --- |
+| `id` | text | NOT NULL、主キー | 発表の ID。URL に出さない。Durable Object の名前に使う |
+| `join_code` | text | NOT NULL、UNIQUE | 参加リンクの文字列。大文字で、ハイフンを入れずに保存する |
+| `presenter_token_hash` | text | NOT NULL、UNIQUE | 発表者用の文字列の SHA-256 のハッシュ |
+| `created_at` | integer | NOT NULL | 作った時刻。Unix 時刻のミリ秒 |
+| `pdf_filename` | text | NULL 可 | 元の PDF のファイル名 |
+| `page_count` | integer | NULL 可 | PDF のページ数。スライドの枚数として使う |
+| `scripts` | text | NOT NULL、既定値は `'{}'` | 台本。スライド番号をキーにした JSON |
+
+- `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
+- `pdf_filename` と `page_count` は発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
+
+### `exclamations`
+
+「！」1件が1行になる。
+
+| 列 | 型 | NULL と既定値 | 中身 |
+| --- | --- | --- | --- |
+| `id` | text | NOT NULL、主キー | 「！」の ID。16バイトの乱数を base64url で書いた22文字 |
+| `presentation_id` | text | NOT NULL | 発表の ID |
+| `slide_number` | integer | NOT NULL | スライド番号。1から数える |
+| `position_x` | real | NOT NULL | スライド上の位置の横の座標。左端を0、右端を1とする割合 |
+| `position_y` | real | NOT NULL | スライド上の位置の縦の座標。上端を0、下端を1とする割合 |
+| `kind` | text | NOT NULL | 種類の ID。定義は `shared/exclamation-kinds.ts` にある |
+| `text` | text | NULL 可 | 文章。文章がないときは NULL |
+| `username` | text | NULL 可 | ユーザーネーム。空のときは NULL |
+| `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
+
+- `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
+- `presentation_id` に外部キーの制約は付けない（[045](adr/045-keep-scripts-as-json-column-and-exclamations-in-separate-table.md)）
+- `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
+
+## Durable Object
+
+クラスは `Presentation`（`worker/durable-objects/presentation.ts`）で、ストレージが SQLite のクラスである（[020](adr/020-sync-with-one-durable-object-per-presentation.md)）。発表1つにつき1つ作り、名前は `presentations` の `id` にする。
+
+Durable Object が持つのは、ストレージの表1つと、つないでいる WebSocket である。メモリには値を置かない。Hibernation のあとは、メモリの値が残らないためである。
+
+### 表 `progress`
+
+発表の途中で変わる値を、1行に JSON で持つ。
+
+```sql
+CREATE TABLE IF NOT EXISTS progress (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  value TEXT NOT NULL
+);
+```
+
+`value` の JSON のキーは次のとおりである。名前は `shared/` の型に合わせて camelCase にする。
+
+| キー | 型 | 行がないときの値 | 中身 |
+| --- | --- | --- | --- |
+| `state` | 文字列 | `"preparing"` | 発表の状態。`"preparing"`、`"presenting"`、`"ended"` のどれか |
+| `currentSlide` | 数値か null | null | 現在のスライドの番号。終了のあとは、最後に出していたスライドの番号が残る |
+| `maxShownSlide` | 数値 | 0 | 発表者が出した中で最大のスライド番号。1からこの番号までを、出したスライドとして扱う |
+| `startedAt` | 数値か null | null | 発表中になった時刻。Unix 時刻のミリ秒 |
+| `timerStartedAt` | 数値か null | null | 経過時間を最後に数え始めた時刻。Unix 時刻のミリ秒。経過時間が止まっているときは null |
+
+- 行は発表を開始する操作のときに初めて作られる。それまでは行がなく、準備中として扱う
+- キーと値の API（`ctx.storage.kv`）は使わない。この API で保存した値は、SQL からも Data Studio からも読めない
+- キーを足すときは、足りないキーをコードの既定値で補う。Durable Object ごとに表の定義を変える必要はない
+
+### 値を変える操作
+
+| 操作 | 確かめること | 書くキー | 配るメッセージ |
+| --- | --- | --- | --- |
+| 開始する | 準備中である | `state`、`currentSlide`（1にする）、`maxShownSlide`（1にする）、`startedAt` | `state_changed` |
+| 終了する | 発表中である | `state` | `state_changed` |
+| スライドを切り替える | 発表中で、切り替える先がスライドの枚数以下である | `currentSlide`、`maxShownSlide` | `current_slide_changed` |
+| 経過時間を始める | 発表中である | `timerStartedAt` | 経過時間が変わったことを知らせるメッセージ |
+| 経過時間を0:00に戻す | 発表中である | `timerStartedAt`（null にする） | 経過時間が変わったことを知らせるメッセージ |
+
+「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。
+
+### WebSocket の接続
+
+接続は Hibernation WebSocket API で受け、ランタイムが持つ（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。配るときは `ctx.getWebSockets()` で接続を取り出して送る。つないだ直後には、表 `progress` から読んだ今の状態をその接続に送る。
+
+### 中身の見方
+
+| 場面 | 見方 |
+| --- | --- |
+| テスト | `cloudflare:test` の `runInDurableObject` に渡した関数の中で、`state.storage.sql.exec("SELECT * FROM progress")` を呼ぶ |
+| 手元の開発サーバー | `.wrangler/state/v3/do/prex-Presentation/` の下の `.sqlite` のファイルを `sqlite3` で開く。ファイル名は Durable Object の ID で、名前との対応は中の `__miniflare_do_name` の表にある |
+| 本番 | Cloudflare のダッシュボードの Data Studio で、名前に発表の ID を指定して開く（[Data Studio](https://developers.cloudflare.com/durable-objects/observability/data-studio/)）。試してはいない |
+| どの環境でも | 発表を引くルートの応答と、つないだ直後のメッセージに、表の値が出る |
+
+## R2
+
+| 置くもの | キー | 配信する URL |
+| --- | --- | --- |
+| 元の PDF | `pdfs/<発表の ID>.pdf` | なし。配信しない |
+| 一覧用の画像（長辺320px） | `slides/<参加リンクの文字列>/<スライド番号>/thumbnail.webp` | `/api/slide-images/<参加リンクの文字列>/<スライド番号>/thumbnail.webp` |
+| 表示用の画像（長辺1920px） | `slides/<参加リンクの文字列>/<スライド番号>/image.webp` | `/api/slide-images/<参加リンクの文字列>/<スライド番号>/image.webp` |
+
+- 参加リンクの文字列は D1 に保存している形（大文字で、ハイフンなし）で使う
+- 画像を返すルートは、URL のパスから先頭の `/api/slide-images/` を除き、残りの前に `slides/` を付けたものをキーにして、R2 から読む。このルートから `pdfs/` の下は読めない
+- キーのための列は D1 に置かない。キーは `presentations` の `id` と `join_code` から作る（[046](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)）
+- 画像の形式と大きさは [034](adr/034-deliver-slides-as-per-page-webp-images.md) に、保存先と返し方は [036](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) にある
+
+## 操作の流れ
+
+### 発表の途中で変わる値を変える
+
+スライドを切り替える操作の例である。開始、終了、経過時間の操作も、呼ぶメソッドが違うだけで同じ流れになる。
+
+```mermaid
+sequenceDiagram
+  participant S as 操作する画面
+  participant W as Worker のルート
+  participant D as D1
+  participant O as Durable Object
+  participant A as つないでいる画面
+  S->>W: PUT /api/presenter/:presenterToken/current-slide
+  W->>D: 発表を引く（ID、スライドの枚数）
+  W->>O: メソッドを呼ぶ（切り替える先、スライドの枚数）
+  Note over O: 確かめる、保存する、配る
+  O-->>A: current_slide_changed
+  O-->>W: 結果
+  W-->>S: 200
+```
+
+### WebSocket でつなぐ
+
+```mermaid
+sequenceDiagram
+  participant S as つなぐ画面
+  participant W as Worker のルート
+  participant D as D1
+  participant O as Durable Object
+  S->>W: GET /api/join/:joinCode/ws
+  W->>D: 発表を引く（ID）
+  W->>O: リクエストを渡す
+  Note over O: 表 progress を読む
+  O-->>S: 今の状態
+```
+
+URL の文字列に当たる発表が D1 にないときは、Durable Object を呼ばずに404を返す。
+
+### 「！」を送る
+
+```mermaid
+sequenceDiagram
+  participant S as 操作する画面
+  participant W as Worker のルート
+  participant D as D1
+  participant O as Durable Object
+  participant A as つないでいる画面
+  S->>W: POST /api/join/:joinCode/exclamations
+  W->>D: 発表を引く（ID、スライドの枚数）
+  W->>O: 今の値を読む
+  O-->>W: 発表中である
+  W->>D: exclamations に保存する
+  W->>O: 配信を頼む
+  O-->>A: exclamation_added
+  W-->>S: 201
+```
+
+状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。
+
+## 操作ごとの読み書き
+
+どの操作も最初に URL の文字列で D1 の `presentations` を引く。表の D1 の欄にはそれ以外の読み書きを書く。
+
+| 操作 | D1 | Durable Object | R2 |
+| --- | --- | --- | --- |
+| 発表を作る | `pdf_filename`、`page_count` を書く | 呼ばない | `pdfs/` に書く |
+| スライドの画像を保存する | `page_count` を読む | 準備中かを読む | `slides/` に書く |
+| 台本を保存する | `page_count` を読み、`scripts` を書く | 準備中かを読む | |
+| 発表を引く | `page_count` を読む。発表者用のときは `scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む | |
+| WebSocket でつなぐ | | 接続を渡す。今の状態を送る | |
+| 開始する | | `state`、`currentSlide`、`maxShownSlide`、`startedAt` を書く | |
+| 終了する | | `state` を書く | |
+| スライドを切り替える | `page_count` を読む | `currentSlide`、`maxShownSlide` を書く | |
+| 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
+| 「！」を送る | `page_count` を読み、`exclamations` に書く | 発表中かを読む。配信する | |
+| 「！」の一覧を返す | `exclamations` を読む | `startedAt`、`timerStartedAt` を読む | |
+| スライドの画像を返す | | 呼ばない | `slides/` から読む |
+
+## Preview でのデータの分かれ方
+
+Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR ごとに分かれる（[デプロイの流れ](deployment.md)）。発表の途中で変わる値は Durable Object にあるので、ある PR の Preview で開始した発表を別の PR の Preview で開くと、準備中として扱われる。Preview が消されると、その Preview の Durable Object の値も消える。
+
+## 関係する決定
+
+- [同期には Durable Objects を使い、発表1つにつき Durable Object を1つ作る](adr/020-sync-with-one-durable-object-per-presentation.md)
+- [操作は HTTP で送り、WebSocket は Hibernation API で書いて配信だけに使う](adr/021-send-operations-over-http-and-deliver-over-websocket.md)
+- [スライドはページごとの WebP の画像で配信し、PDF は配信しない](adr/034-deliver-slides-as-per-page-webp-images.md)
+- [PDF と画像は R2 に保存し、画像は Worker を通して返す](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)
+- [D1 は Drizzle ORM で読み書きし、マイグレーションは drizzle-kit で作って Wrangler で適用する](adr/038-use-drizzle-for-d1-and-apply-migrations-with-wrangler.md)
+- [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
+- [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
+- [発表の途中で変わる値は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/044-store-values-that-change-during-presentation-in-durable-object.md)
+- [D1 の `presentations` にファイル名、ページ数、台本の列を足し、「！」は別の表に置く](adr/045-keep-scripts-as-json-column-and-exclamations-in-separate-table.md)
+- [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)

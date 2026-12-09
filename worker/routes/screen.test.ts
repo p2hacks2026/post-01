@@ -1,0 +1,63 @@
+import { listDurableObjectIds } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { expect, test } from "vitest";
+import { createDb } from "../db";
+import { createPresentation } from "../db/presentations";
+
+const url = (joinCode: string, path = "") => `http://example.com/api/screen/${joinCode}${path}`;
+const upgrade = { headers: { Upgrade: "websocket" } };
+const create = () => createPresentation(createDb(env.DB));
+
+async function durableObjectIds() {
+  const ids = await listDurableObjectIds(env.PRESENTATION);
+  return ids.map((id) => id.toString());
+}
+
+test("参加リンクの文字列の形でないとき404で presentation_not_found を返す", async () => {
+  const res = await exports.default.fetch(url("ABC12"));
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+test("発行していない文字列で引いたとき404で presentation_not_found を返す", async () => {
+  const res = await exports.default.fetch(url("ABC123"));
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+test("参加リンクの文字列で引いたとき200で表示用の中身だけを返す", async () => {
+  const { joinCode } = await create();
+
+  const res = await exports.default.fetch(url(joinCode));
+
+  expect(res.status).toBe(200);
+  expect(Object.keys((await res.json()) as object).toSorted()).toEqual([
+    "currentSlide",
+    "slides",
+    "state",
+  ]);
+});
+
+test("発表のない文字列でつなごうとしたとき404を返して Durable Object を作らない", async () => {
+  const before = await durableObjectIds();
+
+  const res = await exports.default.fetch(url("ABC123", "/ws"), upgrade);
+
+  expect(res.status).toBe(404);
+  expect(await durableObjectIds()).toEqual(before);
+});
+
+test("参加リンクの文字列でつないだとき発表の ID を名前にした Durable Object につながる", async () => {
+  const { id, joinCode } = await create();
+  const before = await durableObjectIds();
+
+  const res = await exports.default.fetch(url(joinCode, "/ws"), upgrade);
+  expect(res.status).toBe(101);
+  res.webSocket?.accept();
+  res.webSocket?.close(1000);
+
+  const created = (await durableObjectIds()).filter((objectId) => !before.includes(objectId));
+  expect(created).toEqual([env.PRESENTATION.idFromName(id).toString()]);
+});
