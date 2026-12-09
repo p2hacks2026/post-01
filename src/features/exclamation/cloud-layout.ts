@@ -1,0 +1,63 @@
+import CloudLayout from "d3-cloud";
+import { randomLcg } from "d3-random";
+import { type SizedWord, truncate } from "./word-cloud";
+
+// カードの見出しと同じ書体で言葉の形を測る。読み込みは呼ぶ側で済ませておく
+export const CLOUD_FONT_FAMILY = '"Noto Sans JP"';
+const CLOUD_FONT_WEIGHT = 700;
+const PADDING_PX = 6;
+// 同じ言葉と同じ前回の位置からは、いつも同じ配置になるように乱数の種を固定する
+const RANDOM_SEED = 0.5;
+// 新しい言葉は中心から探し始め、大きい言葉ほど中心の近くに置く
+const CENTER = { x: 0, y: 0 };
+
+export type PlacedWord = {
+  word: SizedWord;
+  // カードに出す文章。カードの幅に収まらない文章は、word.label をさらに省略記号で切る
+  label: string;
+  // カードの中心を原点にした、文字の横の中心とベースラインの位置
+  x: number;
+  y: number;
+  fontSize: number;
+};
+
+function getSprite(layout: CloudLayout, label: string, fontSize: number) {
+  return layout.getSprite(label, {
+    font: CLOUD_FONT_FAMILY,
+    weight: CLOUD_FONT_WEIGHT,
+    size: fontSize,
+    padding: PADDING_PX,
+  });
+}
+
+// 言葉の形を作る。1行でカードの幅に収まらない文章は、収まるまで省略記号で切る
+function fittedSprite(layout: CloudLayout, word: SizedWord, width: number) {
+  let sprite = getSprite(layout, word.label, word.fontSize);
+  let length = [...word.label].length;
+  while (sprite && sprite.width > width) {
+    // 幅の比で文字数を見積もり、収まらなければ1文字ずつ減らす
+    length = Math.min(length - 1, Math.floor((length * width) / sprite.width) + 1);
+    if (length < 2) return null;
+    sprite = getSprite(layout, truncate(word.text, length), word.fontSize);
+  }
+  return sprite;
+}
+
+// 言葉の位置を d3-cloud で決める。words の順に、中心から渦巻き状に重ならない場所を探す。
+// 前回も出ていた言葉は前回の位置から探すので、空いていれば同じ位置に残る。
+// 置けない言葉が出たらそこで止め、置けた言葉を返す。大きさを変えて置き直すのは fitWords が行う。
+export function layoutWords(
+  words: readonly SizedWord[],
+  size: readonly [number, number],
+  previous: ReadonlyMap<string, { x: number; y: number }>,
+): PlacedWord[] {
+  const layout = new CloudLayout().size(size).overflow(false).random(randomLcg(RANDOM_SEED));
+  const placed: PlacedWord[] = [];
+  for (const word of words) {
+    const sprite = fittedSprite(layout, word, size[0]);
+    const result = sprite && layout.place(sprite, previous.get(word.text) ?? CENTER);
+    if (!result) break;
+    placed.push({ word, label: result.text, x: result.x, y: result.y, fontSize: result.size });
+  }
+  return placed;
+}

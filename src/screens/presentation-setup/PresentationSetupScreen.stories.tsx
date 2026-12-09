@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { fn } from "storybook/test";
+import { fn, screen } from "storybook/test";
 import {
   PresentationSetupScreen,
   type PresentationSetupScreenProps,
@@ -69,6 +69,10 @@ export const UnsupportedBrowser: Story = {
 
 export const ImportFailed: Story = { args: { ...beforeImportArgs, importError: "failed" } };
 
+export const UploadFailed: Story = {
+  args: { ...beforeImportArgs, importError: "upload-failed", onRetryUpload: fn() },
+};
+
 const preparedArgs = {
   slides: mockSlides(9),
   scriptSaveFailed: false,
@@ -88,4 +92,24 @@ export const ManySlides: Story = {
 
 export const ScriptSaveFailed: Story = {
   args: { ...preparedArgs, scriptSaveFailed: true },
+};
+
+export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
+
+export const SettingsOpen: Story = {
+  args: beforeImportArgs,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "設定" }));
+  },
+};
+
+export const SettingsSaved: Story = {
+  args: preparedArgs,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "設定" }));
+    // カードは body の直下に Portal で出るので、canvas ではなく screen から探す
+    await userEvent.type(screen.getByLabelText("スライドタイトル"), "P2HACKS2026");
+    await userEvent.type(screen.getByLabelText("ユーザーネーム"), "FUtureNova");
+    await userEvent.click(screen.getByRole("button", { name: "設定" }));
+  },
 };

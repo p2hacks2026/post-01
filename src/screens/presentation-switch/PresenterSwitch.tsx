@@ -1,6 +1,7 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
+import { PresentationSetupScreenContainer } from "../presentation-setup/PresentationSetupScreenContainer";
 import { LookupFallback } from "./LookupFallback";
 import { Placeholder } from "./Placeholder";
 import { presenterScreenFor } from "./screen-for-state";
@@ -37,12 +38,16 @@ function ByState({
       return (
         <>
           <ConnectionLostNotice status={status} />
-          {/* TODO: #81 で PresentationSetupScreenContainer に差し替える */}
-          <Placeholder name="発表準備画面" />
+          <PresentationSetupScreenContainer
+            presenterToken={presenterToken}
+            slides={presentation.slides}
+          />
         </>
       );
     case "presenter-tool":
       // TODO: #63 で PresenterToolScreenContainer に差し替える
+      // TODO: #60 の WordCloud を、#57 の PresenterToolScreen の「みんなの注目！」の場所に置く。
+      // #63 の PresenterToolScreenContainer で、届いたすべての「！」を countWords に渡す
       return <Placeholder name="発表者ツール画面" />;
     case "review":
       return (
