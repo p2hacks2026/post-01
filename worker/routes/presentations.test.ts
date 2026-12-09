@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { PDF_MAX_BYTES } from "@shared/limits";
 import type { CreatedPresentation } from "@shared/presentation";
 import { createDb } from "../db";
@@ -44,6 +44,10 @@ function createWith(bindings: Partial<Env>) {
     { ...env, ...bindings },
   );
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const brokenDb = {
   prepare() {
@@ -95,7 +99,7 @@ test("PDF を送ったとき送ったバイト列を application/pdf で R2 に�
 });
 
 test("D1 に発表の行を作れなかったとき500で internal_error を返し保存した PDF を消す", async () => {
-  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
   const { bucket, stored } = recordingBucket();
 
   const res = await createWith({ DB: brokenDb, BUCKET: bucket });
@@ -105,7 +109,6 @@ test("D1 に発表の行を作れなかったとき500で internal_error を返�
   expect(stored).toHaveLength(1);
   expect(stored[0]).toMatch(/^pdfs\/[A-Za-z0-9_-]{22}\.pdf$/);
   expect(await env.BUCKET.head(stored[0] ?? "")).toBeNull();
-  consoleError.mockRestore();
 });
 
 test("D1 に発表の行を作れず PDF も消せなかったとき500で internal_error を返す", async () => {
@@ -118,11 +121,10 @@ test("D1 に発表の行を作れず PDF も消せなかったとき500で inter
   expect(await res.json()).toEqual({ error: "internal_error" });
   expect(consoleError).toHaveBeenCalledTimes(2);
   expect(consoleError.mock.calls[0]?.[0]).toEqual(new Error("R2 unavailable"));
-  consoleError.mockRestore();
 });
 
 test("R2 に PDF を保存できなかったとき500で internal_error を返し発表を増やさない", async () => {
-  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
   const db = createDb(env.DB);
   const before = await db.$count(presentations);
   const BUCKET = {
@@ -136,7 +138,6 @@ test("R2 に PDF を保存できなかったとき500で internal_error を返�
   expect(res.status).toBe(500);
   expect(await res.json()).toEqual({ error: "internal_error" });
   expect(await db.$count(presentations)).toBe(before);
-  consoleError.mockRestore();
 });
 
 test("上限を1バイト超えた PDF を送ったとき413で file_too_large を返す", async () => {
