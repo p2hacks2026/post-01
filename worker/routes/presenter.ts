@@ -8,6 +8,7 @@ import type {
   PresenterPresentation,
   PresenterSlide,
 } from "@shared/presentation";
+import type { PresenterTimer } from "@shared/timer";
 import { withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
 import { findPresentationByPresenterToken } from "../db/presentations";
@@ -99,6 +100,28 @@ export const presenter = new Hono<{ Bindings: Env }>()
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
     const body: ExclamationList = { exclamations: [], timeOrigin: null };
+    return c.json(body, 200);
+  })
+  .get("/:presenterToken/timer", async (c) => {
+    const found = await find(c.env.DB, c.req.param("presenterToken"));
+    if (!found) return c.json(apiError("presentation_not_found"), 404);
+    const body: PresenterTimer = { timerStartedAt: null };
+    return c.json(body, 200);
+  })
+  .post("/:presenterToken/timer/start", async (c) => {
+    const found = await find(c.env.DB, c.req.param("presenterToken"));
+    if (!found) return c.json(apiError("presentation_not_found"), 404);
+    const presentation = stubPresentation("presenting");
+    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
+    const body: PresenterTimer = { timerStartedAt: Date.now() };
+    return c.json(body, 200);
+  })
+  .post("/:presenterToken/timer/reset", async (c) => {
+    const found = await find(c.env.DB, c.req.param("presenterToken"));
+    if (!found) return c.json(apiError("presentation_not_found"), 404);
+    const presentation = stubPresentation("presenting");
+    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
+    const body: PresenterTimer = { timerStartedAt: null };
     return c.json(body, 200);
   })
   .get("/:presenterToken/ws", async (c) => {
