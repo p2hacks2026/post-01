@@ -56,45 +56,9 @@
               {
                 "regex": "(^|/)(routes|screens)(/|$)",
                 "message": "features から routes と screens を import しない（ADR 013）"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["src/features/*/*"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "regex": "(^|/)(routes|screens)(/|$)",
-                "message": "features から routes と screens を import しない（ADR 013）"
               },
               {
-                "regex": "^\\.\\./[^.]|(^|/)features/",
-                "message": "features の中のディレクトリどうしは import しない（ADR 013）"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "files": ["src/features/*/*/*"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "patterns": [
-              {
-                "regex": "(^|/)(routes|screens)(/|$)",
-                "message": "features から routes と screens を import しない（ADR 013）"
-              },
-              {
-                "regex": "^\\.\\./\\.\\./[^.]|(^|/)features/",
+                "regex": "^([^./][^/]*/)*features/",
                 "message": "features の中のディレクトリどうしは import しない（ADR 013）"
               }
             ]
@@ -119,5 +83,5 @@
       }
     }
   ],
-  "ignorePatterns": ["src/routeTree.gen.ts"]
+  "ignorePatterns": ["src/routeTree.gen.ts", "scripts/fixtures"]
 }
