@@ -8,7 +8,7 @@
 
 1つのテストファイルだけで使うヘルパーは、そのテストファイルの中に書く（[028](028-name-test-files-after-target-and-place-them-beside-it.md)）。複数のテストファイルで使うヘルパーの置き場所は決めていなかった。
 
-発表を作る関数（`createPresentation`）は、ID、元のファイル名、ページ数を必ず受け取る（[053](053-store-pdf-in-r2-before-creating-row-in-d1.md)）。テストの中で発表を作るテストファイルは5つあり、どれも同じ仮の値で発表を作る。この値を書く場所を決める必要があった。
+発表を作る関数（`createPresentation`）は、ID、元のファイル名、ページ数を必ず受け取る（[054](054-store-pdf-in-r2-before-creating-row-in-d1.md)）。テストの中で発表を作るテストファイルは5つあり、どれも同じ仮の値で発表を作る。この値を書く場所を決める必要があった。
 
 前提は次のとおりである。
 

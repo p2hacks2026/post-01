@@ -6,7 +6,7 @@
 
 ## 背景
 
-発表を作るルートは元の PDF を R2 に保存し、発表の行を D1 に作る（[036](036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)、[055](055-require-pdf-filename-and-page-count-in-presentations.md)）。R2 と D1 は別のサービスで、2つの書き込みを1つのトランザクションにまとめられない。片方だけが成功すると、PDF だけ、または発表の行だけが残る。保存の順と、途中で失敗したときの片付け方を決める必要があった。
+発表を作るルートは元の PDF を R2 に保存し、発表の行を D1 に作る（[036](036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)、[056](056-require-pdf-filename-and-page-count-in-presentations.md)）。R2 と D1 は別のサービスで、2つの書き込みを1つのトランザクションにまとめられない。片方だけが成功すると、PDF だけ、または発表の行だけが残る。保存の順と、途中で失敗したときの片付け方を決める必要があった。
 
 前提は次のとおりである。
 

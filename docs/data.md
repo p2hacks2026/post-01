@@ -97,7 +97,7 @@ erDiagram
 | `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
 
 - `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
-- `presentation_id` に外部キーの制約は付けない（[055](adr/055-require-pdf-filename-and-page-count-in-presentations.md)）
+- `presentation_id` に外部キーの制約は付けない（[056](adr/056-require-pdf-filename-and-page-count-in-presentations.md)）
 - `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
 
 ## Durable Object
@@ -187,7 +187,7 @@ sequenceDiagram
   W-->>S: 201
 ```
 
-- PDF を R2 に保存してから、D1 に行を作る（[053](adr/053-store-pdf-in-r2-before-creating-row-in-d1.md)）
+- PDF を R2 に保存してから、D1 に行を作る（[054](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)）
 - R2 への保存に失敗したときは、D1 に行を作らずに500を返す
 - D1 に行を作れなかったときは、保存した PDF を R2 から消して500を返す
 
@@ -283,6 +283,6 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/044-store-values-that-change-during-presentation-in-durable-object.md)
-- [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/055-require-pdf-filename-and-page-count-in-presentations.md)
+- [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
-- [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/053-store-pdf-in-r2-before-creating-row-in-d1.md)
+- [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)

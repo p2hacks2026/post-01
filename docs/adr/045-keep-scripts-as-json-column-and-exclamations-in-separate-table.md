@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[055-require-pdf-filename-and-page-count-in-presentations.md](055-require-pdf-filename-and-page-count-in-presentations.md) を参照）
+置き換え済み（[056-require-pdf-filename-and-page-count-in-presentations.md](056-require-pdf-filename-and-page-count-in-presentations.md) を参照）
 
 ## 背景
 

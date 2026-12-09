@@ -8,12 +8,12 @@
 
 D1 には準備で決まる値と「！」を保存する（[044](044-store-values-that-change-during-presentation-in-durable-object.md)）。置く表と列は [045](045-keep-scripts-as-json-column-and-exclamations-in-separate-table.md) で決めていた。045 は `pdf_filename` と `page_count` に NULL を許していた。そのときの発表を作る関数（`createPresentation`）が、ID、参加リンクの文字列、発表者用の文字列のハッシュ、作った時刻の4つの列だけで行を作っていたためである。
 
-その後、発表を作る関数は元のファイル名とページ数を必ず受け取るようになった（[053](053-store-pdf-in-r2-before-creating-row-in-d1.md)）。NULL を許したままにすると、ページ数を読むルートのそれぞれが、NULL のときの扱いを書くことになる。045 の NULL を許す決定を外して、残りを決め直す必要があった。
+その後、発表を作る関数は元のファイル名とページ数を必ず受け取るようになった（[054](054-store-pdf-in-r2-before-creating-row-in-d1.md)）。NULL を許したままにすると、ページ数を読むルートのそれぞれが、NULL のときの扱いを書くことになる。045 の NULL を許す決定を外して、残りを決め直す必要があった。
 
 前提は次のとおりである。
 
 - 本番用のデータベースの `presentations` には、すでに行がある（[045](045-keep-scripts-as-json-column-and-exclamations-in-separate-table.md)）。4つの列だけで作った行なので、`pdf_filename` と `page_count` は NULL であると判断した。データベースの中身は見ていない
-- 4つの列だけで作った発表には、元の PDF がない。PDF を R2 に保存する処理ができたのは、発表を作る関数が元のファイル名とページ数を受け取るようになったのと同じ変更である（[053](053-store-pdf-in-r2-before-creating-row-in-d1.md)）
+- 4つの列だけで作った発表には、元の PDF がない。PDF を R2 に保存する処理ができたのは、発表を作る関数が元のファイル名とページ数を受け取るようになったのと同じ変更である（[054](054-store-pdf-in-r2-before-creating-row-in-d1.md)）
 - 本番用のデータベースへのマイグレーションは、Worker をデプロイする前に適用する。Preview 用のデータベースはすべての PR の Preview で共有し、`main` に push されたときにマイグレーションを適用する（[015](015-share-preview-resources-and-migrate-d1-on-main.md)）
 - 一度発行した参加リンクの文字列は、ほかの発表に割り当てない。発表の行を消すと、その文字列は UNIQUE 制約の対象から外れる（[039](039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
 - 台本はスライドごとに持つ、書式のない文章で、改行を含む
@@ -42,7 +42,7 @@ D1 には準備で決まる値と「！」を保存する（[044](044-store-valu
 
 ### ファイル名とページ数を NOT NULL にする
 
-- 発表を作る関数は元のファイル名とページ数を必ず受け取る（[053](053-store-pdf-in-r2-before-creating-row-in-d1.md)）。新しく作る行には、2つの値が入る
+- 発表を作る関数は元のファイル名とページ数を必ず受け取る（[054](054-store-pdf-in-r2-before-creating-row-in-d1.md)）。新しく作る行には、2つの値が入る
 - 表の定義を NOT NULL にすると、Drizzle が推論する行の型で、`pdfFilename` が `string` に、`pageCount` が `number` になった。2つの値を入れない挿入は型エラーになった。確かめるためのファイルを一時的に置いて、型チェックをした。このファイルは残していない
 - 2つの値を入れない挿入は、`NOT NULL constraint failed: presentations.pdf_filename` で失敗した。テストで確かめた
 
