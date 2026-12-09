@@ -29,6 +29,7 @@ API は Hono で書き、フロントエンドからは Hono RPC で呼ぶ（[00
 - 発表者用のパスに発表者用でない文字列を渡したときは、`presentation_not_found` を返す。発表者でないことを表すコードは作らない
 - ルートは失敗を `c.json(apiError(コード), ステータスコード)` で返す。`c.notFound()` は使わない
 - ルートのないパスと、処理の途中の例外にも、同じ形の応答を返す。`worker/index.ts` の `notFound` と `onError` で書く
+- `onError` が返す500の応答の型は `hono/client` の `ApplyGlobalResponse` で `AppType` のすべてのルートに足す
 
 ## 理由
 
@@ -38,6 +39,9 @@ API は Hono で書き、フロントエンドからは Hono RPC で呼ぶ（[00
 - 発表を引く関数は URL の種類ごとに分かれていて、発表者用でない文字列では発表が見つからない（[039](039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）。発表者用の文字列はパスで渡す（[040](040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）ので、発表が見つからないことと発表者でないことは同じ応答になる
 - 入っている Hono 5.0.0 の `validator` は、本文を JSON として読めないと、ステータスコード400の `HTTPException` を投げる。コードを読んで確かめた。`onError` でこれを `invalid_input` にし、読めない JSON を送ると400と `invalid_input` が返ることを、テストで確かめた
 - ルートのないパスに404と `not_found` が返ることを、テストで確かめた
+- Hono RPC のドキュメントによると、クライアントは `app.onError()` のようなエラーハンドラーの応答の型を推論しない。`ApplyGlobalResponse` を使うと、その型をすべてのルートに足せる（[RPC](https://hono.dev/docs/guides/rpc)）
+- `ApplyGlobalResponse` を足す前は、クライアントで `res.status === 500` と書くと型エラーになった。足したあとは、500のときの本文のコードが `internal_error` と推論された。型チェックで確かめた
+- D1 の読み出しが失敗すると500と `internal_error` が返ることを、テストで確かめた
 
 ## 検討したほかの案
 
