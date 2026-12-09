@@ -18,7 +18,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 画像がそろう前の発表
 
-発表を作ってから、全ページの画像を保存して完了を送るまでの発表は、画像の保存（`PUT …/slides/:slideNumber/images`）と完了（`POST …/slides/complete`）のルートからだけ引ける。ほかのルートでは、発表が見つからないものとして扱う（[060](adr/060-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）。
+発表を作ってから、全ページの画像を保存して完了を送るまでの発表は、画像の保存（`PUT …/slides/:slideNumber/images`）と完了（`POST …/slides/complete`）のルートからだけ引ける。ほかのルートでは、発表が見つからないものとして扱う（[061](adr/061-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）。
 
 画面が PDF を取り込む流れは次のとおりである。
 

@@ -80,7 +80,7 @@ erDiagram
 
 - `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
 - `pdf_filename` と `page_count` は発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[060](adr/060-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
+- `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[061](adr/061-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
 
 ### `exclamations`
 
@@ -315,4 +315,4 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [D1 の `presentations` のファイル名とページ数を NOT NULL にし、台本は JSON の列で、「！」は別の表で持つ](adr/056-require-pdf-filename-and-page-count-in-presentations.md)
 - [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
-- [スライドの画像は1枚ずつフォームで受け取り、全ページがそろうまで発表を引けないようにする](adr/060-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)
+- [スライドの画像は1枚ずつフォームで受け取り、全ページがそろうまで発表を引けないようにする](adr/061-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)
