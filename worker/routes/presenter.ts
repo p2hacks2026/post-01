@@ -14,6 +14,7 @@ import { createDb } from "../db";
 import {
   findPresentationByPresenterToken,
   findPresentationWithScriptsByPresenterToken,
+  saveScript,
 } from "../db/presentations";
 import { slideImageUrls } from "../slides";
 import { stubPresentation, type StubPresentation } from "../stub";
@@ -85,9 +86,10 @@ export const presenter = new Hono<{ Bindings: Env }>()
     const { presenterToken, slideNumber } = c.req.valid("param");
     const found = await find(c.env.DB, presenterToken);
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation();
-    if (presentation.state !== "preparing") return c.json(apiError("invalid_state"), 409);
-    if (slideNumber > presentation.slides.length) return c.json(apiError("slide_not_found"), 404);
+    const { state } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    if (state !== "preparing") return c.json(apiError("invalid_state"), 409);
+    if (slideNumber > found.pageCount) return c.json(apiError("slide_not_found"), 404);
+    await saveScript(createDb(c.env.DB), found.id, slideNumber, c.req.valid("json").script);
     return c.body(null, 204);
   })
   .put("/:presenterToken/slides/:slideNumber/images", slideParam, slideImagesForm, async (c) => {

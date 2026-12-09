@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { generateJoinCode, normalizeJoinCode } from "@shared/join-code";
 import type { Db } from "./index";
 import { presentations } from "./schema";
@@ -71,6 +71,14 @@ export async function findPresentationWithScriptsByPresenterToken(db: Db, presen
     .from(presentations)
     .where(eq(presentations.presenterTokenHash, presenterTokenHash));
   return rows[0];
+}
+
+export async function saveScript(db: Db, id: string, slideNumber: number, script: string) {
+  const path = `$."${slideNumber}"`;
+  await db
+    .update(presentations)
+    .set({ scripts: sql`json_set(${presentations.scripts}, ${path}, ${script})` })
+    .where(eq(presentations.id, id));
 }
 
 function randomToken(): string {
