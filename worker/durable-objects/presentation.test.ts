@@ -176,6 +176,94 @@ test("種類のヘッダーがないリクエストではつながずに例外�
   ).toBe(0);
 });
 
+test("準備中の発表を start で開始すると値を保存してすべての接続に state_changed が届く", async () => {
+  const { stub, presenter, screen, join } = await setUp();
+  const before = Date.now();
+
+  const result = await stub.start();
+
+  expect(result).toEqual({ ok: true, progress: { state: "presenting", currentSlide: 1 } });
+  const progress = await stub.getProgress();
+  expect(progress).toMatchObject({
+    state: "presenting",
+    currentSlide: 1,
+    maxShownSlide: 1,
+    timerStartedAt: null,
+  });
+  expect(progress.startedAt).toBeGreaterThanOrEqual(before);
+  expect(progress.startedAt).toBeLessThanOrEqual(Date.now());
+  for (const connection of [presenter, screen, join]) {
+    expect(await connection.next()).toEqual({
+      type: "state_changed",
+      state: "presenting",
+      currentSlide: 1,
+    });
+    connection.ws.close(1000);
+  }
+});
+
+test("start で開始したあとにつないだ接続には発表中の snapshot が届く", async () => {
+  const { id, joinCode } = await createTestPresentation(createDb(env.DB));
+  await env.PRESENTATION.getByName(id).start();
+
+  const { ws, next } = await connect(`join/${joinCode}`);
+
+  expect(await next()).toEqual({ type: "snapshot", state: "presenting", currentSlide: 1 });
+  ws.close(1000);
+});
+
+test("発表中の発表を end で終了すると状態だけを変えてすべての接続に state_changed が届く", async () => {
+  const { id, stub, presenter, screen, join } = await setUp();
+  const presenting = {
+    state: "presenting",
+    currentSlide: 3,
+    maxShownSlide: 4,
+    startedAt: 1,
+    timerStartedAt: 2,
+  } as const;
+  await saveTestProgress(id, presenting);
+
+  const result = await stub.end();
+
+  expect(result).toEqual({ ok: true, progress: { state: "ended", currentSlide: 3 } });
+  expect(await stub.getProgress()).toEqual({ ...presenting, state: "ended" });
+  for (const connection of [presenter, screen, join]) {
+    expect(await connection.next()).toEqual({
+      type: "state_changed",
+      state: "ended",
+      currentSlide: 3,
+    });
+    connection.ws.close(1000);
+  }
+});
+
+test.each([
+  ["準備中の発表を end で終了する", "preparing", "end"],
+  ["発表中の発表を start で開始する", "presenting", "start"],
+  ["終了した発表を start で開始する", "ended", "start"],
+  ["終了した発表を end で終了する", "ended", "end"],
+] as const)("%sとき invalid_state を返して保存も配信もしない", async (_, state, method) => {
+  const { id, stub, presenter, screen, join } = await setUp();
+  const saved = {
+    state,
+    currentSlide: state === "preparing" ? null : 2,
+    maxShownSlide: state === "preparing" ? 0 : 2,
+    startedAt: state === "preparing" ? null : 1,
+    timerStartedAt: null,
+  };
+  await saveTestProgress(id, saved);
+
+  const result = await (method === "start" ? stub.start() : stub.end());
+  await stub.broadcast(message);
+
+  expect(result).toEqual({ ok: false, error: "invalid_state" });
+  expect(await stub.getProgress()).toEqual(saved);
+  for (const connection of [presenter, screen, join]) {
+    expect(await connection.next()).toEqual(message);
+    connection.ws.close(1000);
+  }
+});
+
 test("発表中に switchSlide を呼ぶと現在のスライドと出した中で最大の番号を保存して3種類の接続に配る", async () => {
   const { id, stub, presenter, screen, join } = await setUp();
   await saveTestProgress(id, { state: "presenting", currentSlide: 1, maxShownSlide: 1 });
