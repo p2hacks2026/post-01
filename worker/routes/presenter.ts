@@ -56,10 +56,14 @@ export const presenter = new Hono<{ Bindings: Env }>()
     );
     if (!found) return c.json(apiError("presentation_not_found"), 404);
     const { joinCode, pdfFilename, pageCount, scripts } = found;
-    const { state, currentSlide } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    const { state, currentSlide, startedAt, endedAt } = await c.env.PRESENTATION.getByName(
+      found.id,
+    ).getProgress();
     const body: PresenterPresentation = {
       state,
       currentSlide,
+      startedAt,
+      endedAt,
       joinCode,
       pdfFilename,
       slides: slideImageUrls(joinCode, pageCount).map((slide, index) => ({
@@ -167,22 +171,24 @@ export const presenter = new Hono<{ Bindings: Env }>()
   .get("/:presenterToken/timer", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const body: PresenterTimer = { timerStartedAt: null };
+    const { timerStartedAt } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    const body: PresenterTimer = { timerStartedAt };
     return c.json(body, 200);
   })
   .post("/:presenterToken/timer/start", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("presenting");
-    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
-    const body: PresenterTimer = { timerStartedAt: Date.now() };
+    const now = Date.now();
+    const result = await c.env.PRESENTATION.getByName(found.id).startTimer(now);
+    if (!result.ok) return c.json(apiError(result.error), 409);
+    const body: PresenterTimer = { timerStartedAt: now };
     return c.json(body, 200);
   })
   .post("/:presenterToken/timer/reset", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation("presenting");
-    if (presentation.state !== "presenting") return c.json(apiError("invalid_state"), 409);
+    const result = await c.env.PRESENTATION.getByName(found.id).resetTimer();
+    if (!result.ok) return c.json(apiError(result.error), 409);
     const body: PresenterTimer = { timerStartedAt: null };
     return c.json(body, 200);
   })
