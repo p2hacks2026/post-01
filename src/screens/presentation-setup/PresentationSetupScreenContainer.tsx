@@ -6,7 +6,8 @@ import { client } from "../../api";
 import { Notice, useNoticeMessage } from "../../components/Notice";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import type { SlideUpload } from "./import-pdf";
-import type { ImportError } from "./PdfDropZone";
+import { readLastPresenterToken, saveLastPresenterToken } from "./last-presentation";
+import { IMPORT_ERROR_MESSAGES, type ImportError } from "./PdfDropZone";
 import { PresentationSetupScreen } from "./PresentationSetupScreen";
 import { ScriptAutosave } from "./script-autosave";
 import type { PresentationNames } from "./SettingsCard";
@@ -14,6 +15,7 @@ import type { PresentationNames } from "./SettingsCard";
 type BeforeImportProps = {
   view: "before-import";
   onCreated: (presenterToken: string) => Promise<void>;
+  onRestore: (presenterToken: string) => void;
 };
 type PreparedProps = {
   view: "prepared";
@@ -38,7 +40,28 @@ export function PresentationSetupScreenContainer(props: BeforeImportProps | Prep
   return <PreparedScreen key={props.presenterToken} {...props} />;
 }
 
-function ImportScreen({ onCreated }: BeforeImportProps) {
+// 記録した発表が見つからないときだけ null を返す。引けなかったときは、見つからないと決められないので返す
+function useRestorablePresenterToken() {
+  const [restorable, setRestorable] = useState<string | null>(null);
+  useEffect(() => {
+    const saved = readLastPresenterToken();
+    if (saved === null) return;
+    let ignore = false;
+    void client.api.presenter[":presenterToken"]
+      .$get({ param: { presenterToken: saved } })
+      .catch(() => null)
+      .then((response) => {
+        if (!ignore && response?.status !== 404) setRestorable(saved);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+  return restorable;
+}
+
+function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
+  const restorable = useRestorablePresenterToken();
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<ImportError>();
   // 取り込みの途中で設定した値も保存できるよう、保存するときは ref から読む
@@ -81,6 +104,7 @@ function ImportScreen({ onCreated }: BeforeImportProps) {
         if (!controller.signal.aborted) setError("names-save-failed");
         return;
       }
+      saveLastPresenterToken(pending.current.presenterToken);
       await onCreated(pending.current.presenterToken);
     } catch {
       if (!controller.signal.aborted) setError(pending.current ? "upload-failed" : "failed");
@@ -118,6 +142,7 @@ function ImportScreen({ onCreated }: BeforeImportProps) {
           ? () => void importPdf()
           : undefined
       }
+      onRestore={restorable === null ? undefined : () => onRestore(restorable)}
     />
   );
 }
@@ -132,7 +157,10 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   const [scriptSaveFailed, setScriptSaveFailed] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const [notice, setNotice] = useNoticeMessage();
+  const replaceRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => replaceRequest.current?.abort(), []);
   const [autosave] = useState(
     () =>
       new ScriptAutosave(async (slideNumber, script) => {
@@ -170,6 +198,53 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     }
   }
 
+  async function replacePdf(file: File) {
+    if (replaceRequest.current) return;
+    const controller = new AbortController();
+    replaceRequest.current = controller;
+    setReplacing(true);
+    try {
+      if (!(await saveScriptsBeforeReplace(controller.signal))) return;
+      const { prepareReplacement, uploadSlides } = await import("./import-pdf");
+      const prepared = await prepareReplacement(presenterToken, file, controller.signal);
+      const uploaded = prepared.ok
+        ? await uploadSlides(prepared.upload, controller.signal)
+        : prepared;
+      if (!uploaded.ok) {
+        setNotice(replaceErrorMessage(uploaded.reason));
+        return;
+      }
+      await reloadSlides(controller.signal);
+    } catch {
+      if (!controller.signal.aborted) setNotice(replaceErrorMessage("failed"));
+    } finally {
+      replaceRequest.current = null;
+      if (!controller.signal.aborted) setReplacing(false);
+    }
+  }
+
+  // 差し替えたあとは引き直したスライドで入力欄を置き換えるので、保存していない台本を残したまま差し替えない。
+  // 残すと、入力欄と保存される台本が食い違い、なくなったページの台本は保存できずに開始も通らなくなる
+  async function saveScriptsBeforeReplace(signal: AbortSignal) {
+    const saved = await autosave.flush();
+    if (!saved && !signal.aborted) setNotice(replaceErrorMessage("failed"));
+    return saved;
+  }
+
+  // サーバーでは差し替えが終わっているので、引き直せなくても差し替えの失敗とは出さない
+  async function reloadSlides(signal: AbortSignal) {
+    try {
+      const response = await client.api.presenter[":presenterToken"].$get(
+        { param: { presenterToken } },
+        { init: { signal } },
+      );
+      if (response.status !== 200) throw new Error("Presentation reload failed");
+      setSlides((await response.json()).slides);
+    } catch {
+      if (!signal.aborted) setNotice("PDFを差し替えました。ページを再読み込みしてください");
+    }
+  }
+
   return (
     <>
       <PresentationSetupScreen
@@ -187,6 +262,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
         scriptSaveFailed={scriptSaveFailed}
         starting={starting}
         startFailed={startFailed}
+        replacing={replacing}
         onScriptChange={(index, script) => {
           setSlides((current) =>
             current.map((slide, i) => (i === index ? { ...slide, script } : slide)),
@@ -194,8 +270,15 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
           autosave.edit(index + 1, script);
         }}
         onStart={start}
+        onPdfReplace={(file) => void replacePdf(file)}
       />
       {notice !== null && <Notice>{notice}</Notice>}
     </>
   );
+}
+
+function replaceErrorMessage(reason: ImportError) {
+  return reason === "failed"
+    ? "PDFを差し替えられませんでした。もう一度お試しください"
+    : IMPORT_ERROR_MESSAGES[reason];
 }

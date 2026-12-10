@@ -78,6 +78,8 @@ const beforeImportArgs = {
 
 export const BeforeImport: Story = { args: beforeImportArgs };
 
+export const Restorable: Story = { args: { ...beforeImportArgs, onRestore: fn() } };
+
 export const Importing: Story = { args: { ...beforeImportArgs, importing: true } };
 
 export const NotPdf: Story = { args: { ...beforeImportArgs, importError: "not-pdf" } };
@@ -110,6 +112,8 @@ const preparedArgs = {
   onOpenDisplay: fn(),
   onCopyJoinLinkFailed: fn(),
   onStart: fn(),
+  replacing: false,
+  onPdfReplace: fn(),
 };
 
 export const Prepared: Story = { args: preparedArgs };
@@ -127,6 +131,20 @@ export const ScriptSaveFailed: Story = {
 };
 
 export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
+
+export const Replacing: Story = { args: { ...preparedArgs, replacing: true } };
+
+export const ReplaceConfirmation: Story = {
+  args: preparedArgs,
+  play: async ({ canvasElement, userEvent }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("file input not found");
+    await userEvent.upload(input, new File(["%PDF"], "slides.pdf", { type: "application/pdf" }));
+    await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "PDFを差し替えますか？",
+    });
+  },
+};
 
 export const StartConfirmation: Story = {
   args: preparedArgs,

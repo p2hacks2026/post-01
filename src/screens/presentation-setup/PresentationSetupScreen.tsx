@@ -1,8 +1,9 @@
-import { IconExternalLink } from "@tabler/icons-react";
-import { useState } from "react";
+import { IconArrowBack, IconExternalLink } from "@tabler/icons-react";
+import { type ReactNode, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
+import { PdfReplaceButton } from "./PdfReplaceButton";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { setupButtonClass } from "./setup-button";
 import { SlideList } from "./SlideList";
@@ -16,6 +17,8 @@ type BeforeImportProps = {
   importError?: ImportError;
   onFileSelect: (file: File) => void;
   onRetryUpload?: () => void;
+  // 復元できる発表がないときは渡さない。渡さないとボタンを出さない
+  onRestore?: () => void;
 };
 
 type PreparedProps = {
@@ -25,10 +28,12 @@ type PreparedProps = {
   scriptSaveFailed: boolean;
   starting?: boolean;
   startFailed?: boolean;
+  replacing: boolean;
   onScriptChange: (slideIndex: number, script: string) => void;
   onOpenDisplay: () => void;
   onCopyJoinLinkFailed: () => void;
   onStart: () => void;
+  onPdfReplace: (file: File) => void;
 };
 
 export type PresentationSetupScreenProps = {
@@ -36,8 +41,12 @@ export type PresentationSetupScreenProps = {
   onNamesSave: (names: PresentationNames) => Promise<boolean>;
 } & (BeforeImportProps | PreparedProps);
 
+function SidebarFooter({ children }: { children: ReactNode }) {
+  return <div className="border-t border-dark-border px-6 py-4">{children}</div>;
+}
+
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [chosenIndex, setSelectedIndex] = useState(0);
 
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-2 px-3">
@@ -60,6 +69,20 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         initialSidebarWidth={280}
         header={header}
         sidebar={null}
+        sidebarFooter={
+          props.onRestore && (
+            <SidebarFooter>
+              <button
+                type="button"
+                className={`${setupButtonClass} w-full`}
+                onClick={props.onRestore}
+              >
+                <IconArrowBack aria-hidden="true" className="size-5.5" />
+                <span className="flex-1 text-center">前の発表を復元</span>
+              </button>
+            </SidebarFooter>
+          )
+        }
         contentClassName="flex p-12"
       >
         <div className="mx-auto w-full max-w-255">
@@ -75,7 +98,10 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   }
 
   const { slides, onScriptChange } = props;
+  // PDF を差し替えてページ数が減ったら、選んでいた番号のスライドがないので最後のスライドを選ぶ
+  const selectedIndex = Math.min(chosenIndex, slides.length - 1);
   const selectedSlide = slides[selectedIndex];
+  const busy = (props.starting ?? false) || props.replacing;
   return (
     <SidebarLayout
       tone="dark"
@@ -87,6 +113,15 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
           selectedIndex={selectedIndex}
           onSelect={setSelectedIndex}
         />
+      }
+      sidebarFooter={
+        <SidebarFooter>
+          <PdfReplaceButton
+            replacing={props.replacing}
+            disabled={props.starting ?? false}
+            onReplace={props.onPdfReplace}
+          />
+        </SidebarFooter>
       }
       contentClassName="flex p-12"
     >
@@ -107,7 +142,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
               <textarea
                 aria-label={`スライド ${selectedIndex + 1} の台本`}
                 value={selectedSlide.script}
-                readOnly={props.starting}
+                readOnly={busy}
                 onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
                 className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em]"
               />
@@ -124,7 +159,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
             )}
           </div>
           <div className="flex w-41 shrink-0 flex-col gap-2">
-            <StartButton disabled={props.starting ?? false} onStart={props.onStart} />
+            <StartButton disabled={busy} onStart={props.onStart} />
             <CopyJoinLinkButton
               joinUrl={props.joinUrl}
               className={`${setupButtonClass} w-full`}
