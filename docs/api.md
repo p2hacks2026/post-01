@@ -95,6 +95,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 経過時間が動いているときの始める操作も、409と `invalid_state` を返す。止まっているときの0:00に戻す操作は成功し、`timer_changed` を配る（[066](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)）
 - `GET …/timer` は発表の状態を確かめず、保存してある値を返す。終了したあとは最後に始めた時刻が返る
 - 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
+- 発表者ツール画面は WebSocket がつながってから `GET …/timer` を送る。応答を待つ間に `timer_changed` が届いたら、その応答は使わない（[080](adr/080-discard-timer-response-when-timer-changed-arrived-first.md)）
 
 ### 表示用
 
