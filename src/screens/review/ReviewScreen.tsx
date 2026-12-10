@@ -67,7 +67,7 @@ export function ReviewScreen({
       tone="dark"
       initialSidebarWidth={288}
       header={
-        <div className="flex min-w-0 flex-col gap-1 font-bold">
+        <div className="flex min-w-0 flex-col gap-1 px-6 font-bold">
           <h1 className="truncate text-xl">{presentationName}</h1>
           <p className="truncate text-base text-dark-text-muted">{presenterName}</p>
         </div>

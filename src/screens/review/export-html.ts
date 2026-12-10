@@ -26,7 +26,10 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
       })),
     });
   }
-  const words = sizeWords(countWords(source.slides.flatMap((slide) => slide.exclamations)));
+  // TODO: HTML 出力の言葉の大きさが決まるまで 20px から 64px にする（#213）
+  const words = sizeWords(countWords(source.slides.flatMap((slide) => slide.exclamations)), {
+    minFontSize: 20,
+  });
   const html = buildHtmlExport({
     title: source.presentationName,
     presentationName: source.presentationName,
