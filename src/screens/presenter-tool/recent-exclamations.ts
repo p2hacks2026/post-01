@@ -15,6 +15,7 @@ export function recentExclamations(
   timeOrigin: number | null,
 ): RecentExclamation[] {
   return exclamations
+    .filter((item): item is Exclamation & { text: string } => Boolean(item.text?.trim()))
     .toSorted((a, b) => b.sentAt - a.sentAt)
     .map(({ id, slideNumber, kind, text, username, sentAt }) => ({
       id,
