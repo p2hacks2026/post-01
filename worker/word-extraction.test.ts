@@ -133,7 +133,7 @@ describe("extractWords", () => {
             "既出の言葉:\n1. おじかわいい\n2. 完成度高い\n3. AI\n\nコメント:\nA. かわいいおじ\nB. 完成度たかい",
         },
       ],
-      max_tokens: 256,
+      max_completion_tokens: 256,
       chat_template_kwargs: { enable_thinking: false },
     });
   });

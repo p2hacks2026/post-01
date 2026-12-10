@@ -4,7 +4,7 @@ import type { WordChoice } from "./db/words";
 
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const TIMEOUT_MS = 15_000;
-// まとめて渡した件数に掛けて max_tokens にする
+// まとめて渡した件数に掛けて max_completion_tokens にする
 const MAX_TOKENS_PER_COMMENT = 128;
 
 // known は既出の言葉の数で、新しい言葉にはその続きの番号を付けさせる
@@ -131,7 +131,7 @@ async function runModel(
           type: "json_schema",
           json_schema: { name: "words", schema: z.toJSONSchema(outputSchema), strict: true },
         },
-        max_tokens: MAX_TOKENS_PER_COMMENT * comments.length,
+        max_completion_tokens: MAX_TOKENS_PER_COMMENT * comments.length,
         temperature: 0,
         chat_template_kwargs: { enable_thinking: false },
       },
