@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { client } from "../../api";
 import { countWords } from "../../features/exclamation/word-cloud";
-import { WordCloud } from "../../features/exclamation/WordCloud";
+import { WORD_CLOUD_LOOKS, WordCloud } from "../../features/exclamation/WordCloud";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
 import { usePresentationLookup } from "../presentation-switch/usePresentationLookup";
 import { countByKind, groupBySlide } from "./review-exclamations";
@@ -54,7 +54,7 @@ export function ReviewScreenContainer({ presenterToken }: { presenterToken: stri
   return (
     <ReviewScreen
       {...lookup.presentation}
-      wordCloud={<WordCloud words={words} />}
+      wordCloud={<WordCloud words={words} look={WORD_CLOUD_LOOKS.review} />}
       exportHtmlStatus={htmlExport.status}
       onExportHtml={() => htmlExport.run(lookup.presentation)}
     />

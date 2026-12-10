@@ -7,7 +7,7 @@ import { client } from "../../api";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { type SlideDirection, useSlideKeyListener } from "../../features/display-window/slide-keys";
 import { countWords } from "../../features/exclamation/word-cloud";
-import { WordCloud } from "../../features/exclamation/WordCloud";
+import { WORD_CLOUD_LOOKS, WordCloud } from "../../features/exclamation/WordCloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -161,7 +161,7 @@ function ConnectedPresenterTool({
           timer?.timerStartedAt ?? null,
         )}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
-        wordCloud={<WordCloud words={cloudWords} />}
+        wordCloud={<WordCloud words={cloudWords} look={WORD_CLOUD_LOOKS.presenterTool} />}
         joinUrl={location.origin + joinPath(presentation.joinCode)}
         onPreviousSlide={() => switchSlide("previous")}
         onNextSlide={() => switchSlide("next")}

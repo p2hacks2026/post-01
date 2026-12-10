@@ -218,6 +218,11 @@ describe("sizeWords", () => {
     expect(sized.map((w) => w.fontSize)).toEqual([42, 42, 42]);
   });
 
+  test("一番小さい文字の大きさを渡すと、一番少ない件数をその大きさにし、件数の多い言葉ほど大きくする", () => {
+    const sized = sizeWords([word("a", 5), word("b", 3), word("c", 1)], { minFontSize: 16 });
+    expect(sized.map((w) => w.fontSize)).toEqual([64, 40, 16]);
+  });
+
   test("20文字までの文章はそのまま出す", () => {
     const text = "あ".repeat(20);
     expect(sizeWords([word(text, 1)])[0]?.label).toBe(text);
@@ -267,14 +272,31 @@ describe("fitWords", () => {
   test("入りきらないときは、件数の比を保ったまま全部の言葉を縮める", () => {
     const placed = fit(words, 1300);
     expect(placed.map((w) => w.text)).toEqual(words.map((w) => w.text));
-    expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(words, 40).map((w) => w.fontSize));
+    expect(placed.map((w) => w.fontSize)).toEqual(
+      sizeWords(words, { maxFontSize: 40 }).map((w) => w.fontSize),
+    );
   });
 
   test("一番大きい文字を40pxにしても入りきらないときは、入らない言葉を出さず、残った言葉で大きさを決め直す", () => {
     const placed = fit(words, 1200);
     const shown = words.slice(0, 4);
     expect(placed.map((w) => w.text)).toEqual(shown.map((w) => w.text));
-    expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(shown, 40).map((w) => w.fontSize));
+    expect(placed.map((w) => w.fontSize)).toEqual(
+      sizeWords(shown, { maxFontSize: 40 }).map((w) => w.fontSize),
+    );
+  });
+
+  test("一番小さい文字を16pxにすると、一番大きい文字は32pxまで縮める", () => {
+    const tried: number[] = [];
+    fitWords(
+      words,
+      (sized) => {
+        tried.push(Math.max(...sized.map((w) => w.fontSize)));
+        return [];
+      },
+      16,
+    );
+    expect(tried.slice(0, 9)).toEqual([64, 60, 56, 52, 48, 44, 40, 36, 32]);
   });
 
   test("置けない言葉を飛ばして、次の順の言葉を出す", () => {

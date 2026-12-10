@@ -2,7 +2,7 @@ import "@fontsource/noto-sans-jp/700.css";
 import { useEffect, useId, useRef, useState } from "react";
 import { CLOUD_FONT_FAMILY, layoutWords, type PlacedWord } from "./cloud-layout";
 import { createThrottle, type Throttle } from "./throttle";
-import { type CloudWord, fitWords, MAX_CLOUD_WORDS } from "./word-cloud";
+import { type CloudWord, fitWords, MAX_CLOUD_WORDS, MIN_FONT_SIZE_PX } from "./word-cloud";
 
 // 点滅を避けるため、表示を変えるのは1秒に1回までにする
 const UPDATE_INTERVAL_MS = 1000;
@@ -14,9 +14,30 @@ function placedKey({ word, label, x, y, fontSize }: PlacedWord): string {
 
 type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
+// 画面ごとに変える、カードの余白と見出しの大きさ、一番小さい言葉の大きさ
+export type WordCloudLook = {
+  cardClassName: string;
+  headingClassName: string;
+  minFontSize: number;
+};
+
+export const WORD_CLOUD_LOOKS = {
+  presenterTool: {
+    cardClassName: "gap-3 p-4",
+    headingClassName: "text-xs leading-[1.18]",
+    minFontSize: MIN_FONT_SIZE_PX,
+  },
+  review: {
+    cardClassName: "gap-4 p-12",
+    headingClassName: "text-base leading-[1.18]",
+    minFontSize: 16,
+  },
+} as const satisfies Record<string, WordCloudLook>;
+
 // words は countWords が返す並び。届くたびに渡してよく、表示は1秒に1回までにまとめる。
 // 言葉の位置は d3-cloud で決め、出ている言葉はできるだけ同じ位置に残す。
-export function WordCloud({ words }: { words: readonly CloudWord[] }) {
+export function WordCloud({ words, look }: { words: readonly CloudWord[]; look: WordCloudLook }) {
+  const { minFontSize } = look;
   const headingId = useId();
   const areaRef = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<[number, number] | null>(null);
@@ -59,7 +80,9 @@ export function WordCloud({ words }: { words: readonly CloudWord[] }) {
     const run = () => {
       if (cancelled) return;
       const previous = new Map(shown.current.map((p) => [p.word.text, p]));
-      throttle.current?.push(fitWords(words, (sized) => layoutWords(sized, area, previous)));
+      throttle.current?.push(
+        fitWords(words, (sized) => layoutWords(sized, area, previous), minFontSize),
+      );
     };
     // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
     const text =
@@ -71,14 +94,14 @@ export function WordCloud({ words }: { words: readonly CloudWord[] }) {
     return () => {
       cancelled = true;
     };
-  }, [words, area]);
+  }, [words, area, minFontSize]);
 
   return (
     <section
       aria-labelledby={headingId}
-      className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3 rounded-xl border border-dark-border bg-dark-surface p-4 font-noto font-bold text-dark-text antialiased"
+      className={`flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border border-dark-border bg-dark-surface font-noto font-bold text-dark-text antialiased ${look.cardClassName}`}
     >
-      <h2 id={headingId} className="text-xs leading-[1.18]">
+      <h2 id={headingId} className={look.headingClassName}>
         みんなの注目！
       </h2>
       <div ref={areaRef} className="relative min-h-0 flex-1">

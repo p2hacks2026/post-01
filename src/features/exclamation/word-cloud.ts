@@ -87,6 +87,7 @@ export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
 // ワードクラウドに出す言葉の数。countWords の並びの先頭から選ぶ
 export const MAX_CLOUD_WORDS = 30;
 
+// 発表者ツール画面と HTML 出力の一番小さい文字で、振り返り画面は WordCloud から別の大きさを渡す
 export const MIN_FONT_SIZE_PX = 20;
 const MAX_FONT_SIZE_PX = 64;
 // 一番小さい文字で1行がカードの幅に収まる文字数。超えた分は省略記号にする
@@ -110,13 +111,16 @@ export function truncate(text: string, length: number): string {
 // 件数がすべて同じときは d3-scale の決まりどおり、範囲の中央の大きさにする。
 export function sizeWords(
   words: readonly CloudWord[],
-  maxFontSize: number = MAX_FONT_SIZE_PX,
+  {
+    minFontSize = MIN_FONT_SIZE_PX,
+    maxFontSize = MAX_FONT_SIZE_PX,
+  }: { minFontSize?: number; maxFontSize?: number } = {},
 ): SizedWord[] {
   const shown = words.slice(0, MAX_CLOUD_WORDS);
   const counts = shown.map((word) => word.count);
   const fontSize = scaleLinear()
     .domain([Math.min(...counts), Math.max(...counts)])
-    .range([MIN_FONT_SIZE_PX, maxFontSize]);
+    .range([minFontSize, maxFontSize]);
   return shown.map((word) => ({
     ...word,
     label: truncate(word.text, MAX_LABEL_LENGTH),
@@ -126,23 +130,25 @@ export function sizeWords(
 
 // 全部の言葉が入りきらないときに、一番大きい文字を小さくしていく幅
 const SHRINK_STEP_PX = 4;
-// 一番大きい文字は、一番小さい文字の2倍までしか小さくしない。件数の差が大きさで見えるようにするため
-const MIN_SHRUNK_MAX_FONT_SIZE_PX = MIN_FONT_SIZE_PX * 2;
+// 一番大きい文字は、一番小さい文字の2倍までしか小さくしない
+const MIN_SHRUNK_RATIO = 2;
 
 // カードに入る大きさで言葉を置く。words は countWords が返す並び。
 // place は渡された順に言葉を置き、置けない言葉は飛ばして、置けた言葉を返す。
-// 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ 40px まで小さくし、全部の言葉を同じ割合で縮める。
-// それでも入りきらないときは、40px で置けた言葉だけを残し、残った言葉で大きさを決め直す。
+// 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ一番小さい文字の2倍まで小さくし、全部の言葉を同じ割合で縮める。
+// それでも入りきらないときは、2倍の大きさで置けた言葉だけを残し、残った言葉で大きさを決め直す。
 // どちらの場合も大きさは件数で決まるので、件数の多い言葉が少ない言葉より小さくなることはない。
 export function fitWords<P extends { word: CloudWord }>(
   words: readonly CloudWord[],
   place: (sized: readonly SizedWord[]) => P[],
+  minFontSize: number = MIN_FONT_SIZE_PX,
 ): P[] {
+  const minShrunkMax = minFontSize * MIN_SHRUNK_RATIO;
   let shown: readonly CloudWord[] = words.slice(0, MAX_CLOUD_WORDS);
   for (;;) {
     let placed: P[] = [];
-    for (let max = MAX_FONT_SIZE_PX; max >= MIN_SHRUNK_MAX_FONT_SIZE_PX; max -= SHRINK_STEP_PX) {
-      placed = place(sizeWords(shown, max));
+    for (let max = MAX_FONT_SIZE_PX; max >= minShrunkMax; max -= SHRINK_STEP_PX) {
+      placed = place(sizeWords(shown, { minFontSize, maxFontSize: max }));
       if (placed.length === shown.length) return placed;
     }
     shown = placed.map((p) => p.word);
