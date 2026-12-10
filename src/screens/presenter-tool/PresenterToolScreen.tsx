@@ -4,14 +4,14 @@ import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { slideDirectionOf } from "../../features/display-window/slide-keys";
 import { PresenterActions } from "./PresenterActions";
+import { PresenterTimer, type PresenterTimerProps } from "./PresenterTimer";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
 export type PresenterToolScreenProps = {
   slides: readonly Pick<PresenterSlide, "imageUrl" | "script">[];
   currentSlide: number; // 1 始まり
   exclamations: readonly RecentExclamation[];
-  // 開始前は null、計測中は「0:12」の形。経過時間の状態がまだ届いていない間は undefined で、場所だけを空けておく
-  elapsedTime: string | null | undefined;
+  elapsedTime: PresenterTimerProps["elapsedTime"];
   joinUrl: string;
   wordCloud: ReactNode;
   onPreviousSlide: () => void;
@@ -136,27 +136,7 @@ export function PresenterToolScreen({
           {current?.script}
         </section>
         <div className="flex shrink-0 items-stretch gap-5">
-          {elapsedTime === null ? (
-            <button
-              type="button"
-              className="h-22 min-w-0 flex-1 cursor-pointer rounded-xl border border-base-bg bg-dark-surface font-noto text-[26px] font-bold text-dark-text hover:border-dark-text focus-visible:outline-2 focus-visible:outline-secondary"
-              onClick={onStartTimer}
-            >
-              発表計測スタート
-            </button>
-          ) : (
-            <div className="@container flex h-22 min-w-0 flex-1 items-center justify-center rounded-xl border border-base-bg bg-dark-surface font-noto leading-none font-bold">
-              {elapsedTime !== undefined && (
-                <span
-                  role="timer"
-                  aria-label="経過時間"
-                  className="text-[min(64px,28cqw)] tabular-nums"
-                >
-                  {elapsedTime}
-                </span>
-              )}
-            </div>
-          )}
+          <PresenterTimer elapsedTime={elapsedTime} onStart={onStartTimer} />
           <PresenterActions
             joinUrl={joinUrl}
             onOpenDisplay={onOpenDisplay}
