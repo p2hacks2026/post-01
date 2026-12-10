@@ -146,8 +146,9 @@ function pickText(): string {
   return LIVE_TEXTS[0] ?? "";
 }
 
-// 0.2秒ごとに「！」が届き続けるようすを再現する。表示の更新は1秒に1回までにまとまる
-function LiveWordCloud() {
+// 0.2秒ごとに「！」が届き続けるようすを再現する。表示の更新は1秒に1回までにまとまる。
+// nextText は届いた件数から次の文章を返す
+function LiveWordCloud({ nextText }: { nextText: (arrived: number) => string }) {
   const [exclamations, setExclamations] = useState<Exclamation[]>([]);
   const [running, setRunning] = useState(true);
 
@@ -161,14 +162,14 @@ function LiveWordCloud() {
           slideNumber: 1,
           position: { x: 0.5, y: 0.5 },
           kind: EXCLAMATION_KIND_IDS[previous.length % EXCLAMATION_KIND_IDS.length] ?? "wa",
-          text: pickText(),
+          text: nextText(previous.length),
           username: null,
           sentAt: previous.length,
         },
       ]);
     }, 200);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, nextText]);
 
   const words = countWords(exclamations);
 
@@ -194,5 +195,17 @@ function LiveWordCloud() {
 export const LiveUpdates: Story = {
   args: { words: [] },
   parameters: { frame: false },
-  render: () => <LiveWordCloud />,
+  render: () => <LiveWordCloud nextText={pickText} />,
+};
+
+// 日本語の文章は語に分かれて同じ語が重なるので、英数字だけの1語にして、どれも違う言葉にする
+function nextDifferentText(arrived: number): string {
+  return `comment${arrived}`;
+}
+
+// どれも違う言葉が届き続ける。件数がすべて1件でも、新しく届いた言葉に入れ替わる
+export const LiveAllDifferent: Story = {
+  args: { words: [] },
+  parameters: { frame: false },
+  render: () => <LiveWordCloud nextText={nextDifferentText} />,
 };

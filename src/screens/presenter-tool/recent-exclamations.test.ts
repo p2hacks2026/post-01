@@ -35,6 +35,14 @@ test("起点から送信時刻までを分と秒で出し、起点より前は�
   ]);
 });
 
+test("経過時間が動いていなくて起点がないときは、どの「！」にも「開始前」と出す", () => {
+  const exclamations = [exclamation("a", 1, 0), exclamation("b", 1, 75)];
+  expect(recentExclamations(exclamations, 1, null).map((item) => item.presentationTime)).toEqual([
+    "開始前",
+    "開始前",
+  ]);
+});
+
 test("一覧で取った「！」と届いた「！」に同じ ID があっても、二重に入らない", () => {
   const received = [exclamation("a", 1, 10), exclamation("b", 1, 20)];
   const listed = [exclamation("a", 1, 10), exclamation("b", 1, 20), exclamation("c", 1, 30)];
