@@ -55,7 +55,7 @@ export function PresenterToolScreen({
     <main
       lang="ja"
       aria-label="発表者ツール"
-      className="grid min-h-dvh gap-4 bg-dark-bg p-4 text-dark-text antialiased md:h-dvh md:min-h-[28rem] md:grid-cols-[minmax(0,20fr)_minmax(0,9fr)]"
+      className="grid h-dvh min-h-[28rem] grid-cols-[minmax(0,20fr)_minmax(0,9fr)] gap-4 bg-dark-bg p-4 text-dark-text antialiased"
     >
       <div className="flex min-h-0 min-w-0 flex-col items-center gap-4">
         <div className="aspect-video min-h-0 w-full">
@@ -73,7 +73,7 @@ export function PresenterToolScreen({
           onPrevious={onPreviousSlide}
           onNext={onNextSlide}
         />
-        <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
+        <div className="grid min-h-32 w-full flex-1 grid-cols-2 gap-4">
           <RecentExclamations items={exclamations} />
           <div className="min-h-0 min-w-0">{wordCloud}</div>
         </div>
