@@ -73,7 +73,7 @@ function argsFor(exclamationCounts: readonly number[]) {
     slides,
     timeOrigin: TIME_ORIGIN,
     exclamationCounts: countByKind(slides),
-    exportHtmlDisabled: false,
+    exportHtmlStatus: "idle" as const,
     onExportHtml: fn(),
   };
 }
@@ -93,6 +93,10 @@ export const FewExclamations: Story = { args: argsFor([3, 0, 2, 1, 0, 4]) };
 
 export const ManyExclamations: Story = { args: argsFor(Array.from({ length: 12 }, () => 40)) };
 
-export const ExportHtmlDisabled: Story = {
-  args: { ...argsFor([3, 0, 2]), exportHtmlDisabled: true },
+export const ExportingHtml: Story = {
+  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: "exporting" },
+};
+
+export const ExportHtmlFailed: Story = {
+  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: "failed" },
 };
