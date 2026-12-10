@@ -22,7 +22,7 @@
 ## 決めたこと
 
 - 文章付きの「！」が届いたら、Worker は「！」を保存して配り、応答を返す。そのあとで `waitUntil` の中から、Workers AI のモデル `@cf/google/gemma-4-26b-a4b-it` で言葉を取り出す。「！」の配信と応答は AI を待たない
-- AI の呼び出しは発表ごとに1本の列にし、答えを待つ間に届いたコメントは次の呼び出しでまとめて渡す。列の作り方と、AI に渡す言葉の一覧の上限は [089-queue-word-extraction-per-presentation-in-durable-object.md](089-queue-word-extraction-per-presentation-in-durable-object.md) に書く
+- AI の呼び出しは発表ごとに1本の列にし、答えを待つ間に届いたコメントは次の呼び出しでまとめて渡す。列の作り方と、AI に渡す言葉の一覧の上限は [091-queue-word-extraction-per-presentation-in-durable-object.md](091-queue-word-extraction-per-presentation-in-durable-object.md) に書く
 - モデルには、決まりを書いたシステムプロンプト、その発表でこれまでに出た言葉に番号を付けた一覧、記号（A、B、C…）を付けたコメントの文章を渡す。応答は JSON Schema で `{ "comments": [{ "comment": 記号, "words": [{ "text": 文字列, "number": 番号 }] }] }` の形に決める。思考（`enable_thinking`）は切り、`temperature` は 0、`max_tokens` は渡したコメント1件につき 128 にする
 - 番号は次のように付けさせる。既出の言葉と同じ反応なら、その言葉の番号を付ける。どれとも違う言葉には、既出の言葉の続きの番号を付け、同じ呼び出しの前のコメントの新しい言葉と同じ反応なら、同じ番号を付ける
 - 応答は次のように扱う
@@ -31,7 +31,7 @@
   - 新しい言葉の表記は全角英数字と半角カナの幅を揃えて保存する
   - 使える言葉が1つも残らないとき、答えがなかったとき、呼び出しが失敗したとき、15秒で返らないとき、決めた形の JSON でないときは、前後の空白を除いた文章をそのまま1つの言葉にする。まとめて渡したコメントは、それぞれをそのまま1つの言葉にする
 - 画面は保存した言葉と「！」の対応から、言葉を含むコメントの件数を数える。1つのコメントの中の同じ言葉は1件にする。1文字の言葉（「草」）も数える。言葉を取り出し終える前の「！」は数えない
-- 保存の形と配り方は [087-store-words-in-d1-and-deliver-them-only-to-presenter.md](087-store-words-in-d1-and-deliver-them-only-to-presenter.md) に書く
+- 保存の形と配り方は [089-store-words-in-d1-and-deliver-them-only-to-presenter.md](089-store-words-in-d1-and-deliver-them-only-to-presenter.md) に書く
 
 ## 理由
 

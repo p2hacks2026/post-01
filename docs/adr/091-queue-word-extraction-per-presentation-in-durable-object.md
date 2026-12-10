@@ -6,7 +6,7 @@
 
 ## 背景
 
-[086-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](086-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) の最初の形では、「！」1件ごとに `waitUntil` の中で Workers AI を呼んでいた。ほぼ同時に届いた2件はどちらも相手の新しい言葉を知らないまま呼ばれる。そのため、「おじかわいい」と「おじ可愛い」のように表記の違う同じ反応が、別の言葉に分かれる。LT で全員が同時に送る場面で起きやすい。
+[088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) の最初の形では、「！」1件ごとに `waitUntil` の中で Workers AI を呼んでいた。ほぼ同時に届いた2件はどちらも相手の新しい言葉を知らないまま呼ばれる。そのため、「おじかわいい」と「おじ可愛い」のように表記の違う同じ反応が、別の言葉に分かれる。LT で全員が同時に送る場面で起きやすい。
 
 AI に渡す既出の言葉の一覧にも上限がなく、発表が長くなるほどプロンプトが長くなっていた。
 
