@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[088-change-smallest-word-size-in-word-cloud-per-screen.md](088-change-smallest-word-size-in-word-cloud-per-screen.md) を参照）
+置き換え済み（[090-change-smallest-word-size-in-word-cloud-per-screen.md](090-change-smallest-word-size-in-word-cloud-per-screen.md) を参照）
 
 ## 背景
 
