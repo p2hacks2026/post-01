@@ -40,7 +40,7 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
                       {item.username?.trim() || "匿名"}
                     </span>
                     <span className="text-[8px] leading-none">{item.presentationTime}</span>
-                    {/* TODO(#197): スライド番号の見た目は未決なので、仮にプレゼン時間と同じ大きさで後ろに出している。デザインが決まったら合わせる。 */}
+                    {/* TODO(#205): スライド番号の見た目は未決なので、仮にプレゼン時間と同じ大きさで後ろに出している。デザインが決まったら合わせる。 */}
                     <span className="text-[8px] leading-none">{item.slideNumber}枚目</span>
                   </div>
                   <p className="text-lg leading-5 font-bold tracking-widest wrap-anywhere">
