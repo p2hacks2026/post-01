@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
-export const NOTICE_DISPLAY_MS = 5000;
+const NOTICE_DISPLAY_MS = 5000;
 
 export function Notice({ children }: { children: ReactNode }) {
   return (
@@ -9,4 +9,15 @@ export function Notice({ children }: { children: ReactNode }) {
       {children}
     </output>
   );
+}
+
+// 渡した文言を5秒持ち、そのあと null に戻す
+export function useNoticeMessage(): [string | null, (message: string | null) => void] {
+  const [message, setMessage] = useState<string | null>(null);
+  useEffect(() => {
+    if (message === null) return;
+    const timeout = window.setTimeout(() => setMessage(null), NOTICE_DISPLAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+  return [message, setMessage];
 }

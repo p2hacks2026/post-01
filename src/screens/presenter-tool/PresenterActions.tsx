@@ -11,6 +11,7 @@ const menuItemClass =
 type PresenterActionsProps = {
   joinUrl: string;
   onOpenDisplay: () => void;
+  onCopyJoinLinkFailed: () => void;
   onResetTimer: () => void;
   onEnd: () => void;
   onOverlayChange: (open: boolean) => void;
@@ -19,13 +20,18 @@ type PresenterActionsProps = {
 export function PresenterActions({
   joinUrl,
   onOpenDisplay,
+  onCopyJoinLinkFailed,
   onResetTimer,
   onEnd,
   onOverlayChange,
 }: PresenterActionsProps) {
   return (
     <div className="flex shrink-0 flex-col gap-2">
-      <CopyJoinLinkButton joinUrl={joinUrl} className={presenterButtonClass} />
+      <CopyJoinLinkButton
+        joinUrl={joinUrl}
+        className={presenterButtonClass}
+        onCopyFailed={onCopyJoinLinkFailed}
+      />
       <div className="flex gap-2">
         <AlertDialog.Root onOpenChange={onOverlayChange}>
           <AlertDialog.Trigger className={presenterButtonClass}>

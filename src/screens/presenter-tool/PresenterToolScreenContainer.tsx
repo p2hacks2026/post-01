@@ -8,7 +8,7 @@ import { openDisplayWindow } from "../../features/display-window/open-display-wi
 import { type SlideDirection, useSlideKeyListener } from "../../features/display-window/slide-keys";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
-import { Notice, NOTICE_DISPLAY_MS } from "../../components/Notice";
+import { Notice, useNoticeMessage } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -61,7 +61,7 @@ function ConnectedPresenterTool({
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useNoticeMessage();
   const [timerSync] = useState(
     () =>
       new TimerSync(async () => {
@@ -106,12 +106,6 @@ function ConnectedPresenterTool({
       },
     },
   );
-
-  useEffect(() => {
-    if (failure === null) return;
-    const timeout = window.setTimeout(() => setFailure(null), NOTICE_DISPLAY_MS);
-    return () => window.clearTimeout(timeout);
-  }, [failure]);
 
   const now = useNow(timer?.timerStartedAt ?? null);
   // 経過時間で毎秒描き直すので、「！」が届いたときだけ数え直し、ワードクラウドの配置を決め直させない。
@@ -164,6 +158,7 @@ function ConnectedPresenterTool({
         onPreviousSlide={() => switchSlide("previous")}
         onNextSlide={() => switchSlide("next")}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
+        onCopyJoinLinkFailed={() => setFailure("参加リンクをコピーできませんでした")}
         onStartTimer={() =>
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }

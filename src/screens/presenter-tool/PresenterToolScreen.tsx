@@ -17,6 +17,7 @@ export type PresenterToolScreenProps = {
   onPreviousSlide: () => void;
   onNextSlide: () => void;
   onOpenDisplay: () => void;
+  onCopyJoinLinkFailed: () => void;
   onStartTimer: () => void;
   onResetTimer: () => void;
   onEnd: () => void;
@@ -32,6 +33,7 @@ export function PresenterToolScreen({
   onPreviousSlide,
   onNextSlide,
   onOpenDisplay,
+  onCopyJoinLinkFailed,
   onStartTimer,
   onResetTimer,
   onEnd,
@@ -158,6 +160,7 @@ export function PresenterToolScreen({
           <PresenterActions
             joinUrl={joinUrl}
             onOpenDisplay={onOpenDisplay}
+            onCopyJoinLinkFailed={onCopyJoinLinkFailed}
             onResetTimer={onResetTimer}
             onEnd={onEnd}
             onOverlayChange={setOverlayOpen}

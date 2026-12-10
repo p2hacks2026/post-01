@@ -110,6 +110,7 @@ const meta = {
     onPreviousSlide: fn(),
     onNextSlide: fn(),
     onOpenDisplay: fn(),
+    onCopyJoinLinkFailed: fn(),
     onStartTimer: fn(),
     onResetTimer: fn(),
     onEnd: fn(),
@@ -216,10 +217,28 @@ export const JoinLinkCopied: Story = {
   },
 };
 
+function ScreenWithCopyFailedNotice(props: PresenterToolScreenProps) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <InteractiveScreen
+        {...props}
+        onCopyJoinLinkFailed={() => {
+          props.onCopyJoinLinkFailed();
+          setFailed(true);
+        }}
+      />
+      {failed && <Notice>参加リンクをコピーできませんでした</Notice>}
+    </>
+  );
+}
+
 export const JoinLinkCopyFailed: Story = {
-  play: async ({ canvas, userEvent }) => {
+  render: (args) => <ScreenWithCopyFailedNotice {...args} />,
+  play: async ({ canvas, userEvent, args }) => {
     spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     await userEvent.click(canvas.getByRole("button", { name: "参加リンクをコピー" }));
+    await expect(args.onCopyJoinLinkFailed).toHaveBeenCalledOnce();
     await expect(await canvas.findByText("参加リンクをコピーできませんでした")).toBeVisible();
   },
 };
