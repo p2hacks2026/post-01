@@ -10,21 +10,23 @@ const addedOrder = sql`${words}.rowid`;
 // 「！」に付ける言葉。既出の言葉は ID で、新しい言葉は表記で指す
 export type WordChoice = { id: string } | { text: string };
 
-// 発表で出た言葉のうち、その言葉を含むコメントの件数が多い順に limit 個までを返す。
-// 件数が同じ言葉は、新しく足した言葉を先にする
+// 発表で出た言葉のうち、その言葉を含むコメントの件数が多い順に limit 個までを選び、足した順に並べて返す。
+// 件数が同じ言葉は、新しく足した言葉を先に選ぶ。
+// 新しい順に並べて AI に渡すと、「かわいいおじ」を「かわいい」と「おじ」に分けて別々の言葉に当てた
 export async function listFrequentWords(
   db: Db,
   presentationId: string,
   limit: number,
 ): Promise<Word[]> {
-  return db
-    .select({ id: words.id, text: words.text })
+  const rows = await db
+    .select({ id: words.id, text: words.text, added: sql<number>`${addedOrder}` })
     .from(words)
     .leftJoin(exclamationWords, eq(exclamationWords.wordId, words.id))
     .where(eq(words.presentationId, presentationId))
     .groupBy(words.id)
     .orderBy(desc(count(exclamationWords.exclamationId)), desc(addedOrder))
     .limit(limit);
+  return rows.toSorted((x, y) => x.added - y.added).map(({ id, text }) => ({ id, text }));
 }
 
 // 新しい言葉を足してから、「！」と言葉の対応を保存する。

@@ -67,10 +67,10 @@ test("言葉の一覧と「！」ごとの言葉を、発表で絞って返す",
   await saveExclamationWords(db, other.id, "c", [{ text: "すごい" }]);
 
   expect(await listExclamationWords(db, id)).toEqual([a, b]);
-  expect((await listFrequentWords(db, id, 100)).map((word) => word.text)).toEqual(["草", "すごい"]);
+  expect((await listFrequentWords(db, id, 100)).map((word) => word.text)).toEqual(["すごい", "草"]);
 });
 
-test("言葉の一覧を、言葉を含むコメントの件数が多い順に、同数なら新しく足した順に、上限の数まで返す", async () => {
+test("言葉の一覧は、言葉を含むコメントの件数が多い順に、同数なら新しく足した順に上限の数まで選び、足した順に並べて返す", async () => {
   const { id } = await createTestPresentation(db);
   await saveExclamationWords(db, id, "a", [{ text: "古い1件" }]);
   await saveExclamationWords(db, id, "b", [{ text: "2件" }]);
@@ -79,7 +79,7 @@ test("言葉の一覧を、言葉を含むコメントの件数が多い順に�
 
   expect((await listFrequentWords(db, id, 3)).map((word) => word.text)).toEqual([
     "2件",
-    "いちばん新しい1件",
     "新しい1件",
+    "いちばん新しい1件",
   ]);
 });
