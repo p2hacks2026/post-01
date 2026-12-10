@@ -2,16 +2,20 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
+import { type PdfFileRejection, validatePdfFile } from "../../features/pdf/validatePdfFile";
 import { setupButtonClass } from "./setup-button";
 
 export function PdfReplaceButton({
   replacing,
   disabled,
   onReplace,
+  onReject,
 }: {
   replacing: boolean;
   disabled: boolean;
   onReplace: (file: File) => void;
+  // 選んだファイルを差し替えに使えないときは、確認を出さずにこれを呼ぶ
+  onReject: (reason: PdfFileRejection) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -42,7 +46,11 @@ export function PdfReplaceButton({
           const file = event.currentTarget.files?.[0];
           // 値を空にしないと、キャンセルしたあとに同じファイルを選び直したとき change が起きない
           event.currentTarget.value = "";
-          if (file) setSelectedFile(file);
+          if (!file) return;
+          void validatePdfFile(file).then((rejection) => {
+            if (rejection) onReject(rejection);
+            else setSelectedFile(file);
+          });
         }}
       />
       <AlertDialog.Root

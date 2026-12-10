@@ -227,7 +227,9 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   // 残すと、入力欄と保存される台本が食い違い、なくなったページの台本は保存できずに開始も通らなくなる
   async function saveScriptsBeforeReplace(signal: AbortSignal) {
     const saved = await autosave.flush();
-    if (!saved && !signal.aborted) setNotice(replaceErrorMessage("failed"));
+    if (!saved && !signal.aborted) {
+      setNotice("台本を保存できなかったため、PDFを差し替えられませんでした");
+    }
     return saved;
   }
 
@@ -271,6 +273,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
         }}
         onStart={start}
         onPdfReplace={(file) => void replacePdf(file)}
+        onPdfReject={(reason) => setNotice(IMPORT_ERROR_MESSAGES[reason])}
       />
       {notice !== null && <Notice>{notice}</Notice>}
     </>

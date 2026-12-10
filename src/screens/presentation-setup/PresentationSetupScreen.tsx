@@ -1,6 +1,7 @@
 import { IconArrowBack, IconExternalLink } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import type { PdfFileRejection } from "../../features/pdf/validatePdfFile";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { PdfReplaceButton } from "./PdfReplaceButton";
@@ -34,6 +35,7 @@ type PreparedProps = {
   onCopyJoinLinkFailed: () => void;
   onStart: () => void;
   onPdfReplace: (file: File) => void;
+  onPdfReject: (reason: PdfFileRejection) => void;
 };
 
 export type PresentationSetupScreenProps = {
@@ -120,6 +122,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
             replacing={props.replacing}
             disabled={props.starting ?? false}
             onReplace={props.onPdfReplace}
+            onReject={props.onPdfReject}
           />
         </SidebarFooter>
       }

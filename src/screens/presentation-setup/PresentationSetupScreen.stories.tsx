@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, screen, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import {
   PresentationSetupScreen,
   type PresentationSetupScreenProps,
@@ -114,6 +114,7 @@ const preparedArgs = {
   onStart: fn(),
   replacing: false,
   onPdfReplace: fn(),
+  onPdfReject: fn(),
 };
 
 export const Prepared: Story = { args: preparedArgs };
@@ -139,10 +140,26 @@ export const ReplaceConfirmation: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error("file input not found");
-    await userEvent.upload(input, new File(["%PDF"], "slides.pdf", { type: "application/pdf" }));
+    await userEvent.upload(
+      input,
+      new File(["%PDF-1.4"], "slides.pdf", { type: "application/pdf" }),
+    );
     await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
       name: "PDFを差し替えますか？",
     });
+  },
+};
+
+export const ReplaceRejectedNotPdf: Story = {
+  args: preparedArgs,
+  play: async ({ canvasElement, userEvent }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("file input not found");
+    await userEvent.upload(input, new File(["hello"], "notes.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(preparedArgs.onPdfReject).toHaveBeenCalledWith("not-pdf"));
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole("alertdialog"),
+    ).not.toBeInTheDocument();
   },
 };
 
