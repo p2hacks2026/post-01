@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
+import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { useState } from "react";
 import { expect, fn, within } from "storybook/test";
+import { countWords } from "../../features/exclamation/word-cloud";
 import { PresenterToolScreen, type PresenterToolScreenProps } from "./PresenterToolScreen";
 import type { RecentExclamation } from "./RecentExclamations";
 import currentImageUrl from "./stories/current-slide.webp";
@@ -38,6 +39,29 @@ const recent: RecentExclamation[] = [
     text: "可愛くなれて嬉しいナ😍",
   },
 ];
+
+// デザインのフレームと同じ言葉を、件数の差が大きさに出るように数える
+const cloudWords = countWords(
+  (
+    [
+      ["おじかわいい", 12, "wa"],
+      ["完成度高い", 5, "naruhodo"],
+      ["おじ変身", 5, "atsui"],
+      ["なぜおじさん", 2, "kininaru"],
+      ["おもしろい", 1, "omoshiroi"],
+    ] satisfies [string, number, ExclamationKindId][]
+  ).flatMap(([text, count, kind], textIndex) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `${textIndex}-${i}`,
+      slideNumber: (i % 4) + 1,
+      position: { x: 0.5, y: 0.5 },
+      kind,
+      text,
+      username: null,
+      sentAt: textIndex * 100 + i,
+    })),
+  ),
+);
 
 function InteractiveScreen(props: PresenterToolScreenProps) {
   const [currentSlide, setCurrentSlide] = useState(props.currentSlide);
@@ -78,6 +102,7 @@ const meta = {
     elapsedTime: "00:12",
     joinUrl: "https://example.com/join/123456",
     displayUrl: "https://example.com/screen/123456",
+    cloudWords,
     onPreviousSlide: fn(),
     onNextSlide: fn(),
     onStartTimer: fn(),
@@ -107,7 +132,7 @@ export const LastSlide: Story = {
   },
 };
 
-export const NoExclamations: Story = { args: { exclamations: [] } };
+export const NoExclamations: Story = { args: { exclamations: [], cloudWords: [] } };
 
 export const ManyExclamations: Story = {
   args: {

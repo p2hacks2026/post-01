@@ -2,8 +2,9 @@ import type { Exclamation } from "@shared/exclamation";
 import { joinPath, screenPath } from "@shared/paths";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { client } from "../../api";
+import { countWords } from "../../features/exclamation/word-cloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -111,6 +112,8 @@ function ConnectedPresenterTool({
   }, [failure]);
 
   const now = useNow(timer?.timerStartedAt ?? null);
+  // 経過時間で毎秒描き直すので、「！」が届いたときだけ数え直し、ワードクラウドの配置を決め直させない
+  const cloudWords = useMemo(() => countWords(exclamations), [exclamations]);
 
   // 画面は WebSocket のメッセージで変わるので、応答は失敗を出すことにだけ使う
   async function operate(
@@ -142,7 +145,6 @@ function ConnectedPresenterTool({
 
   return (
     <>
-      {/* TODO(#164): 「みんなの注目！」に、すべての「！」を集計したワードクラウドを渡す */}
       {/* TODO: 0:00 に戻したあとの表示は仕様にないので、仮に開始前の表示に戻している */}
       {/* 経過時間の状態が分かるまでは、発表計測スタートボタンと経過時間のどちらを出すかが決まらない */}
       {timer !== null && (
@@ -156,6 +158,7 @@ function ConnectedPresenterTool({
             timer.timerStartedAt ?? presentation.startedAt,
           )}
           elapsedTime={elapsedTime(timer.timerStartedAt, now)}
+          cloudWords={cloudWords}
           joinUrl={location.origin + joinPath(presentation.joinCode)}
           displayUrl={location.origin + screenPath(presentation.joinCode)}
           onPreviousSlide={() => switchSlide(-1)}

@@ -1,7 +1,9 @@
 import "@fontsource/noto-sans-jp/700.css";
 import type { PresenterSlide } from "@shared/presentation";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
+import type { CloudWord } from "../../features/exclamation/word-cloud";
+import { WordCloud } from "../../features/exclamation/WordCloud";
 import { PresenterActions } from "./PresenterActions";
 import { presenterButtonBaseClass } from "./presenter-button";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
@@ -13,7 +15,7 @@ export type PresenterToolScreenProps = {
   elapsedTime: string | null; // 開始前は null、計測中は「00:12」の形
   joinUrl: string;
   displayUrl: string;
-  wordCloud?: ReactNode;
+  cloudWords: readonly CloudWord[]; // 発表のすべての「！」を countWords で数えたもの
   onPreviousSlide: () => void;
   onNextSlide: () => void;
   onStartTimer: () => void;
@@ -28,7 +30,7 @@ export function PresenterToolScreen({
   elapsedTime,
   joinUrl,
   displayUrl,
-  wordCloud,
+  cloudWords,
   onPreviousSlide,
   onNextSlide,
   onStartTimer,
@@ -109,17 +111,9 @@ export function PresenterToolScreen({
         </nav>
         <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
           <RecentExclamations key={currentSlide} items={exclamations} />
-          {/* TODO(#60): ワードクラウドを渡す。1440 × 900 のフレームでは 472 × 264。 */}
           <div className="min-h-0 min-w-0">
-            {wordCloud ?? (
-              // TODO: 0件のときの見た目は Figma にないので、#60 のワードクラウドと同じく仮に見出しだけを出している。
-              <section
-                aria-label="みんなの注目！"
-                className="flex size-full flex-col rounded-xl border border-dark-border bg-dark-surface p-4"
-              >
-                <h2 className="font-noto text-xs leading-[1.18] font-bold">みんなの注目！</h2>
-              </section>
-            )}
+            {/* TODO: 0件のときの見た目は Figma にないので、ワードクラウドは仮に見出しだけを出している。 */}
+            <WordCloud words={cloudWords} />
           </div>
         </div>
       </div>
