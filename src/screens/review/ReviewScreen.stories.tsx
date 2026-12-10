@@ -2,6 +2,8 @@ import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fn } from "storybook/test";
+import { countWords } from "../../features/exclamation/word-cloud";
+import { WordCloud } from "../../features/exclamation/WordCloud";
 import { ReviewScreen, type ReviewSlide } from "./ReviewScreen";
 
 const STARTED_AT = new Date(2026, 11, 13, 12, 45).getTime();
@@ -73,6 +75,7 @@ function argsFor(exclamationCounts: readonly number[]) {
     slides,
     timeOrigin: TIME_ORIGIN,
     exclamationCounts: countByKind(slides),
+    wordCloud: <WordCloud words={countWords(slides.flatMap((slide) => slide.exclamations))} />,
     exportHtmlStatus: "idle" as const,
     onExportHtml: fn(),
   };
