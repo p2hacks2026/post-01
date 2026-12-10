@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { apiError } from "@shared/api-error";
 import type { ScreenPresentation } from "@shared/presentation";
-import { withConnectionKind } from "../durable-objects/presentation";
+import { presentationStub, withConnectionKind } from "../durable-objects/presentation";
 import { createDb } from "../db";
 import { findPresentationByJoinCode } from "../db/presentations";
 import { slideImageUrls } from "../slides";
@@ -10,7 +10,7 @@ export const screen = new Hono<{ Bindings: Env }>()
   .get("/:joinCode", async (c) => {
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const { state, currentSlide } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    const { state, currentSlide } = await presentationStub(c.env, found.id).getProgress();
     const body: ScreenPresentation = {
       state,
       currentSlide,
@@ -24,5 +24,5 @@ export const screen = new Hono<{ Bindings: Env }>()
     }
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    return c.env.PRESENTATION.getByName(found.id).fetch(withConnectionKind(c.req.raw, "screen"));
+    return presentationStub(c.env, found.id).fetch(withConnectionKind(c.req.raw, "screen"));
   });
