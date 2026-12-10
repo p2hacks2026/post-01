@@ -3,6 +3,7 @@ import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-k
 import { useState } from "react";
 import { expect, fn, spyOn, within } from "storybook/test";
 import { Notice } from "../../components/Notice";
+import { wholeTextWords } from "../../features/exclamation/stories/whole-text-words";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
@@ -46,28 +47,27 @@ const recent: RecentExclamation[] = [
   },
 ];
 
-// デザインのフレームの文章を、件数の差が大きさに出るように送ったときの集計
-const cloudWords = countWords(
-  (
-    [
-      ["おじかわいい", 12, "wa"],
-      ["完成度高い", 5, "naruhodo"],
-      ["おじ変身", 5, "atsui"],
-      ["なぜおじさん", 2, "kininaru"],
-      ["おもしろい", 1, "omoshiroi"],
-    ] satisfies [string, number, ExclamationKindId][]
-  ).flatMap(([text, count, kind], textIndex) =>
-    Array.from({ length: count }, (_, i) => ({
-      id: `${textIndex}-${i}`,
-      slideNumber: (i % 4) + 1,
-      position: { x: 0.5, y: 0.5 },
-      kind,
-      text,
-      username: null,
-      sentAt: textIndex * 100 + i,
-    })),
-  ),
+// デザインのフレームの言葉を、件数の差が大きさに出るように送ったときの「！」
+const cloudExclamations = (
+  [
+    ["おじかわいい", 12, "wa"],
+    ["完成度高い", 5, "naruhodo"],
+    ["おじ変身", 5, "atsui"],
+    ["なぜおじさん", 2, "kininaru"],
+    ["おもしろい", 1, "omoshiroi"],
+  ] satisfies [string, number, ExclamationKindId][]
+).flatMap(([text, count, kind], textIndex) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `${textIndex}-${i}`,
+    slideNumber: (i % 4) + 1,
+    position: { x: 0.5, y: 0.5 },
+    kind,
+    text,
+    username: null,
+    sentAt: textIndex * 100 + i,
+  })),
 );
+const cloudWords = countWords(cloudExclamations, wholeTextWords(cloudExclamations));
 
 function InteractiveScreen(props: PresenterToolScreenProps) {
   const [currentSlide, setCurrentSlide] = useState(props.currentSlide);

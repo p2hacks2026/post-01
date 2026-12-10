@@ -13,7 +13,7 @@ const CENTER = { x: 0, y: 0 };
 
 export type PlacedWord = {
   word: SizedWord;
-  // カードに出す文章。カードの幅に収まらない文章は、word.label をさらに省略記号で切る
+  // 省略記号で切ってよいときは、カードの幅に収まらない word.label をさらに切る
   label: string;
   // カードの中心を原点にした、文字の横の中心とベースラインの位置
   x: number;
@@ -30,9 +30,10 @@ function getSprite(layout: CloudLayout, label: string, fontSize: number) {
   });
 }
 
-// 言葉の形を作る。1行でカードの幅に収まらない文章は、収まるまで省略記号で切る
-function fittedSprite(layout: CloudLayout, word: SizedWord, width: number) {
+// 1行でカードの幅に収まらない文章は、切ってよければ収まるまで切り、切れなければ null を返す
+function fittedSprite(layout: CloudLayout, word: SizedWord, width: number, canTruncate: boolean) {
   let sprite = getSprite(layout, word.label, word.fontSize);
+  if (sprite && sprite.width > width && !canTruncate) return null;
   let length = [...word.label].length;
   while (sprite && sprite.width > width) {
     // 幅の比で文字数を見積もり、収まらなければ1文字ずつ減らす
@@ -50,11 +51,12 @@ export function layoutWords(
   words: readonly SizedWord[],
   size: readonly [number, number],
   previous: ReadonlyMap<string, { x: number; y: number }>,
+  canTruncate: (word: SizedWord) => boolean,
 ): PlacedWord[] {
   const layout = new CloudLayout().size(size).overflow(false).random(randomLcg(RANDOM_SEED));
   const placed: PlacedWord[] = [];
   for (const word of words) {
-    const sprite = fittedSprite(layout, word, size[0]);
+    const sprite = fittedSprite(layout, word, size[0], canTruncate(word));
     const result = sprite && layout.place(sprite, previous.get(word.text) ?? CENTER);
     if (!result) continue;
     placed.push({ word, label: result.text, x: result.x, y: result.y, fontSize: result.size });
