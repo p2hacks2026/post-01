@@ -2,7 +2,7 @@ import type { Exclamation } from "@shared/exclamation";
 import { joinPath, screenPath } from "@shared/paths";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
@@ -16,7 +16,7 @@ import { TimerSync } from "./timer-sync";
 const FAILURE_DISPLAY_MS = 5000;
 
 export function PresenterToolScreenContainer({ presenterToken }: { presenterToken: string }) {
-  // 切り替える部分が引いた発表は準備中のときのものかもしれないので、台本と発表中になった時刻を引き直す
+  // 切り替える部分が引いた発表は準備中のときのものかもしれないので、台本を引き直す
   const lookup = usePresenterPresentation(presenterToken);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   return (
@@ -52,9 +52,6 @@ function ConnectedPresenterTool({
   const presenter = client.api.presenter[":presenterToken"];
 
   const [currentSlide, setCurrentSlide] = useState(presentation.currentSlide ?? 1);
-  // 切り替えを送ってから current_slide_changed が届くまでの、送った番号。
-  // 続けて押したときに、次の切り替えをこの番号から数える
-  const requestedSlide = useRef<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -88,9 +85,6 @@ function ConnectedPresenterTool({
           case "snapshot":
           case "state_changed":
           case "current_slide_changed":
-            if (message.type === "snapshot" || message.currentSlide === requestedSlide.current) {
-              requestedSlide.current = null;
-            }
             if (message.currentSlide !== null) setCurrentSlide(message.currentSlide);
             break;
           case "exclamation_added":
@@ -113,27 +107,22 @@ function ConnectedPresenterTool({
   const now = useNow(timer?.timerStartedAt ?? null);
 
   // 画面は WebSocket のメッセージで変わるので、応答は失敗を出すことにだけ使う
-  async function operate(
-    failureMessage: string,
-    send: () => Promise<{ status: number }>,
-  ): Promise<boolean> {
+  async function operate(failureMessage: string, send: () => Promise<{ status: number }>) {
     setFailure(null);
     const succeeded = await send().then(
       (res) => res.status === 200,
       () => false,
     );
     if (!succeeded) setFailure(failureMessage);
-    return succeeded;
   }
 
-  async function switchSlide(offset: number) {
-    const slideNumber = (requestedSlide.current ?? currentSlide) + offset;
+  // current_slide_changed が届く前にもう一度押したときは、同じ番号をもう一度送る
+  function switchSlide(offset: number) {
+    const slideNumber = currentSlide + offset;
     if (slideNumber < 1 || slideNumber > presentation.slides.length) return;
-    requestedSlide.current = slideNumber;
-    const succeeded = await operate("スライドを切り替えられませんでした", () =>
+    return operate("スライドを切り替えられませんでした", () =>
       presenter["current-slide"].$put({ param, json: { slideNumber } }),
     );
-    if (!succeeded) requestedSlide.current = null;
   }
 
   const notice = loadFailed
@@ -143,32 +132,28 @@ function ConnectedPresenterTool({
   return (
     <>
       {/* TODO(#164): 「みんなの注目！」に、すべての「！」を集計したワードクラウドを渡す */}
-      {/* TODO: 0:00 に戻したあとの表示は仕様にないので、仮に開始前の表示に戻している */}
-      {/* 経過時間の状態が分かるまでは、発表計測スタートボタンと経過時間のどちらを出すかが決まらない */}
-      {timer !== null && (
-        <PresenterToolScreen
-          slides={presentation.slides}
-          currentSlide={currentSlide}
-          exclamations={recentExclamations(
-            exclamations,
-            currentSlide,
-            // 一覧の応答の timeOrigin と同じ決め方。timer_changed で変わるので、応答の値は使わない
-            timer.timerStartedAt ?? presentation.startedAt,
-          )}
-          elapsedTime={elapsedTime(timer.timerStartedAt, now)}
-          joinUrl={location.origin + joinPath(presentation.joinCode)}
-          displayUrl={location.origin + screenPath(presentation.joinCode)}
-          onPreviousSlide={() => switchSlide(-1)}
-          onNextSlide={() => switchSlide(1)}
-          onStartTimer={() =>
-            operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
-          }
-          onResetTimer={() =>
-            operate("発表をやり直せませんでした", () => presenter.timer.reset.$post({ param }))
-          }
-          onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
-        />
-      )}
+      <PresenterToolScreen
+        slides={presentation.slides}
+        currentSlide={currentSlide}
+        exclamations={recentExclamations(
+          exclamations,
+          currentSlide,
+          // 一覧の応答の timeOrigin は使わない。この画面は、経過時間が動いていない間の「！」をすべて「開始前」と出す
+          timer?.timerStartedAt ?? null,
+        )}
+        elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
+        joinUrl={location.origin + joinPath(presentation.joinCode)}
+        displayUrl={location.origin + screenPath(presentation.joinCode)}
+        onPreviousSlide={() => switchSlide(-1)}
+        onNextSlide={() => switchSlide(1)}
+        onStartTimer={() =>
+          operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
+        }
+        onResetTimer={() =>
+          operate("発表をやり直せませんでした", () => presenter.timer.reset.$post({ param }))
+        }
+        onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
+      />
       <ConnectionLostNotice status={status} />
       {/* TODO(#179): 失敗したことの表示はデザインにないので、仮の見た目にしている */}
       {notice !== null && (
