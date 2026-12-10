@@ -24,7 +24,7 @@ const VARIANT_STYLES = {
     minFontSize: 20,
   },
   review: {
-    cardClassName: "gap-4 p-12",
+    cardClassName: "gap-8 p-12",
     headingClassName: "text-base leading-[1.18]",
     minFontSize: 16,
   },
