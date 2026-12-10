@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[088-put-shared-parts-in-components-even-if-not-figma-components.md](088-put-shared-parts-in-components-even-if-not-figma-components.md) を参照）
 
 ## 背景
 
