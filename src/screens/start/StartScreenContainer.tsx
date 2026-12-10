@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CommentScreenContainer } from "../comment/CommentScreenContainer";
 import { readJoinRecord, saveJoinRecord } from "./join-record";
 import { StartScreen } from "./StartScreen";
 
@@ -26,15 +27,5 @@ export function StartScreenContainer({
     );
   }
   if (state === "preparing") return <StartScreen view="waiting" />;
-  return <CommentScreenPlaceholder username={record.username} />;
-}
-
-// TODO: #93 でコメント画面のコンテナーに差し替え、参加コードとユーザーネームを渡す
-function CommentScreenPlaceholder({ username }: { username: string }) {
-  return (
-    <main className="min-h-dvh bg-light-bg p-4 text-light-text">
-      <p>コメント画面（仮）</p>
-      <p>ユーザーネーム: {username === "" ? "（空）" : username}</p>
-    </main>
-  );
+  return <CommentScreenContainer joinCode={joinCode} username={record.username} />;
 }
