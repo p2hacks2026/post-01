@@ -6,7 +6,7 @@
 
 ## 背景
 
-発表名と発表者名の持ち方は [072](072-keep-presentation-and-presenter-names-in-presentations.md) で決めていた。072 は、スライドの画像のキーと URL のための列を足さないとしていた。PDF の入れ直しのために、画像のキーと URL にバージョンを入れ、バージョンの列を足すことにした（[080](080-put-slides-version-in-r2-keys-and-image-urls.md)）。072 のこの1行が変わるので、072 を全体で置き換える。
+発表名と発表者名の持ち方は [072](072-keep-presentation-and-presenter-names-in-presentations.md) で決めていた。072 は、スライドの画像のキーと URL のための列を足さないとしていた。PDF の入れ直しのために、画像のキーと URL にバージョンを入れ、バージョンの列を足すことにした（[081](081-put-slides-version-in-r2-keys-and-image-urls.md)）。072 のこの1行が変わるので、072 を全体で置き換える。
 
 072 を書いたときの背景は次のとおりである。
 
@@ -25,7 +25,7 @@ D1 には準備で決まる値と「！」を保存する（[067](067-store-valu
 前提は次のとおりである。
 
 - 元のファイル名とページ数は、発表を作るリクエストのクエリで届く（[043](043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- 画像がそろう前の発表は、画像を保存するルートと完了のルートからだけ引ける（[081](081-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
+- 画像がそろう前の発表は、画像を保存するルートと完了のルートからだけ引ける（[082](082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
 - 発表準備画面は、自分では WebSocket につながない（[057](057-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md)）
 - 仕様書の「状態と遷移」では、発表者用 URL を開くと、準備中は発表準備画面を、終了のあとは振り返り画面を出す
 - 発表準備画面の仕様書では変えられる発表の状態、字数の上限、PDF を取り込む前に入力した値の扱いが未決である。それぞれに「決まるまでの実装」が書いてある
@@ -50,7 +50,7 @@ D1 には準備で決まる値と「！」を保存する（[067](067-store-valu
 - `exclamations` の `(presentation_id, sent_at)` に索引を付ける
 - `exclamations` の `presentation_id` に外部キーの制約は付けない
 - `kind` に CHECK 制約は付けない
-- スライドの画像のキーと URL のための列は [080](080-put-slides-version-in-r2-keys-and-image-urls.md) のとおりにする。画像がそろったことを表す列は [081](081-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)、PDF を入れ直している間の列は [082](082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md) のとおりにする
+- スライドの画像のキーと URL のための列は [081](081-put-slides-version-in-r2-keys-and-image-urls.md) のとおりにする。画像がそろったことを表す列は [082](082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)、PDF を入れ直している間の列は [083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md) のとおりにする
 
 ### 発表名の初期値と、受け付ける値
 
@@ -110,7 +110,7 @@ D1 には準備で決まる値と「！」を保存する（[067](067-store-valu
 ### 画像がそろう前の発表は受け付けない
 
 - 仕様書によると、画面は PDF を取り込み終えると発表者用 URL へ移る。PDF を取り込む前に入力した値は、そのときに保存すれば足りる
-- 画像がそろう前の発表も引ける関数は、画像を保存するルートと完了のルートのために置いてある（[081](081-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）。使うルートを増やさない
+- 画像がそろう前の発表も引ける関数は、画像を保存するルートと完了のルートのために置いてある（[082](082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）。使うルートを増やさない
 - 画像がそろう前の発表に保存すると、404が返った。テストで確かめた
 
 ### 発表を作るルートの入力を変えない
@@ -135,7 +135,7 @@ D1 には準備で決まる値と「！」を保存する（[067](067-store-valu
 
 ### 画像のキーと URL の列
 
-- バージョンの列を足す理由は [080](080-put-slides-version-in-r2-keys-and-image-urls.md) に、入れ直している間の列を足す理由は [082](082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md) にある
+- バージョンの列を足す理由は [081](081-put-slides-version-in-r2-keys-and-image-urls.md) に、入れ直している間の列を足す理由は [083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md) にある
 
 ### 072 から書き写した決定
 

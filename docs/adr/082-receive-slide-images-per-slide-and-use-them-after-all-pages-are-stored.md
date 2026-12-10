@@ -8,7 +8,7 @@
 
 スライドの画像は、発表者のブラウザーがページごとに一覧用と表示用の2枚の WebP を作る（[034](034-deliver-slides-as-per-page-webp-images.md)、[035](035-generate-slide-images-in-presenter-browser-with-pdfjs.md)）。画像の受け取り方と、全ページがそろうまで発表を引けないようにすることは、[065](065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md) で決めていた。065 は、PDF を入れ直すときの画像の置き直し方を決めていなかった。
 
-R2 のキーと画像の URL には、PDF を取り込むたびに作るバージョンを入れることにした（[080](080-put-slides-version-in-r2-keys-and-image-urls.md)）。PDF を入れ直している間は、前のバージョンで発表を開けるままにし、新しいバージョンの画像がそろったら切り替える（[082](082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。画像を保存するルートと完了のルートが、入れ直しているバージョンを扱えるようにする必要があった。
+R2 のキーと画像の URL には、PDF を取り込むたびに作るバージョンを入れることにした（[081](081-put-slides-version-in-r2-keys-and-image-urls.md)）。PDF を入れ直している間は、前のバージョンで発表を開けるままにし、新しいバージョンの画像がそろったら切り替える（[083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。画像を保存するルートと完了のルートが、入れ直しているバージョンを扱えるようにする必要があった。
 
 前提は次のとおりである。
 
@@ -37,10 +37,10 @@ R2 のキーと画像の URL には、PDF を取り込むたびに作るバー�
 - `presentations` に `slides_completed_at`（integer、NULL 可）を置く。発表を作るときは NULL にする
 - 画面は全ページの画像を送ったあとに、`POST /api/presenter/:presenterToken/slides/complete` を送る。このルートは R2 の `slides/<参加リンクの文字列>/<置くバージョン>/` で始まるキーを `list` で読み、全ページの一覧用と表示用の画像があるかを確かめる。1枚でも欠けているときは、409と `invalid_state` を返す
 - 全ページの画像があり、画像がそろう前の発表なら、`slides_completed_at` に今の時刻を書いて204を返す
-- 全ページの画像があり、PDF を入れ直している発表なら、[082](082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md) のとおりに切り替える
+- 全ページの画像があり、PDF を入れ直している発表なら、[083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md) のとおりに切り替える
 - 画像がそろったあとで PDF を入れ直していない発表に完了を送ったときは、何もせずに204を返す
 - `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さないので、ほかのルートでは発表が見つからないものとして扱う
-- 画像を保存するルートは、Durable Object を呼ばない。完了のルートは、PDF の入れ直しを切り替えたときだけ Durable Object に配信を頼む（[082](082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）
+- 画像を保存するルートは、Durable Object を呼ばない。完了のルートは、PDF の入れ直しを切り替えたときだけ Durable Object に配信を頼む（[083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）
 
 ### 途中で失敗したとき
 
@@ -59,7 +59,7 @@ R2 のキーと画像の URL には、PDF を取り込むたびに作るバー�
 
 ### 置くバージョンを発表の状態で選ぶ
 
-- バージョンごとにキーが分かれるので、入れ直しているバージョンに画像を置いても、前のバージョンの画像は変わらない（[080](080-put-slides-version-in-r2-keys-and-image-urls.md)）
+- バージョンごとにキーが分かれるので、入れ直しているバージョンに画像を置いても、前のバージョンの画像は変わらない（[081](081-put-slides-version-in-r2-keys-and-image-urls.md)）
 - 入れ直している間に送った画像は、入れ直しているバージョンのキーに置かれた。新しいページ数を超えるスライド番号には、404が返った。テストで確かめた
 - 完了のルートが確かめるキーの先頭にバージョンを入れるので、前のバージョンの画像は数えない。前のバージョンの画像が全ページそろっていても、入れ直しているバージョンの画像が足りなければ409が返り、発表を引くルートは前のスライドを返した。テストで確かめた
 
