@@ -120,6 +120,23 @@ const preparedArgs = {
 
 export const Prepared: Story = { args: preparedArgs };
 
+export const DescenderNames: Story = {
+  args: {
+    ...preparedArgs,
+    names: { presentationName: "gjpqy の発表", presenterName: "jpqy 太郎" },
+  },
+};
+
+export const LongDescenderNames: Story = {
+  args: {
+    ...preparedArgs,
+    names: {
+      presentationName: "Typography の happy query をjpqyで試す長い発表名",
+      presenterName: "Jiggly Puppy Query 太郎 gjpqy",
+    },
+  },
+};
+
 export const OneSlide: Story = {
   args: { ...preparedArgs, slides: mockSlides(1) },
 };

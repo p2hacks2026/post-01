@@ -53,12 +53,11 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
 
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-2 px-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1 font-bold">
-        <p className="min-h-lh truncate text-xl/[normal]">{props.names.presentationName}</p>
+      {/* truncate の overflow: hidden では、g や y の下が normal の行の高さからはみ出して切れる */}
+      <div className="flex min-w-0 flex-1 flex-col gap-1 font-bold *:overflow-x-clip *:text-ellipsis *:whitespace-nowrap">
+        <p className="min-h-lh text-xl/[normal]">{props.names.presentationName}</p>
         {props.names.presenterName && (
-          <p className="truncate leading-[normal] text-dark-text-muted">
-            {props.names.presenterName}
-          </p>
+          <p className="leading-[normal] text-dark-text-muted">{props.names.presenterName}</p>
         )}
       </div>
       <SettingsCard
