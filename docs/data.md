@@ -41,6 +41,9 @@ erDiagram
     integer page_count
     text scripts
     integer slides_completed_at
+    text slides_version
+    text pending_slides_version
+    integer pending_page_count
   }
   exclamations {
     text id PK
@@ -70,13 +73,18 @@ erDiagram
 | `page_count` | integer | NOT NULL | PDF のページ数。スライドの枚数として使う |
 | `scripts` | text | NOT NULL、既定値は `'{}'` | 台本。スライド番号をキーにした JSON |
 | `slides_completed_at` | integer | NULL 可 | スライドの画像がそろった時刻。Unix 時刻のミリ秒。そろうまでは NULL |
+| `slides_version` | text | NOT NULL | 今の PDF と画像のバージョン。R2 のキーと画像の URL に入れる。PDF を取り込むたびに替わる |
+| `pending_slides_version` | text | NULL 可 | PDF を入れ直している間だけ、新しい PDF のバージョンを持つ。入れ直していないときは NULL |
+| `pending_page_count` | integer | NULL 可 | PDF を入れ直している間だけ、新しい PDF のページ数を持つ。入れ直していないときは NULL |
 
 - `scripts` の値は `{"1": "1枚目の台本", "3": "3枚目の台本"}` の形である。キーのないスライドは、台本が空として扱う
 - スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
 - 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `presentation_name` の初期値と `page_count` は、発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[072](adr/072-keep-presentation-and-presenter-names-in-presentations.md)）
-- `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[065](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)）
+- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[080](adr/080-keep-presentation-and-presenter-names-in-presentations.md)）
+- `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[078](adr/078-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
+- バージョンは16バイトの乱数を base64url で書いた22文字である（[077](adr/077-put-slides-version-in-r2-keys-and-image-urls.md)）
+- PDF の入れ直しを完了すると、1文の `UPDATE` で `slides_version` と `page_count` を入れ直している値に替え、新しいページ数を超える番号の台本を消し、入れ直している間の2列を NULL に戻す（[079](adr/079-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）
 
 ### `exclamations`
 
@@ -95,7 +103,7 @@ erDiagram
 | `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
 
 - `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
-- `presentation_id` に外部キーの制約は付けない（[072](adr/072-keep-presentation-and-presenter-names-in-presentations.md)）
+- `presentation_id` に外部キーの制約は付けない（[080](adr/080-keep-presentation-and-presenter-names-in-presentations.md)）
 - `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
 
 ## Durable Object
@@ -162,13 +170,14 @@ CREATE TABLE IF NOT EXISTS progress (
 
 | 置くもの | キー | 配信する URL |
 | --- | --- | --- |
-| 元の PDF | `pdfs/<発表の ID>.pdf` | なし。配信しない |
-| 一覧用の画像（長辺320px） | `slides/<参加リンクの文字列>/<スライド番号>/thumbnail.webp` | `/api/slide-images/<参加リンクの文字列>/<スライド番号>/thumbnail.webp` |
-| 表示用の画像（長辺1920px） | `slides/<参加リンクの文字列>/<スライド番号>/image.webp` | `/api/slide-images/<参加リンクの文字列>/<スライド番号>/image.webp` |
+| 元の PDF | `pdfs/<発表の ID>/<バージョン>.pdf` | なし。配信しない |
+| 一覧用の画像（長辺320px） | `slides/<参加リンクの文字列>/<バージョン>/<スライド番号>/thumbnail.webp` | `/api/slide-images/<参加リンクの文字列>/<バージョン>/<スライド番号>/thumbnail.webp` |
+| 表示用の画像（長辺1920px） | `slides/<参加リンクの文字列>/<バージョン>/<スライド番号>/image.webp` | `/api/slide-images/<参加リンクの文字列>/<バージョン>/<スライド番号>/image.webp` |
 
 - 参加リンクの文字列は D1 に保存している形（大文字で、ハイフンなし）で使う
 - 画像を返すルートは、URL のパスから先頭の `/api/slide-images/` を除き、残りの前に `slides/` を付けたものをキーにして、R2 から読む。このルートから `pdfs/` の下は読めない
-- キーのための列は D1 に置かない。キーは `presentations` の `id` と `join_code` から作る（[046](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)）
+- バージョンは `presentations` の `slides_version` か `pending_slides_version` の値である。キーは `id`、`join_code`、バージョンから作る（[077](adr/077-put-slides-version-in-r2-keys-and-image-urls.md)）
+- 前のバージョンの PDF と画像は、PDF を入れ直したあとも消さない（[079](adr/079-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）
 - 元の PDF は `Content-Type` を `application/pdf` にして保存する。ほかのメタデータは付けない
 - 画像は `Content-Type` を `image/webp` にして保存する。ほかのメタデータは付けない
 - 画像の形式と大きさは [034](adr/034-deliver-slides-as-per-page-webp-images.md) に、保存先と返し方は [036](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) にある
@@ -184,8 +193,8 @@ sequenceDiagram
   participant R as R2
   participant D as D1
   S->>W: POST /api/presentations（本文は PDF）
-  Note over W: ヘッダーとクエリを確かめ、発表の ID を作る
-  W->>R: pdfs/<発表の ID>.pdf に保存する
+  Note over W: ヘッダーとクエリを確かめ、発表の ID とバージョンを作る
+  W->>R: pdfs/<発表の ID>/<バージョン>.pdf に保存する
   W->>D: presentations に行を作る
   W-->>S: 201
 ```
@@ -206,11 +215,11 @@ sequenceDiagram
   loop ページごと
     S->>W: PUT /api/presenter/:presenterToken/slides/:slideNumber/images
     W->>D: 発表を引く（画像がそろう前の発表も引く）
-    W->>R: slides/<参加リンクの文字列>/<スライド番号>/ に2枚を保存する
+    W->>R: slides/<参加リンクの文字列>/<バージョン>/<スライド番号>/ に2枚を保存する
     W-->>S: 204
   end
   S->>W: POST /api/presenter/:presenterToken/slides/complete
-  W->>R: slides/<参加リンクの文字列>/ のキーを list で読む
+  W->>R: slides/<参加リンクの文字列>/<バージョン>/ のキーを list で読む
   W->>D: slides_completed_at を書く
   W-->>S: 204
 ```
@@ -218,6 +227,40 @@ sequenceDiagram
 - 2枚のどちらかの保存に失敗したときは、500を返す。保存できた画像は消さない。同じスライドを送り直すと上書きする
 - 取り込みを途中でやめた発表の行、PDF、画像は消さない。`slides_completed_at` が NULL のままなので、画面からは引けない
 - `list` は1回で最大1000件を返すので、`cursor` で続きを読む
+
+### PDF を入れ直す
+
+```mermaid
+sequenceDiagram
+  participant S as 操作する画面
+  participant W as Worker のルート
+  participant R as R2
+  participant D as D1
+  participant O as Durable Object
+  participant A as つないでいる画面
+  S->>W: PUT /api/presenter/:presenterToken/pdf（本文は PDF）
+  W->>O: 準備中かを読む
+  Note over W: 新しいバージョンを作る
+  W->>R: pdfs/<発表の ID>/<新しいバージョン>.pdf に保存する
+  W->>D: pending_slides_version と pending_page_count を書く
+  W-->>S: 204
+  loop ページごと
+    S->>W: PUT /api/presenter/:presenterToken/slides/:slideNumber/images
+    W->>R: slides/<参加リンクの文字列>/<新しいバージョン>/<スライド番号>/ に2枚を保存する
+    W-->>S: 204
+  end
+  S->>W: POST /api/presenter/:presenterToken/slides/complete
+  W->>R: slides/<参加リンクの文字列>/<新しいバージョン>/ のキーを list で読む
+  W->>D: 1文の UPDATE で新しいバージョンとページ数に切り替える
+  W->>O: 配信を頼む
+  O-->>A: slides_changed
+  W-->>S: 204
+```
+
+- 切り替えるまでは、発表を引くルートは前のバージョンとページ数を返す。途中でやめると、前のスライドと台本が残る
+- 切り替えの `UPDATE` の条件には、画像を確かめたバージョンを入れる。確かめている間に別の PDF で入れ直していたら、切り替えずに409を返す
+- 入れ直している途中にもう一度入れ直すと、入れ直しているバージョンとページ数を後の値で上書きする
+- 発表名は変えない（[080](adr/080-keep-presentation-and-presenter-names-in-presentations.md)）
 
 ### 発表の途中で変わる値を変える
 
@@ -289,11 +332,12 @@ sequenceDiagram
 | 操作 | D1 | Durable Object | R2 |
 | --- | --- | --- | --- |
 | 発表を作る | `presentation_name`、`page_count` を書く | 呼ばない | `pdfs/` に書く |
-| スライドの画像を保存する | `page_count`、`slides_completed_at` を読む | 呼ばない | `slides/` に書く |
-| 画像がそろったことを記録する | `page_count`、`slides_completed_at` を読み、`slides_completed_at` を書く | 呼ばない | `slides/` のキーを読む |
+| スライドの画像を保存する | `page_count`、`slides_completed_at`、`slides_version`、`pending_slides_version`、`pending_page_count` を読む | 呼ばない | `slides/` に書く |
+| 画像がそろったことを記録する | 画像を保存するときと同じ列を読む。`slides_completed_at` を書く。入れ直しのときは `slides_version`、`page_count`、`scripts`、入れ直している間の2列を書く | 入れ直しのときだけ配信を頼む | `slides/` のキーを読む |
+| PDF を入れ直す | `pending_slides_version`、`pending_page_count` を書く | 準備中かを読む | `pdfs/` に書く |
 | 台本を保存する | `page_count` を読み、`scripts` を書く | 準備中かを読む | |
 | 発表名と発表者名を保存する | `presentation_name`、`presenter_name` を書く | 準備中かを読む | |
-| 発表を引く | `page_count` を読む。発表者用のときは `presentation_name`、`presenter_name`、`scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む。発表者用のときは `startedAt` と `endedAt` も読む | |
+| 発表を引く | `page_count`、`slides_version` を読む。発表者用のときは `presentation_name`、`presenter_name`、`scripts` も読む | `state`、`currentSlide`、`maxShownSlide` を読む。発表者用のときは `startedAt` と `endedAt` も読む | |
 | WebSocket でつなぐ | | 接続を渡す。今の状態を送る | |
 | 開始する | | `state`、`currentSlide`、`maxShownSlide`、`startedAt` を書く | |
 | 終了する | | `state`、`endedAt` を書く | |
@@ -319,11 +363,12 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
 - [開始と終了の時刻は、発表者用の発表を引く応答で返す](adr/068-return-start-and-end-times-in-presenter-presentation.md)
-- [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/072-keep-presentation-and-presenter-names-in-presentations.md)
-- [R2 のキーは発表の ID と参加リンクの文字列から作り、画像の URL には参加リンクの文字列を入れる](adr/046-build-r2-keys-from-presentation-id-and-join-code.md)
+- [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/080-keep-presentation-and-presenter-names-in-presentations.md)
+- [R2 のキーと画像の URL に、PDF を取り込むたびに作るバージョンの文字列を入れる](adr/077-put-slides-version-in-r2-keys-and-image-urls.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
 - [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)
 - [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
 - [発表中の発表への開始と、終了した発表への終了は、409と `invalid_state` で断る](adr/062-reject-repeated-start-and-end-with-invalid-state.md)
-- [スライドの画像は1枚ずつフォームで受け取り、全ページがそろうまで発表を引けないようにする](adr/065-receive-slide-images-per-slide-and-hide-presentation-until-complete.md)
+- [スライドの画像は1枚ずつフォームで受け取り、置くバージョンの全ページがそろってから発表に使う](adr/078-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)
+- [PDF の入れ直しでは、新しいバージョンに PDF と画像を置き、全ページがそろったときに1文の UPDATE で切り替える](adr/079-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)
 - [動いている経過時間を始める操作は409で断り、`timer_changed` は発表者用 URL の接続にだけ配る](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)
