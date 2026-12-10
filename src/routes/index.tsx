@@ -7,6 +7,7 @@ function TopRoute() {
   const navigate = Route.useNavigate();
   return (
     <PresentationSetupScreenContainer
+      view="before-import"
       onCreated={(presenterToken) =>
         navigate({ to: "/presenter/$presenterToken", params: { presenterToken } })
       }

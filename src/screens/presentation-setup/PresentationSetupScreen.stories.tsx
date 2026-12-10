@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { fn, screen } from "storybook/test";
+import { expect, fn, screen, within } from "storybook/test";
 import {
   PresentationSetupScreen,
   type PresentationSetupScreenProps,
@@ -26,7 +26,7 @@ function mockSlides(count: number): Slide[] {
 // useArgs で args を書き換えると反映が非同期になり、速く打つと文字が抜ける。
 // 発表名と発表者名も、onNamesSave が true を返したら画面の左上に出す
 function ScreenWithScriptState(props: PresentationSetupScreenProps) {
-  const [slides, setSlides] = useState(props.slides);
+  const [slides, setSlides] = useState(props.view === "prepared" ? props.slides : undefined);
   const [names, setNames] = useState(props.names);
   const { onNamesSave } = props;
   const namesProps = {
@@ -37,7 +37,7 @@ function ScreenWithScriptState(props: PresentationSetupScreenProps) {
       return saved;
     },
   };
-  if (props.slides === undefined || slides === undefined) {
+  if (props.view === "before-import" || slides === undefined) {
     return <PresentationSetupScreen {...props} {...namesProps} />;
   }
   const { onScriptChange } = props;
@@ -69,6 +69,7 @@ type Story = StoryObj<typeof meta>;
 const emptyNames: PresentationNames = { presentationName: "", presenterName: "" };
 
 const beforeImportArgs = {
+  view: "before-import" as const,
   names: emptyNames,
   onNamesSave: fn(async () => true),
   importing: false,
@@ -99,6 +100,7 @@ export const NamesSaveFailedAfterImport: Story = {
 
 // 発表名の初期値は、PDF のファイル名から .pdf を外した値
 const preparedArgs = {
+  view: "prepared" as const,
   names: { presentationName: "P2HACKS2026_発表資料", presenterName: "" },
   onNamesSave: fn(async () => true),
   slides: mockSlides(9),
@@ -125,6 +127,17 @@ export const ScriptSaveFailed: Story = {
 };
 
 export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
+
+export const StartConfirmation: Story = {
+  args: preparedArgs,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "発表を開始" }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "発表を開始しますか？",
+    });
+    await expect(dialog).toHaveAccessibleDescription("開始すると、準備中には戻せません");
+  },
+};
 
 export const SettingsOpen: Story = {
   args: beforeImportArgs,

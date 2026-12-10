@@ -36,6 +36,7 @@ function ByState({
         <>
           <ConnectionLostNotice status={status} />
           <PresentationSetupScreenContainer
+            view="prepared"
             presenterToken={presenterToken}
             presentation={presentation}
             onDisplayOpen={onDisplayOpen}
