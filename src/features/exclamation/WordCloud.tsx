@@ -14,7 +14,6 @@ function placedKey({ word, label, x, y, fontSize }: PlacedWord): string {
 
 type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
-// 画面ごとに変える、カードの余白と見出しの大きさ、一番小さい言葉の大きさ
 export type WordCloudLook = {
   cardClassName: string;
   headingClassName: string;
