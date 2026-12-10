@@ -11,6 +11,9 @@ function TopRoute() {
       onCreated={(presenterToken) =>
         navigate({ to: "/presenter/$presenterToken", params: { presenterToken } })
       }
+      onRestore={(presenterToken) =>
+        void navigate({ to: "/presenter/$presenterToken", params: { presenterToken } })
+      }
     />
   );
 }

@@ -265,7 +265,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
-`slides_changed` は3種類すべての接続に送る。受け取った画面は、発表を引くルートを呼び直して新しい画像の URL を得る。いまは、受け取って引き直す画面はない（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。
+`slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。スライドを出して WebSocket につなぐ画面は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と発表中のコメント画面である（[098](adr/098-reload-presentation-with-lookup-hook-on-slides-changed-and-reconnect.md)）。
 
 いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、「！」の言葉を保存したときの `exclamation_words_added`、経過時間を始めたときと0:00に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
 

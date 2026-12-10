@@ -37,6 +37,7 @@ export function CommentScreenContainer(props: CommentScreenContainerProps) {
       joinCode={props.joinCode}
       username={props.username}
       presentation={lookup.presentation}
+      reloadPresentation={lookup.reload}
     />
   ) : (
     <LoadedReadOnlyComment joinCode={props.joinCode} presentation={lookup.presentation} />
@@ -47,10 +48,12 @@ function ConnectedComment({
   joinCode,
   username,
   presentation,
+  reloadPresentation,
 }: {
   joinCode: string;
   username: string;
   presentation: AudiencePresentation;
+  reloadPresentation: () => void;
 }) {
   const [currentSlide, setCurrentSlide] = useState(presentation.currentSlide);
   const [heldSlide, setHeldSlide] = useState<number | null>(null);
@@ -67,10 +70,13 @@ function ConnectedComment({
     {
       // 先に取ると、取ってからつなぐまでの間に届いた「！」を落とすので、つないでから取る
       // 取れなかったときは何も出さず、次につなぎ直したときに取り直す
-      onOpen: () => {
+      // snapshot では PDF を入れ直したことが分からないので、つなぎ直したら発表を引き直す
+      onOpen: (isReconnect) => {
         addListedExclamations().catch(() => {});
+        if (isReconnect) reloadPresentation();
       },
       onMessage: (message) => {
+        if (message.type === "slides_changed") reloadPresentation();
         if (message.type === "exclamation_added") {
           setExclamations((current) => addExclamations(current, [message.exclamation]));
         } else {

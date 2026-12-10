@@ -54,7 +54,7 @@ export function updateProjection(
     case "exclamation_words_added":
     case "timer_changed":
       return projection;
-    // TODO: PDF を入れ直したときに届くので、発表を引き直して新しい画像の URL を使う
+    // 新しい画像の URL は、ProjectionScreenContainer が発表を引き直して使う
     case "slides_changed":
       return projection;
   }
