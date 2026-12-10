@@ -52,7 +52,6 @@ export const join = new Hono<{ Bindings: Env }>()
     };
     await insertExclamation(db, found.id, exclamation);
     await presentation.broadcast({ type: "exclamation_added", exclamation });
-    // 言葉の取り出しは AI を呼ぶので、「！」の配信と応答を待たせない
     const { id: exclamationId, text: comment } = exclamation;
     if (comment !== null) {
       c.executionCtx.waitUntil(

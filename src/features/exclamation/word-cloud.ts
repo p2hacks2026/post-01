@@ -4,9 +4,8 @@ import { scaleLinear } from "d3-scale";
 
 // 「みんなの注目！」のワードクラウドに出す言葉。範囲と色は #138、数え方は #191 で決めた
 export type CloudWord = {
-  // サーバーが「！」の文章から取り出して保存した言葉の表記。発表の中で重ならない
+  // サーバーが保存した言葉の表記で、発表の中で重ならない
   text: string;
-  // その言葉を含むコメントの件数
   count: number;
   // 言葉に付いた種類のうち一番多い種類。同数なら新しく届いた種類
   kind: ExclamationKindId;
@@ -46,8 +45,7 @@ function colorOf(kind: ExclamationKindId): string {
   return found.color;
 }
 
-// 発表のすべての「！」を、保存した言葉で数える。スライドでは絞らない。
-// 1つのコメントに同じ言葉が何度あっても1件と数える。言葉をまだ取り出していない「！」は数えない
+// スライドでは絞らず、1つのコメントの中の同じ言葉は1件と数え、言葉を取り出す前の「！」は数えない
 export function countWords(
   exclamations: readonly Exclamation[],
   exclamationWords: readonly ExclamationWords[],
@@ -129,9 +127,9 @@ const MIN_SHRUNK_MAX_FONT_SIZE_PX = MIN_FONT_SIZE_PX * 2;
 
 // カードに入る大きさで言葉を置く。words は countWords が返す並び。
 // place は渡された順に言葉を置き、置けない言葉は飛ばして、置けた言葉を返す。
-// truncateToFit が false のとき、place は1行でカードの幅に収まらない言葉を置けない言葉として扱う。
+// truncateToFit が false のとき、place は1行でカードの幅に収まらない言葉を置けない言葉として扱う
 // 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ 40px まで小さくし、全部の言葉を同じ割合で縮める。
-// 40px のときだけ truncateToFit を true にし、幅に収まらない言葉は省略記号で切って置かせる。
+// 40px のときだけ truncateToFit を true にし、幅に収まらない言葉は省略記号で切って置かせる
 // それでも入りきらないときは、40px で置けた言葉だけを残し、残った言葉で大きさを決め直す。
 // どちらの場合も大きさは件数で決まるので、件数の多い言葉が少ない言葉より小さくなることはない。
 export function fitWords<P extends { word: CloudWord }>(

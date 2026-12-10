@@ -13,7 +13,7 @@ const CENTER = { x: 0, y: 0 };
 
 export type PlacedWord = {
   word: SizedWord;
-  // カードに出す文章。省略記号で切ってよいときに、カードの幅に収まらない文章は word.label をさらに切る
+  // 省略記号で切ってよいときは、カードの幅に収まらない word.label をさらに切る
   label: string;
   // カードの中心を原点にした、文字の横の中心とベースラインの位置
   x: number;
@@ -30,8 +30,7 @@ function getSprite(layout: CloudLayout, label: string, fontSize: number) {
   });
 }
 
-// 言葉の形を作る。1行でカードの幅に収まらない文章は、truncateToFit が true なら収まるまで省略記号で切り、
-// false なら置けない言葉として null を返す
+// 1行でカードの幅に収まらない文章は、truncateToFit が true なら収まるまで切り、false なら null を返す
 function fittedSprite(layout: CloudLayout, word: SizedWord, width: number, truncateToFit: boolean) {
   let sprite = getSprite(layout, word.label, word.fontSize);
   if (sprite && sprite.width > width && !truncateToFit) return null;
@@ -48,7 +47,6 @@ function fittedSprite(layout: CloudLayout, word: SizedWord, width: number, trunc
 // 言葉の位置を d3-cloud で決める。words の順に、中心から渦巻き状に重ならない場所を探す。
 // 前回も出ていた言葉は前回の位置から探すので、空いていれば同じ位置に残る。
 // 置けない言葉は飛ばし、置けた言葉を返す。大きさを変えて置き直すのは fitWords が行う。
-// truncateToFit は fitWords から受け取る。カードの幅に収まらない言葉を省略記号で切ってよいか
 export function layoutWords(
   words: readonly SizedWord[],
   size: readonly [number, number],

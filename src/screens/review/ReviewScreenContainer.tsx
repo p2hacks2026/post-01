@@ -10,7 +10,6 @@ import { ReviewScreen, type ReviewScreenProps } from "./ReviewScreen";
 import { useHtmlExport } from "./useHtmlExport";
 
 type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlStatus" | "onExportHtml"> & {
-  // サーバーが「！」の文章から取り出して保存した言葉
   exclamationWords: ExclamationWords[];
 };
 

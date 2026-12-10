@@ -10,6 +10,7 @@ import {
   newSlidesVersion,
 } from "./db/presentations";
 import type { Progress } from "./durable-objects/presentation";
+import { commentLabel } from "./word-extraction";
 
 export async function createTestPresentation(
   db: Db,
@@ -49,4 +50,15 @@ export async function saveTestExclamation(
   };
   await insertExclamation(db, presentationId, exclamation);
   return exclamation;
+}
+
+export type AiAnswer = { text: string; number: number };
+
+// まとめて渡したコメントの記号の順に、コメントごとの答えを並べる
+export function aiAnswers(...answers: AiAnswer[][]) {
+  return { comments: answers.map((words, i) => ({ comment: commentLabel(i), words })) };
+}
+
+export function aiReply(...answers: AiAnswer[][]) {
+  return { choices: [{ message: { content: JSON.stringify(aiAnswers(...answers)) } }] };
 }

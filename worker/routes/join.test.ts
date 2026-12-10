@@ -8,7 +8,13 @@ import { createDb } from "../db";
 import { exclamations } from "../db/schema";
 import { listExclamationWords, saveExclamationWords } from "../db/words";
 import type { Progress } from "../durable-objects/presentation";
-import { createTestPresentation, saveTestExclamation, saveTestProgress } from "../test-helpers";
+import {
+  type AiAnswer,
+  aiReply,
+  createTestPresentation,
+  saveTestExclamation,
+  saveTestProgress,
+} from "../test-helpers";
 
 const url = (joinCode: string, path = "") => `http://example.com/api/join/${joinCode}${path}`;
 const upgrade = { headers: { Upgrade: "websocket" } };
@@ -24,16 +30,8 @@ function send(joinCode: string, body: unknown) {
 
 const exclamation = { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" };
 
-type Answer = { text: string; number: number };
-
-// まとめて渡したコメントの記号 A、B、C… の順に答えを並べた、Workers AI の応答
-function aiReply(...answers: Answer[][]) {
-  const comments = answers.map((words, i) => ({ comment: String.fromCharCode(65 + i), words }));
-  return { choices: [{ message: { content: JSON.stringify({ comments }) } }] };
-}
-
 // Workers AI は手元で動かないので、言葉を取り出す呼び出しの応答を決めておく
-function replyWords(...answers: Answer[][]) {
+function replyWords(...answers: AiAnswer[][]) {
   return vi.spyOn(env.AI, "run").mockResolvedValue(aiReply(...answers) as never);
 }
 

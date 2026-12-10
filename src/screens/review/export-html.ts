@@ -12,7 +12,6 @@ export type HtmlExportSource = Pick<
   ReviewScreenProps,
   "presentationName" | "presenterName" | "startedAt" | "endedAt" | "slides" | "timeOrigin"
 > & {
-  // サーバーが「！」の文章から取り出して保存した言葉
   exclamationWords: readonly ExclamationWords[];
 };
 

@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Word } from "@shared/exclamation";
+import { aiAnswers, aiReply } from "./test-helpers";
 import { type Comment, extractWords, pickWords } from "./word-extraction";
 
 const known: Word[] = [
@@ -12,19 +13,10 @@ function comments(...texts: string[]): Comment[] {
   return texts.map((text, i) => ({ exclamationId: `e${i}`, text }));
 }
 
-type Answer = { text: string; number: number };
-
-// コメントの記号 A、B、C… の順に答えを並べる
-function output(...answers: Answer[][]) {
-  return {
-    comments: answers.map((words, i) => ({ comment: String.fromCharCode(65 + i), words })),
-  };
-}
-
 describe("pickWords", () => {
   test("既出の言葉の番号を返したとき、その言葉の ID を選ぶ", () => {
     expect(
-      pickWords(comments("おじ可愛い"), known, output([{ text: "おじ可愛い", number: 1 }])),
+      pickWords(comments("おじ可愛い"), known, aiAnswers([{ text: "おじ可愛い", number: 1 }])),
     ).toEqual([[{ id: "oji" }]]);
   });
 
@@ -33,15 +25,15 @@ describe("pickWords", () => {
       pickWords(
         comments("おもろすぎ", "オモロスギ"),
         known,
-        output([{ text: "おもろすぎ", number: 4 }], [{ text: "オモロスギ", number: 4 }]),
+        aiAnswers([{ text: "おもろすぎ", number: 4 }], [{ text: "オモロスギ", number: 4 }]),
       ),
     ).toEqual([[{ text: "おもろすぎ" }], [{ text: "おもろすぎ" }]]);
   });
 
   test("既出の言葉にも前のコメントにもない番号を返したときは、原文にある言葉なら新しい言葉にする", () => {
-    expect(pickWords(comments("すごい"), known, output([{ text: "すごい", number: 0 }]))).toEqual([
-      [{ text: "すごい" }],
-    ]);
+    expect(
+      pickWords(comments("すごい"), known, aiAnswers([{ text: "すごい", number: 0 }])),
+    ).toEqual([[{ text: "すごい" }]]);
   });
 
   test("新しい言葉は原文にあるまとまりのまま選び、否定を落とさない", () => {
@@ -49,7 +41,7 @@ describe("pickWords", () => {
       pickWords(
         comments("完成度は高くない"),
         known,
-        output([{ text: "完成度は高くない", number: 4 }]),
+        aiAnswers([{ text: "完成度は高くない", number: 4 }]),
       ),
     ).toEqual([[{ text: "完成度は高くない" }]]);
   });
@@ -59,7 +51,7 @@ describe("pickWords", () => {
       pickWords(
         comments("UIきれい、でも重そう"),
         known,
-        output([
+        aiAnswers([
           { text: "UIきれい", number: 4 },
           { text: "重そう", number: 5 },
         ]),
@@ -68,7 +60,7 @@ describe("pickWords", () => {
   });
 
   test("1文字の言葉も選ぶ", () => {
-    expect(pickWords(comments("草"), known, output([{ text: "草", number: 4 }]))).toEqual([
+    expect(pickWords(comments("草"), known, aiAnswers([{ text: "草", number: 4 }]))).toEqual([
       [{ text: "草" }],
     ]);
   });
@@ -78,7 +70,7 @@ describe("pickWords", () => {
       pickWords(
         comments("おもろい"),
         known,
-        output([
+        aiAnswers([
           { text: "おもしろい", number: 4 },
           { text: "おもろい", number: 5 },
         ]),
@@ -87,19 +79,19 @@ describe("pickWords", () => {
   });
 
   test("全角と半角、英字の大文字と小文字だけが違う既出の言葉は、その言葉の ID を選ぶ", () => {
-    expect(pickWords(comments("ａｉ"), known, output([{ text: "ａｉ", number: 4 }]))).toEqual([
+    expect(pickWords(comments("ａｉ"), known, aiAnswers([{ text: "ａｉ", number: 4 }]))).toEqual([
       [{ id: "ai" }],
     ]);
   });
 
   test("新しい言葉の全角英数字と半角カナは、幅を揃えた表記にする", () => {
     expect(
-      pickWords(comments("ﾅﾙﾎﾄﾞ ＵＩ"), known, output([{ text: "ﾅﾙﾎﾄﾞ ＵＩ", number: 4 }])),
+      pickWords(comments("ﾅﾙﾎﾄﾞ ＵＩ"), known, aiAnswers([{ text: "ﾅﾙﾎﾄﾞ ＵＩ", number: 4 }])),
     ).toEqual([[{ text: "ナルホド UI" }]]);
   });
 
   test("言葉を1つも返さなかったコメントと答えのないコメントは、前後の空白を除いた文章をそのまま1つの言葉にする", () => {
-    expect(pickWords(comments(" わかりやすい ", "デモ見たい"), known, output([]))).toEqual([
+    expect(pickWords(comments(" わかりやすい ", "デモ見たい"), known, aiAnswers([]))).toEqual([
       [{ text: "わかりやすい" }],
       [{ text: "デモ見たい" }],
     ]);
@@ -119,14 +111,12 @@ function fakeAi(reply: () => Promise<unknown>) {
   return { ai: { run } as unknown as Ai, run };
 }
 
-function reply(content: unknown) {
-  return Promise.resolve({ choices: [{ message: { content: JSON.stringify(content) } }] });
-}
-
 describe("extractWords", () => {
   test("既出の言葉の一覧と、記号を付けたコメントを1回で渡し、コメントの順に言葉を返す", async () => {
     const { ai, run } = fakeAi(() =>
-      reply(output([{ text: "かわいいおじ", number: 1 }], [{ text: "完成度たかい", number: 2 }])),
+      Promise.resolve(
+        aiReply([{ text: "かわいいおじ", number: 1 }], [{ text: "完成度たかい", number: 2 }]),
+      ),
     );
 
     const choices = await extractWords(ai, comments("かわいいおじ", "完成度たかい"), known);
@@ -160,7 +150,9 @@ describe("extractWords", () => {
 
   test("決めた形の JSON を返さなかったときは、文章をそのまま1つの言葉にする", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const { ai } = fakeAi(() => reply({ words: ["デモ見たい"] }));
+    const { ai } = fakeAi(() =>
+      Promise.resolve({ choices: [{ message: { content: '{"words":["デモ見たい"]}' } }] }),
+    );
 
     expect(await extractWords(ai, comments("デモ見たい"), known)).toEqual([
       [{ text: "デモ見たい" }],

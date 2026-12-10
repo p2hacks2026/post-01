@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
@@ -57,7 +57,6 @@ const EXTRA_TEXTS = [
 const LONG_TEXT =
   "発表の最初に見せてくれたデモの動きがなめらかで、どうやって作ったのかとても気になりました";
 
-// stories の文章は、サーバーが取り出したあとの言葉として扱う
 function countSample(exclamations: readonly Exclamation[]) {
   return countWords(exclamations, wholeTextWords(exclamations));
 }
@@ -139,7 +138,7 @@ export const LongText: Story = {
   },
 };
 
-// 長い言葉が1つだけ大きいとき。省略記号で切らずに、全体を小さくしてカードの幅に収める
+// 長い言葉が1つだけ大きいときは、省略記号で切らずに全体を小さくして収める
 export const LongWordOnTop: Story = {
   args: {
     words: countSample(
@@ -150,6 +149,27 @@ export const LongWordOnTop: Story = {
       ]),
     ),
   },
+};
+
+// サーバーが保存した言葉で数える決まりを見る。言い換えは同じ言葉に、1つのコメントの中の同じ言葉は1件に、1文字の言葉も数える
+const COUNTED: [string, ExclamationKindId, string[]][] = [
+  ["おじかわいい", "wa", ["おじかわいい"]],
+  ["おじ可愛い", "wa", ["おじかわいい"]],
+  ["かわいいおじ", "wa", ["おじかわいい"]],
+  ["いいねいいね", "atsui", ["いいね", "いいね"]],
+  ["いいね", "atsui", ["いいね"]],
+  ["草", "omoshiroi", ["草"]],
+  ["完成度高い", "naruhodo", ["完成度高い"]],
+  ["完成度は高くない", "kininaru", ["完成度は高くない"]],
+];
+const countedExclamations = sampleExclamations(COUNTED.map(([text, kind]) => [text, 1, kind]));
+const countedWords: ExclamationWords[] = countedExclamations.map((exclamation, i) => ({
+  exclamationId: exclamation.id,
+  words: (COUNTED[i]?.[2] ?? []).map((text) => ({ id: text, text })),
+}));
+
+export const CountedPerComment: Story = {
+  args: { words: countWords(countedExclamations, countedWords) },
 };
 
 const LIVE_TEXTS = [...SAMPLE_TEXTS.map(([text]) => text), ...EXTRA_TEXTS];

@@ -10,10 +10,8 @@ export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
 
 const CONNECTION_KIND_HEADER = "X-Connection-Kind";
 
-// 1回の AI の呼び出しでまとめて渡すコメントの上限。超えた分は次の呼び出しに回す
 const MAX_COMMENTS_PER_CALL = 10;
 
-// 言葉を取り出すのを待っているコメント。言葉を保存して配ったら resolve を呼ぶ
 type PendingComment = Comment & { resolve: () => void; reject: (error: unknown) => void };
 
 export type Progress = PresentationProgress & {
@@ -44,8 +42,7 @@ export function withConnectionKind(request: Request, kind: ConnectionKind): Requ
 }
 
 export class Presentation extends DurableObject<Env> {
-  // 待っているコメントはメモリに置く。どのコメントも、ルートからの呼び出しが終わらずに待っているので、
-  // その間 Durable Object は止まらない
+  // どのコメントもルートからの呼び出しが待っている間だけ列にいるので、メモリに置く
   private pendingComments: PendingComment[] = [];
   private extracting = false;
 
@@ -120,8 +117,7 @@ export class Presentation extends DurableObject<Env> {
     return this.changeTimer({ ...progress, timerStartedAt: null });
   }
 
-  // 文章付きの「！」の言葉を取り出して保存し、発表者用の接続に配る。発表ごとに AI の呼び出しを1本の列にし、
-  // 呼び出している間に届いたコメントは、次の呼び出しでまとめて渡す。前の呼び出しで足した言葉は、次の呼び出しの一覧に入る
+  // AI の呼び出しは1本の列にし、呼び出している間に届いたコメントは次の呼び出しでまとめて渡す
   addExclamationWords(presentationId: string, comment: Comment): Promise<void> {
     const done = new Promise<void>((resolve, reject) => {
       this.pendingComments.push({ ...comment, resolve, reject });

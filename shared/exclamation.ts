@@ -12,13 +12,12 @@ export type Exclamation = {
   sentAt: number;
 };
 
-// 「！」の文章から取り出した言葉。同じ反応の言葉は、発表の中で同じ ID になる
+// 同じ反応の言葉は、発表の中で同じ ID になる
 export type Word = {
   id: string;
   text: string;
 };
 
-// 1つの「！」の文章から取り出した言葉。同じ言葉は1つだけ入る
 export type ExclamationWords = {
   exclamationId: string;
   words: Word[];
@@ -26,7 +25,7 @@ export type ExclamationWords = {
 
 export type ExclamationList = {
   exclamations: Exclamation[];
-  // 言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない
+  // 言葉を取り出し終えた「！」だけが入る
   exclamationWords: ExclamationWords[];
   timeOrigin: number | null;
 };

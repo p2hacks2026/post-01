@@ -2,14 +2,12 @@ import * as z from "zod";
 import type { Word } from "@shared/exclamation";
 import type { WordChoice } from "./db/words";
 
-// 決めた理由は ADR にある。思考を切ると、1件をおよそ1秒で返した
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
-// 待っても返らない呼び出しがあったので、ここで打ち切って文章をそのまま言葉にする
 const TIMEOUT_MS = 15_000;
-// 1件のコメントの答えに要るトークンの見積もり。まとめて渡した件数に掛けて上限にする
+// まとめて渡した件数に掛けて max_tokens にする
 const MAX_TOKENS_PER_COMMENT = 128;
 
-// known は既出の言葉の数。新しい言葉には、その続きの番号を付けさせる
+// known は既出の言葉の数で、新しい言葉にはその続きの番号を付けさせる
 function systemPrompt(known: number): string {
   return `あなたは発表へのコメントから、聴取者の反応を表す言葉を取り出す。記号（A、B、C…）を付けたコメントを1つ以上渡すので、すべてのコメントについて、comment にコメントの記号を入れて返す。
 - コメントから、反応を表す短い言葉を、原文にあるまとまりのまま text に取り出す。1つのコメントに別々の反応が並んでいるときだけ、複数取り出す
@@ -33,23 +31,22 @@ const outputSchema = z.object({
 
 type Output = z.infer<typeof outputSchema>;
 
-// まとめて渡すコメント1件
 export type Comment = { exclamationId: string; text: string };
 
-// 全角空白・全角ASCII・半角カナと句読点の幅を揃える。濁点・半濁点はカタカナと一緒に変換する。
+// 全角空白・全角ASCII・半角カナと句読点の幅を揃え、濁点・半濁点はカタカナと一緒に変換する
 const WIDTH_VARIANTS = /[゙-゚ァ-ヺ　！-～｡-ﾟ]+/gu;
 
 function unifyWidth(text: string): string {
   return text.replace(WIDTH_VARIANTS, (part) => part.normalize("NFKC"));
 }
 
-// 表記を比べるときの形。英字の大文字と小文字は区別しない
+// 英字の大文字と小文字は区別しない
 function comparable(text: string): string {
   return unifyWidth(text).toLowerCase();
 }
 
-// プロンプトでコメントに付ける記号。A から Z の次は AA、AB と続ける
-function commentLabel(index: number): string {
+// A から Z の次は AA、AB と続ける
+export function commentLabel(index: number): string {
   const letter = String.fromCharCode(65 + (index % 26));
   return index < 26 ? letter : `${commentLabel(Math.floor(index / 26) - 1)}${letter}`;
 }
@@ -61,7 +58,6 @@ function userPrompt(comments: readonly Comment[], known: readonly Word[]): strin
   return `既出の言葉:\n${list}\n\nコメント:\n${lines}`;
 }
 
-// まとめて渡したコメントの言葉を、渡した順に選んでいく。
 // 新しい番号の言葉は、同じ呼び出しの後ろのコメントが同じ番号で指せるように覚えておく
 class WordPicker {
   private readonly added: string[] = [];
@@ -69,7 +65,6 @@ class WordPicker {
 
   constructor(private readonly known: readonly Word[]) {}
 
-  // 同じ表記の言葉が既出か、同じ呼び出しの前のコメントで選ばれていれば、その言葉を指す
   private byText(text: string): WordChoice {
     const key = comparable(text);
     const knownWord = this.known.find((word) => comparable(word.text) === key);
@@ -80,8 +75,7 @@ class WordPicker {
     return { text };
   }
 
-  // 既出の言葉の番号ならその言葉を、同じ呼び出しで先に出た新しい番号ならその言葉を選ぶ。
-  // 原文にない新しい言葉は捨てる。1つも残らなければ、文章をそのまま1つの言葉にする
+  // 原文にない新しい言葉は捨て、1つも残らなければ文章をそのまま1つの言葉にする
   pick(comment: string, words: Output["comments"][number]["words"]): WordChoice[] {
     const choices: WordChoice[] = [];
     for (const { text, number } of words) {
@@ -103,8 +97,7 @@ class WordPicker {
   }
 }
 
-// AI の出力から、コメントごとに「！」に付ける言葉を選ぶ。output が null のときは AI が失敗した。
-// 答えのないコメントと AI が失敗したときは、文章をそのまま1つの言葉にする
+// output が null のときは AI が失敗したので、どのコメントも文章をそのまま1つの言葉にする
 export function pickWords(
   comments: readonly Comment[],
   known: readonly Word[],
@@ -151,8 +144,7 @@ async function runModel(
   return outputSchema.parse(JSON.parse(content));
 }
 
-// 複数のコメントの文章から言葉を1回の呼び出しで取り出し、既出の言葉に当てはめる。
-// 戻り値は comments と同じ順に並ぶ。AI が失敗しても例外は投げない
+// 戻り値は comments と同じ順に並び、AI が失敗しても例外は投げない
 export async function extractWords(
   ai: Ai,
   comments: readonly Comment[],

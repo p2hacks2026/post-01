@@ -55,13 +55,13 @@ export const exclamations = sqliteTable(
   ],
 );
 
-// 「！」の文章から取り出した言葉。同じ反応の言葉は、発表の中で1行にまとめる
+// 同じ反応の言葉は、発表の中で1行にまとめる
 export const words = sqliteTable(
   "words",
   {
     id: text("id").notNull(),
     presentationId: text("presentation_id").notNull(),
-    // 最初に取り出したときの表記。全角と半角は揃えてある
+    // 最初に取り出したときの表記で、全角と半角は揃えてある
     text: text("text").notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
@@ -71,7 +71,6 @@ export const words = sqliteTable(
   ],
 );
 
-// 「！」と、その文章から取り出した言葉の対応。1つの「！」と1つの言葉は1行だけ
 export const exclamationWords = sqliteTable(
   "exclamation_words",
   {

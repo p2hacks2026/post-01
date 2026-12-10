@@ -12,7 +12,7 @@ import {
   truncate,
 } from "./word-cloud";
 
-// 届いた「！」と、サーバーがその文章から取り出した言葉。words が null の「！」は、まだ取り出していない
+// words が null の「！」は、まだ言葉を取り出していない
 type Sent = { exclamation: Exclamation; words: string[] | null };
 
 let nextId = 0;
@@ -37,7 +37,7 @@ function sent(
   };
 }
 
-// 言葉の ID は表記から作る。同じ表記の言葉は同じ言葉として保存されている
+// 言葉の ID は表記から作る
 function count(items: readonly Sent[]): CloudWord[] {
   return countWords(
     items.map((item) => item.exclamation),

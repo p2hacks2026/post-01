@@ -55,7 +55,7 @@ function ConnectedPresenterTool({
 
   const [currentSlide, setCurrentSlide] = useState(presentation.currentSlide ?? 1);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
-  // サーバーが「！」の文章から取り出した言葉。「！」より少し遅れて届く
+  // 言葉は「！」より少し遅れて届く
   const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -120,7 +120,7 @@ function ConnectedPresenterTool({
   }, [failure]);
 
   const now = useNow(timer?.timerStartedAt ?? null);
-  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置を決め直させない。
+  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直して配置を決め直させない
   // TODO: 0件のときの見た目は Figma にないので、ワードクラウドは仮に見出しだけを出している。
   const cloudWords = useMemo(
     () => countWords(exclamations, exclamationWords),

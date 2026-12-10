@@ -4,15 +4,13 @@ import type { Db } from "./index";
 import { randomToken } from "./presentations";
 import { exclamationWords, words } from "./schema";
 
-// 足した順。1回の INSERT で足した言葉は created_at が同じになるので、rowid で並べる
+// 1回の INSERT で足した言葉は created_at が同じになるので、足した順は rowid で決める
 const addedOrder = sql`${words}.rowid`;
 
-// 「！」に付ける言葉。既出の言葉は ID で、新しい言葉は表記で指す
+// 既出の言葉は ID で、新しい言葉は表記で指す
 export type WordChoice = { id: string } | { text: string };
 
-// 発表で出た言葉のうち、その言葉を含むコメントの件数が多い順に limit 個までを選び、足した順に並べて返す。
-// 件数が同じ言葉は、新しく足した言葉を先に選ぶ。
-// 新しい順に並べて AI に渡すと、「かわいいおじ」を「かわいい」と「おじ」に分けて別々の言葉に当てた
+// 件数の多い順（同数は新しい順）に limit 個を選び、足した順に並べて返す
 export async function listFrequentWords(
   db: Db,
   presentationId: string,
@@ -29,8 +27,7 @@ export async function listFrequentWords(
   return rows.toSorted((x, y) => x.added - y.added).map(({ id, text }) => ({ id, text }));
 }
 
-// 新しい言葉を足してから、「！」と言葉の対応を保存する。
-// 同じ表記の言葉が先に保存されていたら、その言葉を使う。発表にない ID は使わない
+// 同じ表記の言葉が先に保存されていたらその言葉を使い、発表にない ID は使わない
 export async function saveExclamationWords(
   db: Db,
   presentationId: string,
@@ -55,7 +52,6 @@ export async function saveExclamationWords(
         or(inArray(words.id, ids), inArray(words.text, texts)),
       ),
     );
-  // 選んだ順に並べ、同じ言葉は1つにする
   const picked = new Map<string, Word>();
   for (const choice of choices) {
     const word = found.find((w) => ("id" in choice ? w.id === choice.id : w.text === choice.text));
@@ -71,7 +67,6 @@ export async function saveExclamationWords(
   return { exclamationId, words: saved };
 }
 
-// 言葉を取り出し終えた「！」ごとに、取り出した言葉を返す
 export async function listExclamationWords(
   db: Db,
   presentationId: string,
