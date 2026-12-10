@@ -8,7 +8,7 @@ export function LookupFallback({ status }: { status: "loading" | "not_found" | "
       return <PresentationNotFoundScreen />;
     case "failed":
       return (
-        <main className="flex min-h-dvh items-center justify-center bg-light-bg p-4 text-light-text">
+        <main className="flex min-h-dvh items-center justify-center bg-dark-bg p-4 text-dark-text">
           <p>読み込みに失敗しました。ページを再読み込みしてください</p>
         </main>
       );

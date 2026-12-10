@@ -3,6 +3,7 @@ import { openDisplayWindow } from "./open-display-window";
 
 const JOIN_CODE = "ABC123";
 const DISPLAY_URL = "https://example.com/screen/ABC123";
+const OPENER_BACKGROUND = "rgb(30, 30, 30)";
 
 // window.open が返すウィンドウ。href を読むと例外を投げるものは、別のオリジンへ移ったウィンドウを表す
 function fakeWindow(href: string | (() => never)) {
@@ -15,13 +16,16 @@ function fakeWindow(href: string | (() => never)) {
       this._href = value;
     },
   };
-  return { location, focus: vi.fn<() => void>() };
+  const document = { documentElement: { style: { backgroundColor: "" } } };
+  return { location, document, focus: vi.fn<() => void>() };
 }
 
 function stubOpen(returned: ReturnType<typeof fakeWindow> | null) {
   const open = vi.fn<() => unknown>(() => returned);
   vi.stubGlobal("window", { open });
   vi.stubGlobal("location", { origin: "https://example.com" });
+  vi.stubGlobal("document", { documentElement: {} });
+  vi.stubGlobal("getComputedStyle", () => ({ backgroundColor: OPENER_BACKGROUND }));
   return open;
 }
 
@@ -36,6 +40,14 @@ test("発表画面のウィンドウがないときは、新しく開いたウ�
   expect(openDisplayWindow(JOIN_CODE)).toBe(true);
   expect(opened.location.href).toBe(DISPLAY_URL);
   expect(opened.focus).toHaveBeenCalled();
+});
+
+test("新しく開いたウィンドウは、表示用 URL を読み込む前に開いた側と同じ背景で塗る", () => {
+  const opened = fakeWindow("about:blank");
+  stubOpen(opened);
+
+  openDisplayWindow(JOIN_CODE);
+  expect(opened.document.documentElement.style.backgroundColor).toBe(OPENER_BACKGROUND);
 });
 
 test("同じ発表の発表画面をすでに開いているときは、読み込み直さずに前に出す", () => {
