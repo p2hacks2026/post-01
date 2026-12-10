@@ -17,9 +17,9 @@
 前提は次のとおりである。
 
 - PDF の受け取り方は、発表を作るルートと同じにする（[043](043-receive-pdf-as-request-body-and-metadata-in-query.md)）。043 は、入れ直すルートのほかの入力と応答を決めていない
-- PDF と画像は別のリクエストで送る。画像は、発表者のブラウザーが作ってから1枚ずつ送る（[035](035-generate-slide-images-in-presenter-browser-with-pdfjs.md)、[078](078-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
-- R2 のキーと画像の URL には、PDF を取り込むたびに作るバージョンを入れる（[077](077-put-slides-version-in-r2-keys-and-image-urls.md)）
-- PDF を入れ直しても、発表名は変えない（[080](080-keep-presentation-and-presenter-names-in-presentations.md)）
+- PDF と画像は別のリクエストで送る。画像は、発表者のブラウザーが作ってから1枚ずつ送る（[035](035-generate-slide-images-in-presenter-browser-with-pdfjs.md)、[079](079-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
+- R2 のキーと画像の URL には、PDF を取り込むたびに作るバージョンを入れる（[078](078-put-slides-version-in-r2-keys-and-image-urls.md)）
+- PDF を入れ直しても、発表名は変えない（[081](081-keep-presentation-and-presenter-names-in-presentations.md)）
 - 仕様書の README の使う流れでは、発表者は開始する前に、発表画面に映る画面を会場のスクリーンに出す
 - 発表画面に映る画面（`src/screens/projection/`）は、開いたときに1回だけ発表を引く。そのあとは WebSocket のメッセージで表示を変え、発表を引き直さない（[047](047-update-screens-only-from-websocket-messages.md)）
 
@@ -41,7 +41,7 @@
 
 ### 切り替え
 
-- 画像は、[078](078-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md) のルートで入れ直しているバージョンのキーに置く
+- 画像は、[079](079-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md) のルートで入れ直しているバージョンのキーに置く
 - 完了のルートは、入れ直しているバージョンの全ページの画像がそろっていれば、1文の UPDATE で次のことを行う
   - `slides_version` と `page_count` を、入れ直しているバージョンとページ数に替える
   - 台本のうち、新しいページ数を超える番号のものを消す。番号は数として比べる
@@ -78,7 +78,7 @@
 
 ### `filename` を使わない
 
-- 入れ直すたびにファイル名で発表名を上書きすると、発表者が書き換えた発表名が消える（[080](080-keep-presentation-and-presenter-names-in-presentations.md)）
+- 入れ直すたびにファイル名で発表名を上書きすると、発表者が書き換えた発表名が消える（[081](081-keep-presentation-and-presenter-names-in-presentations.md)）
 - 入力を発表を作るルートと同じにすれば、`pdfUpload` をそのまま使える（[043](043-receive-pdf-as-request-body-and-metadata-in-query.md)）
 - 入れ直したあとも発表名が変わらないことを、テストで確かめた
 
@@ -104,7 +104,7 @@
 
 ### 消さない
 
-- 取り込みを途中でやめた発表も、PDF と画像を消していない（[078](078-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
+- 取り込みを途中でやめた発表も、PDF と画像を消していない（[079](079-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
 - 前のバージョンの URL を持ったままの画面も、画像を読める。入れ直して完了したあとに、前のバージョンの URL で画像が返ることを、手元の開発サーバーで確かめた
 - R2 の無料枠は保存が10GBである（[036](036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)）。入れ直しで増える量は、見積もっていない
 

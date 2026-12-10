@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[080-keep-presentation-and-presenter-names-in-presentations.md](080-keep-presentation-and-presenter-names-in-presentations.md) を参照）
+置き換え済み（[081-keep-presentation-and-presenter-names-in-presentations.md](081-keep-presentation-and-presenter-names-in-presentations.md) を参照）
 
 ## 背景
 
