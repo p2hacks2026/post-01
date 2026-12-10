@@ -12,7 +12,7 @@ export type ImportError =
 
 const PDF_MAX_MEGABYTES = PDF_MAX_BYTES / 1024 / 1024;
 
-const IMPORT_ERROR_MESSAGES: Record<ImportError, string> = {
+export const IMPORT_ERROR_MESSAGES: Record<ImportError, string> = {
   "not-pdf": "PDF ファイルを選んでください",
   "too-large": `${PDF_MAX_MEGABYTES}MB 以下の PDF を選んでください`,
   "unsupported-browser": "このブラウザでは PDF を取り込めません",
