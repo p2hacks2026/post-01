@@ -1,10 +1,13 @@
+import { useMemo } from "react";
 import { client } from "../../api";
+import { countWords } from "../../features/exclamation/word-cloud";
+import { WordCloud } from "../../features/exclamation/WordCloud";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
 import { usePresentationLookup } from "../presentation-switch/usePresentationLookup";
 import { countByKind, groupBySlide } from "./review-exclamations";
 import { ReviewScreen, type ReviewScreenProps } from "./ReviewScreen";
 
-type ReviewData = Omit<ReviewScreenProps, "exportHtmlDisabled" | "onExportHtml">;
+type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlDisabled" | "onExportHtml">;
 
 // 発表者用 URL を開いたあとで終了した発表は、切り替える部分が持つ応答に終了の時刻がないので、ここで引き直す
 async function loadReview(presenterToken: string): Promise<ReviewData | null> {
@@ -35,13 +38,21 @@ async function loadReview(presenterToken: string): Promise<ReviewData | null> {
   };
 }
 
-// TODO: #144 で、「！」を取っている間はスライドを先に出し、取れなかったら失敗とやり直すボタンを出す。いまは切り替える部分と同じ出し方
 export function ReviewScreenContainer({ presenterToken }: { presenterToken: string }) {
   const lookup = usePresentationLookup(presenterToken, loadReview);
+  // 言葉はデータに持たず、表示する所で「！」から作る
+  const words = useMemo(
+    () =>
+      lookup.status === "found"
+        ? countWords(lookup.presentation.slides.flatMap((slide) => slide.exclamations))
+        : [],
+    [lookup],
+  );
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   return (
     <ReviewScreen
       {...lookup.presentation}
+      wordCloud={<WordCloud words={words} />}
       // TODO: #108 で、HTML ファイルを作ってダウンロードする処理に差し替え、押せるようにする
       exportHtmlDisabled
       onExportHtml={() => {}}

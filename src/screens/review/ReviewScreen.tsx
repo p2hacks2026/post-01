@@ -2,7 +2,7 @@ import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
 import { IconFileExport } from "@tabler/icons-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { ExclamationCounts } from "./ExclamationCounts";
 import { ReviewSlideList } from "./ReviewSlideList";
@@ -20,6 +20,8 @@ export type ReviewScreenProps = {
   slides: readonly ReviewSlide[];
   timeOrigin: number;
   exclamationCounts: Record<ExclamationKindId, number>;
+  // 「みんなの注目！」に置くワードクラウド
+  wordCloud: ReactNode;
   exportHtmlDisabled: boolean;
   onExportHtml: () => void;
 };
@@ -41,6 +43,7 @@ export function ReviewScreen({
   slides,
   timeOrigin,
   exclamationCounts,
+  wordCloud,
   exportHtmlDisabled,
   onExportHtml,
 }: ReviewScreenProps) {
@@ -85,10 +88,7 @@ export function ReviewScreen({
           </button>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
-        {/* TODO: #60 のワードクラウドの部品が入ったら、ここに置く（#144） */}
-        <section className="h-99.5 rounded-xl border border-dark-border bg-dark-surface p-12">
-          <h2 className="text-base font-bold">みんなの注目！</h2>
-        </section>
+        <div className="h-99.5">{wordCloud}</div>
         {slides.map((slide, index) => (
           <SlideSection
             key={slide.imageUrl}
