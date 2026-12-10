@@ -3,7 +3,7 @@ import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-k
 import { useState } from "react";
 import { expect, fn, within } from "storybook/test";
 import { countWords } from "../../features/exclamation/word-cloud";
-import { WORD_CLOUD_LOOKS, WordCloud } from "../../features/exclamation/WordCloud";
+import { WordCloud } from "../../features/exclamation/WordCloud";
 import { PresenterToolScreen, type PresenterToolScreenProps } from "./PresenterToolScreen";
 import type { RecentExclamation } from "./RecentExclamations";
 import currentImageUrl from "./stories/current-slide.webp";
@@ -104,7 +104,7 @@ const meta = {
     exclamations: recent,
     elapsedTime: "00:12",
     joinUrl: "https://example.com/join/123456",
-    wordCloud: <WordCloud words={cloudWords} look={WORD_CLOUD_LOOKS.presenterTool} />,
+    wordCloud: <WordCloud words={cloudWords} variant="presenterTool" />,
     onPreviousSlide: fn(),
     onNextSlide: fn(),
     onOpenDisplay: fn(),
@@ -140,7 +140,7 @@ export const LastSlide: Story = {
 export const NoExclamations: Story = {
   args: {
     exclamations: [],
-    wordCloud: <WordCloud words={[]} look={WORD_CLOUD_LOOKS.presenterTool} />,
+    wordCloud: <WordCloud words={[]} variant="presenterTool" />,
   },
 };
 
