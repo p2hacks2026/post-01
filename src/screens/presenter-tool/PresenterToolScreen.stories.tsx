@@ -3,6 +3,7 @@ import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-k
 import { useState } from "react";
 import { expect, fn, within } from "storybook/test";
 import { countWords } from "../../features/exclamation/word-cloud";
+import { WordCloud } from "../../features/exclamation/WordCloud";
 import { PresenterToolScreen, type PresenterToolScreenProps } from "./PresenterToolScreen";
 import type { RecentExclamation } from "./RecentExclamations";
 import currentImageUrl from "./stories/current-slide.webp";
@@ -40,7 +41,7 @@ const recent: RecentExclamation[] = [
   },
 ];
 
-// デザインのフレームと同じ言葉を、件数の差が大きさに出るように数える
+// デザインのフレームの文章を、件数の差が大きさに出るように送ったときの集計
 const cloudWords = countWords(
   (
     [
@@ -102,7 +103,7 @@ const meta = {
     elapsedTime: "00:12",
     joinUrl: "https://example.com/join/123456",
     displayUrl: "https://example.com/screen/123456",
-    cloudWords,
+    wordCloud: <WordCloud words={cloudWords} />,
     onPreviousSlide: fn(),
     onNextSlide: fn(),
     onStartTimer: fn(),
@@ -134,7 +135,9 @@ export const LastSlide: Story = {
   },
 };
 
-export const NoExclamations: Story = { args: { exclamations: [], cloudWords: [] } };
+export const NoExclamations: Story = {
+  args: { exclamations: [], wordCloud: <WordCloud words={[]} /> },
+};
 
 export const ManyExclamations: Story = {
   args: {

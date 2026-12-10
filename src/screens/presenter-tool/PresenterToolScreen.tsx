@@ -1,9 +1,7 @@
 import "@fontsource/noto-sans-jp/700.css";
 import type { PresenterSlide } from "@shared/presentation";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import { useEffect, useEffectEvent, useState } from "react";
-import type { CloudWord } from "../../features/exclamation/word-cloud";
-import { WordCloud } from "../../features/exclamation/WordCloud";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { PresenterActions } from "./PresenterActions";
 import { presenterButtonBaseClass } from "./presenter-button";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
@@ -16,7 +14,7 @@ export type PresenterToolScreenProps = {
   elapsedTime: string | null | undefined;
   joinUrl: string;
   displayUrl: string;
-  cloudWords: readonly CloudWord[]; // 発表のすべての「！」を countWords で数えたもの
+  wordCloud: ReactNode;
   onPreviousSlide: () => void;
   onNextSlide: () => void;
   onStartTimer: () => void;
@@ -31,7 +29,7 @@ export function PresenterToolScreen({
   elapsedTime,
   joinUrl,
   displayUrl,
-  cloudWords,
+  wordCloud,
   onPreviousSlide,
   onNextSlide,
   onStartTimer,
@@ -112,10 +110,7 @@ export function PresenterToolScreen({
         </nav>
         <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
           <RecentExclamations key={currentSlide} items={exclamations} />
-          <div className="min-h-0 min-w-0">
-            {/* TODO: 0件のときの見た目は Figma にないので、ワードクラウドは仮に見出しだけを出している。 */}
-            <WordCloud words={cloudWords} />
-          </div>
+          <div className="min-h-0 min-w-0">{wordCloud}</div>
         </div>
       </div>
       <div className="flex min-h-0 min-w-0 flex-col gap-4">
