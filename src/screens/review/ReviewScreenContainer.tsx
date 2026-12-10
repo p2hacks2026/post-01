@@ -6,8 +6,9 @@ import { LookupFallback } from "../presentation-switch/LookupFallback";
 import { usePresentationLookup } from "../presentation-switch/usePresentationLookup";
 import { countByKind, groupBySlide } from "./review-exclamations";
 import { ReviewScreen, type ReviewScreenProps } from "./ReviewScreen";
+import { useHtmlExport } from "./useHtmlExport";
 
-type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlDisabled" | "onExportHtml">;
+type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlStatus" | "onExportHtml">;
 
 // 発表者用 URL を開いたあとで終了した発表は、切り替える部分が持つ応答に終了の時刻がないので、ここで引き直す
 async function loadReview(presenterToken: string): Promise<ReviewData | null> {
@@ -40,6 +41,7 @@ async function loadReview(presenterToken: string): Promise<ReviewData | null> {
 
 export function ReviewScreenContainer({ presenterToken }: { presenterToken: string }) {
   const lookup = usePresentationLookup(presenterToken, loadReview);
+  const htmlExport = useHtmlExport();
   // 言葉はデータに持たず、表示する所で「！」から作る
   const words = useMemo(
     () =>
@@ -53,9 +55,8 @@ export function ReviewScreenContainer({ presenterToken }: { presenterToken: stri
     <ReviewScreen
       {...lookup.presentation}
       wordCloud={<WordCloud words={words} />}
-      // TODO: #108 で、HTML ファイルを作ってダウンロードする処理に差し替え、押せるようにする
-      exportHtmlDisabled
-      onExportHtml={() => {}}
+      exportHtmlStatus={htmlExport.status}
+      onExportHtml={() => htmlExport.run(lookup.presentation)}
     />
   );
 }
