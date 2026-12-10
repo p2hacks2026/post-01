@@ -96,6 +96,8 @@ export const Running: Story = {};
 
 export const BeforeStart: Story = { args: { elapsedTime: null } };
 
+export const TimerNotLoaded: Story = { args: { elapsedTime: undefined } };
+
 export const LastSlide: Story = {
   args: { currentSlide: slides.length, exclamations: [] },
   play: async ({ canvas, userEvent, args }) => {

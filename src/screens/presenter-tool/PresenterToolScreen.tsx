@@ -10,7 +10,8 @@ export type PresenterToolScreenProps = {
   slides: readonly Pick<PresenterSlide, "imageUrl" | "script">[];
   currentSlide: number; // 1 始まり
   exclamations: readonly RecentExclamation[];
-  elapsedTime: string | null; // 開始前は null、計測中は「00:12」の形
+  // 開始前は null、計測中は「00:12」の形。経過時間の状態がまだ届いていない間は undefined で、場所だけを空けておく
+  elapsedTime: string | null | undefined;
   joinUrl: string;
   displayUrl: string;
   wordCloud?: ReactNode;
@@ -156,13 +157,15 @@ export function PresenterToolScreen({
             </button>
           ) : (
             <div className="@container flex h-22 min-w-0 flex-1 items-center justify-center rounded-xl border border-base-bg bg-dark-surface font-noto leading-none font-bold">
-              <span
-                role="timer"
-                aria-label="経過時間"
-                className="text-[min(64px,28cqw)] tabular-nums"
-              >
-                {elapsedTime}
-              </span>
+              {elapsedTime !== undefined && (
+                <span
+                  role="timer"
+                  aria-label="経過時間"
+                  className="text-[min(64px,28cqw)] tabular-nums"
+                >
+                  {elapsedTime}
+                </span>
+              )}
             </div>
           )}
           <PresenterActions
