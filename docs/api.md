@@ -126,7 +126,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
 - 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[071](adr/071-return-all-exclamations-with-time-origin-in-one-response.md)）
 - 「！」の一覧に、件数の上限とページ分けはない（[071](adr/071-return-all-exclamations-with-time-origin-in-one-response.md)）
-- 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す（[088](adr/088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[091](adr/091-queue-word-extraction-per-presentation-in-durable-object.md)）
+- 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す。取り出せなかったときは、前後の空白を除いて全角英数字と半角カナの幅を揃えた文章を1つの言葉にする（「！」は「!」になる）（[088](adr/088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[091](adr/091-queue-word-extraction-per-presentation-in-durable-object.md)）
 
 ### スライドの画像
 

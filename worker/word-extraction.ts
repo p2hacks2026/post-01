@@ -75,7 +75,7 @@ class WordPicker {
     return { text };
   }
 
-  // 原文にない新しい言葉は捨て、1つも残らなければ文章をそのまま1つの言葉にする
+  // 原文にない新しい言葉は捨て、1つも残らなければ幅を揃えた文章を1つの言葉にする
   pick(comment: string, words: Output["comments"][number]["words"]): WordChoice[] {
     const choices: WordChoice[] = [];
     for (const { text, number } of words) {
@@ -97,7 +97,7 @@ class WordPicker {
   }
 }
 
-// output が null のときは AI が失敗したので、どのコメントも文章をそのまま1つの言葉にする
+// output が null のときは AI が失敗したので、どのコメントも幅を揃えた文章を1つの言葉にする
 export function pickWords(
   comments: readonly Comment[],
   known: readonly Word[],
