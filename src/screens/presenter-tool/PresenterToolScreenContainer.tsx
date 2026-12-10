@@ -8,6 +8,7 @@ import { openDisplayWindow } from "../../features/display-window/open-display-wi
 import { type SlideDirection, useSlideKeyListener } from "../../features/display-window/slide-keys";
 import { addExclamationWords, countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
+import { Notice, useNoticeMessage } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -16,8 +17,6 @@ import { elapsedTime } from "./elapsed-time";
 import { PresenterToolScreen } from "./PresenterToolScreen";
 import { addExclamations, recentExclamations } from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
-
-const FAILURE_DISPLAY_MS = 5000;
 
 type PresenterToolScreenContainerProps = {
   presenterToken: string;
@@ -64,7 +63,7 @@ function ConnectedPresenterTool({
   const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useNoticeMessage();
   const [timerSync] = useState(
     () =>
       new TimerSync(async () => {
@@ -118,15 +117,8 @@ function ConnectedPresenterTool({
     },
   );
 
-  useEffect(() => {
-    if (failure === null) return;
-    const timeout = window.setTimeout(() => setFailure(null), FAILURE_DISPLAY_MS);
-    return () => window.clearTimeout(timeout);
-  }, [failure]);
-
   const now = useNow(timer?.timerStartedAt ?? null);
-  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直して配置を決め直させない
-  // TODO: 0件のときの見た目は Figma にないので、ワードクラウドは仮に見出しだけを出している。
+  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置を決め直させない
   const cloudWords = useMemo(
     () => countWords(exclamations, exclamationWords),
     [exclamations, exclamationWords],
@@ -174,11 +166,12 @@ function ConnectedPresenterTool({
           timer?.timerStartedAt ?? null,
         )}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
-        wordCloud={<WordCloud words={cloudWords} />}
+        wordCloud={<WordCloud words={cloudWords} emptyText="コメントはまだありません" />}
         joinUrl={location.origin + joinPath(presentation.joinCode)}
         onPreviousSlide={() => switchSlide("previous")}
         onNextSlide={() => switchSlide("next")}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
+        onCopyJoinLinkFailed={() => setFailure("参加リンクをコピーできませんでした")}
         onStartTimer={() =>
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }
@@ -188,12 +181,8 @@ function ConnectedPresenterTool({
         onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
       />
       <ConnectionLostNotice status={status} />
-      {/* TODO(#179): 失敗したことの表示はデザインにないので、仮の見た目にしている */}
-      {notice !== null && (
-        <output className="fixed top-12 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-light-text px-4 py-2 text-sm text-light-bg">
-          {notice}
-        </output>
-      )}
+      {/* 通信が切れている間は同じ場所に切れたことの知らせを出すので、失敗の知らせは重ねない */}
+      {notice !== null && status !== "reconnecting" && <Notice>{notice}</Notice>}
     </>
   );
 }

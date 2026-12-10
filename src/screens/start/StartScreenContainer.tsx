@@ -27,5 +27,7 @@ export function StartScreenContainer({
     );
   }
   if (state === "preparing") return <StartScreen view="waiting" />;
-  return <CommentScreenContainer joinCode={joinCode} username={record.username} />;
+  return (
+    <CommentScreenContainer view="presenting" joinCode={joinCode} username={record.username} />
+  );
 }
