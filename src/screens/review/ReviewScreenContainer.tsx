@@ -1,3 +1,4 @@
+import type { ExclamationWords } from "@shared/exclamation";
 import { useMemo } from "react";
 import { client } from "../../api";
 import { countWords } from "../../features/exclamation/word-cloud";
@@ -8,7 +9,10 @@ import { countByKind, groupBySlide } from "./review-exclamations";
 import { ReviewScreen, type ReviewScreenProps } from "./ReviewScreen";
 import { useHtmlExport } from "./useHtmlExport";
 
-type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlStatus" | "onExportHtml">;
+type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlStatus" | "onExportHtml"> & {
+  // サーバーが「！」の文章から取り出して保存した言葉
+  exclamationWords: ExclamationWords[];
+};
 
 // 発表者用 URL を開いたあとで終了した発表は、切り替える部分が持つ応答に終了の時刻がないので、ここで引き直す
 async function loadReview(presenterToken: string): Promise<ReviewData | null> {
@@ -22,7 +26,7 @@ async function loadReview(presenterToken: string): Promise<ReviewData | null> {
     throw new Error(`GET presenter failed: ${presentationRes.status}`);
   if (listRes.status !== 200) throw new Error(`GET exclamations failed: ${listRes.status}`);
   const presentation = await presentationRes.json();
-  const { exclamations, timeOrigin } = await listRes.json();
+  const { exclamations, exclamationWords, timeOrigin } = await listRes.json();
   const { startedAt, endedAt } = presentation;
   // 終了した発表ではどれも入っている
   if (startedAt === null || endedAt === null || timeOrigin === null) {
@@ -36,6 +40,7 @@ async function loadReview(presenterToken: string): Promise<ReviewData | null> {
     slides: groupBySlide(presentation.slides, exclamations),
     timeOrigin,
     exclamationCounts: countByKind(exclamations),
+    exclamationWords,
   };
 }
 
@@ -46,14 +51,18 @@ export function ReviewScreenContainer({ presenterToken }: { presenterToken: stri
   const words = useMemo(
     () =>
       lookup.status === "found"
-        ? countWords(lookup.presentation.slides.flatMap((slide) => slide.exclamations))
+        ? countWords(
+            lookup.presentation.slides.flatMap((slide) => slide.exclamations),
+            lookup.presentation.exclamationWords,
+          )
         : [],
     [lookup],
   );
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
+  const { exclamationWords: _, ...review } = lookup.presentation;
   return (
     <ReviewScreen
-      {...lookup.presentation}
+      {...review}
       wordCloud={<WordCloud words={words} />}
       exportHtmlStatus={htmlExport.status}
       onExportHtml={() => htmlExport.run(lookup.presentation)}

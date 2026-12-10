@@ -2,6 +2,7 @@ import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
+import { wholeTextWords } from "./stories/whole-text-words";
 import { countWords } from "./word-cloud";
 import { WordCloud } from "./WordCloud";
 
@@ -56,6 +57,11 @@ const EXTRA_TEXTS = [
 const LONG_TEXT =
   "発表の最初に見せてくれたデモの動きがなめらかで、どうやって作ったのかとても気になりました";
 
+// stories の文章は、サーバーが取り出したあとの言葉として扱う
+function countSample(exclamations: readonly Exclamation[]) {
+  return countWords(exclamations, wholeTextWords(exclamations));
+}
+
 // 文章ごとに種類をずらして、言葉の色がばらけるようにする
 function sampleExclamations(texts: [string, number, ExclamationKindId?][]): Exclamation[] {
   return texts.flatMap(([text, count, kind], textIndex) =>
@@ -98,7 +104,7 @@ export const Empty: Story = { args: { words: [] } };
 
 export const Few: Story = {
   args: {
-    words: countWords(
+    words: countSample(
       sampleExclamations([
         ["おじかわいい", 12, "wa"],
         ["完成度高い", 5, "naruhodo"],
@@ -113,15 +119,15 @@ export const Few: Story = {
 // 発表の始めのように、どの言葉も1件のとき
 export const AllSameCount: Story = {
   args: {
-    words: countWords(sampleExclamations(SAMPLE_TEXTS.slice(0, 12).map(([text]) => [text, 1]))),
+    words: countSample(sampleExclamations(SAMPLE_TEXTS.slice(0, 12).map(([text]) => [text, 1]))),
   },
 };
 
-export const Many: Story = { args: { words: countWords(sampleExclamations(SAMPLE_TEXTS)) } };
+export const Many: Story = { args: { words: countSample(sampleExclamations(SAMPLE_TEXTS)) } };
 
 export const LongText: Story = {
   args: {
-    words: countWords(
+    words: countSample(
       sampleExclamations([
         [LONG_TEXT, 8],
         ["すごい", 6],
@@ -171,7 +177,7 @@ function LiveWordCloud({ nextText }: { nextText: (arrived: number) => string }) 
     return () => clearInterval(timer);
   }, [running, nextText]);
 
-  const words = countWords(exclamations);
+  const words = countSample(exclamations);
 
   return (
     <div className="flex flex-col gap-2">

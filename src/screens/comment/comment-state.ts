@@ -24,6 +24,7 @@ export function currentSlideAfter(previous: number | null, message: ServerMessag
     case "current_slide_changed":
       return message.currentSlide ?? previous;
     case "exclamation_added":
+    case "exclamation_words_added":
     case "timer_changed":
     case "slides_changed":
       return previous;

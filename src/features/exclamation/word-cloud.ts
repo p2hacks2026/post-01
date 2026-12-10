@@ -1,11 +1,12 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { scaleLinear } from "d3-scale";
 
-// 「みんなの注目！」のワードクラウドに出す言葉。範囲と色は #138、数え方は #176 で決めた
+// 「みんなの注目！」のワードクラウドに出す言葉。範囲と色は #138、数え方は #191 で決めた
 export type CloudWord = {
-  // 同じ言葉のうち、最初に届いた語。全角と半角は揃えてあり、英字の大文字と小文字は届いたまま
+  // サーバーが「！」の文章から取り出して保存した言葉の表記。発表の中で重ならない
   text: string;
+  // その言葉を含むコメントの件数
   count: number;
   // 言葉に付いた種類のうち一番多い種類。同数なら新しく届いた種類
   kind: ExclamationKindId;
@@ -20,20 +21,12 @@ type Tally = {
   kinds: Map<ExclamationKindId, { count: number; lastOrder: number }>;
 };
 
-// 全角空白・全角ASCII・半角カナと句読点の幅を揃える。濁点・半濁点はカタカナと一緒に変換する。
-const WIDTH_VARIANTS = /[\u3099-\u309aァ-ヺ\u3000\uff01-\uff5e\uff61-\uff9f]+/gu;
-
-function unifyWidth(text: string): string {
-  return text.replace(WIDTH_VARIANTS, (part) => part.normalize("NFKC"));
-}
-
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-
-// 文章を語に分ける。記号と空白、1文字の語は返さない
-function splitWords(text: string): string[] {
-  return [...segmenter.segment(unifyWidth(text))]
-    .filter(({ segment, isWordLike }) => isWordLike && [...segment].length > 1)
-    .map(({ segment }) => segment);
+// 一覧で取った言葉と WebSocket で届いた言葉には、同じ「！」のものが入ることがある
+export function addExclamationWords(
+  current: readonly ExclamationWords[],
+  incoming: readonly ExclamationWords[],
+): ExclamationWords[] {
+  return [...new Map([...current, ...incoming].map((item) => [item.exclamationId, item])).values()];
 }
 
 function topKind(kinds: Tally["kinds"]): ExclamationKindId {
@@ -53,19 +46,24 @@ function colorOf(kind: ExclamationKindId): string {
   return found.color;
 }
 
-// 発表のすべての「！」を数える。スライドでは絞らない
-export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
+// 発表のすべての「！」を、保存した言葉で数える。スライドでは絞らない。
+// 1つのコメントに同じ言葉が何度あっても1件と数える。言葉をまだ取り出していない「！」は数えない
+export function countWords(
+  exclamations: readonly Exclamation[],
+  exclamationWords: readonly ExclamationWords[],
+): CloudWord[] {
+  const wordsOf = new Map(exclamationWords.map((item) => [item.exclamationId, item.words]));
   // 届いた順に並べる。sort は安定なので、時刻が同じなら配列の順を保つ
   const arrived = exclamations.toSorted((a, b) => a.sentAt - b.sentAt);
   const tallies = new Map<string, Tally>();
 
   arrived.forEach((exclamation, order) => {
-    for (const text of splitWords(exclamation.text ?? "")) {
-      const key = text.toLowerCase();
-      let tally = tallies.get(key);
+    const words = new Map((wordsOf.get(exclamation.id) ?? []).map((word) => [word.id, word]));
+    for (const { id, text } of words.values()) {
+      let tally = tallies.get(id);
       if (!tally) {
         tally = { text, count: 0, lastOrder: order, kinds: new Map() };
-        tallies.set(key, tally);
+        tallies.set(id, tally);
       }
       tally.count += 1;
       tally.lastOrder = order;

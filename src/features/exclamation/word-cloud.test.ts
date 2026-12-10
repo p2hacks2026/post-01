@@ -1,7 +1,8 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { describe, expect, test } from "vitest";
 import {
+  addExclamationWords,
   type CloudWord,
   countWords,
   fitWords,
@@ -10,116 +11,113 @@ import {
   sizeWords,
 } from "./word-cloud";
 
+// 届いた「！」と、サーバーがその文章から取り出した言葉。words が null の「！」は、まだ取り出していない
+type Sent = { exclamation: Exclamation; words: string[] | null };
+
 let nextId = 0;
-function exclamation(
-  text: string | null,
+function sent(
+  words: string[] | null,
   kind: ExclamationKindId = "wa",
   overrides: Partial<Exclamation> = {},
-): Exclamation {
+): Sent {
   nextId += 1;
   return {
-    id: String(nextId),
-    slideNumber: 1,
-    position: { x: 0.5, y: 0.5 },
-    kind,
-    text,
-    username: null,
-    sentAt: nextId,
-    ...overrides,
+    exclamation: {
+      id: String(nextId),
+      slideNumber: 1,
+      position: { x: 0.5, y: 0.5 },
+      kind,
+      text: words?.join(" ") ?? "取り出す前の文章",
+      username: null,
+      sentAt: nextId,
+      ...overrides,
+    },
+    words,
   };
+}
+
+// 言葉の ID は表記から作る。同じ表記の言葉は同じ言葉として保存されている
+function count(items: readonly Sent[]): CloudWord[] {
+  return countWords(
+    items.map((item) => item.exclamation),
+    items.flatMap(({ exclamation, words }) =>
+      words === null
+        ? []
+        : [
+            {
+              exclamationId: exclamation.id,
+              words: words.map((text) => ({ id: `id-${text}`, text })),
+            },
+          ],
+    ),
+  );
 }
 
 const colorOf = (id: ExclamationKindId) => EXCLAMATION_KINDS.find((kind) => kind.id === id)?.color;
 
 describe("countWords", () => {
   test("「！」がないとき空の配列を返す", () => {
-    expect(countWords([])).toEqual([]);
+    expect(countWords([], [])).toEqual([]);
   });
 
   test("文章のない「！」は数えない", () => {
-    expect(countWords([exclamation(null), exclamation("")])).toEqual([]);
+    expect(count([sent(null, "wa", { text: null })])).toEqual([]);
   });
 
-  test("空白だけの文章の「！」は数えない", () => {
-    expect(countWords([exclamation(" 　 ")])).toEqual([]);
+  test("言葉をまだ取り出していない「！」は数えない", () => {
+    const words = count([sent(["すごい"]), sent(null)]);
+    expect(words.map((word) => [word.text, word.count])).toEqual([["すごい", 1]]);
   });
 
-  test("文章を語に分け、同じ語を1つの言葉として数える", () => {
-    const words = countWords([exclamation("  すごい　発表"), exclamation("発表がすごい！")]);
+  test("言葉を含むコメントの件数で数え、1つのコメントから取り出した言葉はそれぞれ数える", () => {
+    const words = count([sent(["UIきれい", "重そう"]), sent(["重そう"])]);
     expect(words.map((word) => [word.text, word.count])).toEqual([
-      ["すごい", 2],
-      ["発表", 2],
+      ["重そう", 2],
+      ["UIきれい", 1],
     ]);
   });
 
-  test("1文字の語と記号は数えない", () => {
-    const words = countWords([exclamation("草！"), exclamation("AI が 草")]);
-    expect(words.map((word) => word.text)).toEqual(["AI"]);
-  });
-
-  test("ゼロ幅空白だけの文章の「！」は数えない", () => {
-    expect(countWords([exclamation("\u200b")])).toEqual([]);
-  });
-
-  test("全角と半角が違うだけの語を1つの言葉として数える", () => {
-    const words = countWords([
-      exclamation("ＡＩ　１２３！"),
-      exclamation("ai 123!"),
-      exclamation("ﾅﾙﾎﾄﾞ"),
-      exclamation("ナルホド"),
-      exclamation("ナルホトﾞ"),
-    ]);
+  test("1つのコメントに同じ言葉が2回あっても1件と数える", () => {
+    const words = count([sent(["いいね", "いいね"]), sent(["すごい"])]);
     expect(words.map((word) => [word.text, word.count])).toEqual([
-      ["ナルホド", 3],
-      ["AI", 2],
-      ["123", 2],
+      ["すごい", 1],
+      ["いいね", 1],
     ]);
   });
 
-  test("上付き数字を通常の数字に揃えない", () => {
-    const words = countWords([exclamation("10²"), exclamation("102")]);
-    expect(words.map((word) => [word.text, word.count])).toEqual([
-      ["102", 1],
-      ["10", 1],
-    ]);
+  test("1文字の言葉も数える", () => {
+    const words = count([sent(["草"]), sent(["草"])]);
+    expect(words.map((word) => [word.text, word.count])).toEqual([["草", 2]]);
   });
 
-  test("英字の大文字と小文字が違うだけの語を1つの言葉として数える", () => {
-    const words = countWords([exclamation("Good"), exclamation("GOOD"), exclamation("good")]);
-    expect(words).toHaveLength(1);
-    expect(words[0]?.count).toBe(3);
+  test("同じ ID の言葉を、文章が違うコメントでも1つの言葉として数える", () => {
+    const words = countWords(
+      [sent(["おじかわいい"]).exclamation, sent(["おじ可愛い"]).exclamation],
+      [
+        { exclamationId: String(nextId - 1), words: [{ id: "oji", text: "おじかわいい" }] },
+        { exclamationId: String(nextId), words: [{ id: "oji", text: "おじかわいい" }] },
+      ],
+    );
+    expect(words.map((word) => [word.text, word.count])).toEqual([["おじかわいい", 2]]);
   });
 
-  test("意味の近い言葉はまとめない", () => {
-    const words = countWords([exclamation("天才"), exclamation("秀才")]);
-    expect(words).toHaveLength(2);
-  });
-
-  test("言葉の表記は最初に届いた語の表記にする", () => {
-    const words = countWords([
-      exclamation(" Good ", "wa", { sentAt: 2 }),
-      exclamation("GOOD", "wa", { sentAt: 1 }),
-    ]);
-    expect(words[0]?.text).toBe("GOOD");
-  });
-
-  test("違うスライドに届いた同じ語を1つの言葉として数える", () => {
-    const words = countWords([
-      exclamation("すごい", "wa", { slideNumber: 1 }),
-      exclamation("すごい", "wa", { slideNumber: 3 }),
+  test("違うスライドに届いた同じ言葉を1つの言葉として数える", () => {
+    const words = count([
+      sent(["すごい"], "wa", { slideNumber: 1 }),
+      sent(["すごい"], "wa", { slideNumber: 3 }),
     ]);
     expect(words).toHaveLength(1);
     expect(words[0]?.count).toBe(2);
   });
 
   test("件数の多い順に並べる", () => {
-    const words = countWords([
-      exclamation("天才"),
-      exclamation("すごい"),
-      exclamation("すごい"),
-      exclamation("たしかに"),
-      exclamation("すごい"),
-      exclamation("たしかに"),
+    const words = count([
+      sent(["天才"]),
+      sent(["すごい"]),
+      sent(["すごい"]),
+      sent(["たしかに"]),
+      sent(["すごい"]),
+      sent(["たしかに"]),
     ]);
     expect(words.map((word) => [word.text, word.count])).toEqual([
       ["すごい", 3],
@@ -129,16 +127,16 @@ describe("countWords", () => {
   });
 
   test("件数が同じ言葉は、新しく届いた順に並べる", () => {
-    const words = countWords([exclamation("天才"), exclamation("すごい"), exclamation("たしかに")]);
+    const words = count([sent(["天才"]), sent(["すごい"]), sent(["たしかに"])]);
     expect(words.map((word) => word.text)).toEqual(["たしかに", "すごい", "天才"]);
   });
 
   test("件数が同じ言葉の新しさを、最初の「！」ではなく最後の「！」で比べる", () => {
-    const words = countWords([
-      exclamation("すごい"),
-      exclamation("たしかに"),
-      exclamation("たしかに"),
-      exclamation("すごい"),
+    const words = count([
+      sent(["すごい"]),
+      sent(["たしかに"]),
+      sent(["たしかに"]),
+      sent(["すごい"]),
     ]);
     expect(words.map((word) => [word.text, word.count])).toEqual([
       ["すごい", 2],
@@ -147,51 +145,57 @@ describe("countWords", () => {
   });
 
   test("件数が同じ言葉の新しさを、配列の順ではなく届いた時刻で比べる", () => {
-    const words = countWords([
-      exclamation("すごい", "wa", { sentAt: 2 }),
-      exclamation("たしかに", "wa", { sentAt: 1 }),
+    const words = count([
+      sent(["すごい"], "wa", { sentAt: 2 }),
+      sent(["たしかに"], "wa", { sentAt: 1 }),
     ]);
     expect(words.map((word) => word.text)).toEqual(["すごい", "たしかに"]);
   });
 
-  test("どれも違う語が30件を超えて届いたとき、新しい30件が出す言葉に入る", () => {
-    const words = countWords(
-      Array.from({ length: MAX_CLOUD_WORDS + 10 }, (_, i) => exclamation(`word${i}`)),
-    );
+  test("どれも違う言葉が30件を超えて届いたとき、新しい30件が出す言葉に入る", () => {
+    const words = count(Array.from({ length: MAX_CLOUD_WORDS + 10 }, (_, i) => sent([`word${i}`])));
     const shown = sizeWords(words).map((word) => word.text);
     expect(shown[0]).toBe("word39");
     expect(shown.at(-1)).toBe("word10");
   });
 
   test("言葉の色を、付いた種類のうち一番多い種類の定義の色にする", () => {
-    const words = countWords([
-      exclamation("すごい", "naruhodo"),
-      exclamation("すごい", "wa"),
-      exclamation("すごい", "naruhodo"),
+    const words = count([
+      sent(["すごい"], "naruhodo"),
+      sent(["すごい"], "wa"),
+      sent(["すごい"], "naruhodo"),
     ]);
     expect(words[0]?.kind).toBe("naruhodo");
     expect(words[0]?.color).toBe(colorOf("naruhodo"));
   });
 
   test("一番多い種類が同数のとき、新しく届いた種類の色にする", () => {
-    const words = countWords([
-      exclamation("すごい", "naichau", { sentAt: 1 }),
-      exclamation("すごい", "atsui", { sentAt: 2 }),
-      exclamation("すごい", "naichau", { sentAt: 3 }),
-      exclamation("すごい", "atsui", { sentAt: 4 }),
+    const words = count([
+      sent(["すごい"], "naichau", { sentAt: 1 }),
+      sent(["すごい"], "atsui", { sentAt: 2 }),
+      sent(["すごい"], "naichau", { sentAt: 3 }),
+      sent(["すごい"], "atsui", { sentAt: 4 }),
     ]);
     expect(words[0]?.kind).toBe("atsui");
     expect(words[0]?.color).toBe(colorOf("atsui"));
   });
 
   test("同数のときの新しさを、配列の順ではなく届いた時刻で比べる", () => {
-    const words = countWords([
-      exclamation("すごい", "atsui", { sentAt: 4 }),
-      exclamation("すごい", "naichau", { sentAt: 3 }),
-      exclamation("すごい", "atsui", { sentAt: 1 }),
-      exclamation("すごい", "naichau", { sentAt: 2 }),
+    const words = count([
+      sent(["すごい"], "atsui", { sentAt: 4 }),
+      sent(["すごい"], "naichau", { sentAt: 3 }),
+      sent(["すごい"], "atsui", { sentAt: 1 }),
+      sent(["すごい"], "naichau", { sentAt: 2 }),
     ]);
     expect(words[0]?.kind).toBe("atsui");
+  });
+});
+
+describe("addExclamationWords", () => {
+  test("一覧と WebSocket の両方で届いた「！」の言葉を1つにする", () => {
+    const first: ExclamationWords = { exclamationId: "a", words: [{ id: "w1", text: "すごい" }] };
+    const second: ExclamationWords = { exclamationId: "b", words: [{ id: "w2", text: "草" }] };
+    expect(addExclamationWords([first], [first, second])).toEqual([first, second]);
   });
 });
 

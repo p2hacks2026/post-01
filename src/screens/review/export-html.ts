@@ -1,3 +1,4 @@
+import type { ExclamationWords } from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICON_DATA_URLS } from "../../features/exclamation/kind-icon-data-urls";
 import { countWords, sizeWords } from "../../features/exclamation/word-cloud";
@@ -10,7 +11,10 @@ import type { ReviewScreenProps } from "./ReviewScreen";
 export type HtmlExportSource = Pick<
   ReviewScreenProps,
   "presentationName" | "presenterName" | "startedAt" | "endedAt" | "slides" | "timeOrigin"
->;
+> & {
+  // サーバーが「！」の文章から取り出して保存した言葉
+  exclamationWords: readonly ExclamationWords[];
+};
 
 // 振り返り画面が取ってある発表と「！」から HTML ファイルを作り、ダウンロードさせる
 export async function exportHtml(source: HtmlExportSource): Promise<void> {
@@ -26,7 +30,12 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
       })),
     });
   }
-  const words = sizeWords(countWords(source.slides.flatMap((slide) => slide.exclamations)));
+  const words = sizeWords(
+    countWords(
+      source.slides.flatMap((slide) => slide.exclamations),
+      source.exclamationWords,
+    ),
+  );
   const html = buildHtmlExport({
     title: source.presentationName,
     presentationName: source.presentationName,

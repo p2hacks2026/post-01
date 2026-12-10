@@ -1,10 +1,10 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import { joinPath, screenPath } from "@shared/paths";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
-import { countWords } from "../../features/exclamation/word-cloud";
+import { addExclamationWords, countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
@@ -55,6 +55,8 @@ function ConnectedPresenterTool({
 
   const [currentSlide, setCurrentSlide] = useState(presentation.currentSlide ?? 1);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
+  // サーバーが「！」の文章から取り出した言葉。「！」より少し遅れて届く
+  const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -72,6 +74,7 @@ function ConnectedPresenterTool({
     if (res.status !== 200) throw new Error(`GET exclamations failed: ${res.status}`);
     const list = await res.json();
     setExclamations((current) => addExclamations(current, list.exclamations));
+    setExclamationWords((current) => addExclamationWords(current, list.exclamationWords));
   }
 
   const status = usePresentationConnection(
@@ -92,6 +95,13 @@ function ConnectedPresenterTool({
           case "exclamation_added":
             setExclamations((current) => addExclamations(current, [message.exclamation]));
             break;
+          case "exclamation_words_added": {
+            const { exclamationId, words } = message;
+            setExclamationWords((current) =>
+              addExclamationWords(current, [{ exclamationId, words }]),
+            );
+            break;
+          }
           case "timer_changed":
             timerSync.receive({ timerStartedAt: message.timerStartedAt });
             break;
@@ -110,9 +120,12 @@ function ConnectedPresenterTool({
   }, [failure]);
 
   const now = useNow(timer?.timerStartedAt ?? null);
-  // 経過時間で毎秒描き直すので、「！」が届いたときだけ数え直し、ワードクラウドの配置を決め直させない。
+  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置を決め直させない。
   // TODO: 0件のときの見た目は Figma にないので、ワードクラウドは仮に見出しだけを出している。
-  const cloudWords = useMemo(() => countWords(exclamations), [exclamations]);
+  const cloudWords = useMemo(
+    () => countWords(exclamations, exclamationWords),
+    [exclamations, exclamationWords],
+  );
 
   // 画面は WebSocket のメッセージで変わるので、応答は失敗を出すことにだけ使う
   async function operate(failureMessage: string, send: () => Promise<{ status: number }>) {
