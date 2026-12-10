@@ -12,15 +12,23 @@ import { useScreenPresentation } from "./useScreenPresentation";
 export function ProjectionScreenContainer({ joinCode }: { joinCode: string }) {
   const lookup = useScreenPresentation(joinCode);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
-  return <ConnectedProjection joinCode={joinCode} presentation={lookup.presentation} />;
+  return (
+    <ConnectedProjection
+      joinCode={joinCode}
+      presentation={lookup.presentation}
+      reloadPresentation={lookup.reload}
+    />
+  );
 }
 
 function ConnectedProjection({
   joinCode,
   presentation,
+  reloadPresentation,
 }: {
   joinCode: string;
   presentation: ScreenPresentation;
+  reloadPresentation: () => void;
 }) {
   const [projection, setProjection] = useState<ProjectionState>({
     state: presentation.state,
@@ -31,8 +39,13 @@ function ConnectedProjection({
   const status = usePresentationConnection(
     { kind: "screen", joinCode },
     {
-      onOpen: () => {}, // 再接続中に届いた「！」は取り直さない。状態とページは snapshot で追いつく。
+      // 再接続中に届いた「！」は取り直さない。状態とページは snapshot で追いつく。
+      // snapshot では PDF を入れ直したことが分からないので、発表は引き直す
+      onOpen: (isReconnect) => {
+        if (isReconnect) reloadPresentation();
+      },
       onMessage: (message) => {
+        if (message.type === "slides_changed") reloadPresentation();
         const receivedAt = performance.now();
         setProjection((previous) => updateProjection(previous, message, receivedAt));
       },
