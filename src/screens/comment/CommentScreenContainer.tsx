@@ -1,6 +1,6 @@
 import type { Exclamation, ExclamationList, NewExclamation } from "@shared/exclamation";
 import type { AudiencePresentation } from "@shared/presentation";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
@@ -59,16 +59,24 @@ function ConnectedComment({
   const [heldSlide, setHeldSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
 
-  async function addListedExclamations() {
-    const list = await loadExclamations(joinCode);
-    if (list === null) return;
-    setExclamations((current) => addExclamations(current, list.exclamations));
-  }
+  const addListedExclamations = useCallback(
+    () =>
+      loadExclamations(joinCode).then((list) => {
+        if (list === null) return;
+        setExclamations((current) => addExclamations(current, list.exclamations));
+      }),
+    [joinCode],
+  );
+
+  // WebSocket の接続を待たずに出せるよう、開いたらすぐ取る
+  useEffect(() => {
+    addListedExclamations().catch(() => {});
+  }, [addListedExclamations]);
 
   const status = usePresentationConnection(
     { kind: "join", joinCode },
     {
-      // 先に取ると、取ってからつなぐまでの間に届いた「！」を落とすので、つないでから取る
+      // 取ってからつなぐまでの間に届いた「！」を落とさないよう、つないだあとにも取り直す
       // 取れなかったときは何も出さず、次につなぎ直したときに取り直す
       // snapshot では PDF を入れ直したことが分からないので、つなぎ直したら発表を引き直す
       onOpen: (isReconnect) => {

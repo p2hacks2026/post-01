@@ -170,7 +170,7 @@ export const ManyExclamations: Story = {
       kind: EXCLAMATION_KINDS[i % EXCLAMATION_KINDS.length]!.id,
       username: i % 3 === 0 ? null : "聴取者",
       presentationTime: i < 13 ? `0:${String(12 - i).padStart(2, "0")}` : "開始前",
-      text: i % 4 === 1 ? null : `スライドを見て届いたコメント ${24 - i}`,
+      text: `スライドを見て届いたコメント ${24 - i}`,
     })),
   },
 };
