@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { fn } from "storybook/test";
 import { ProjectionScreen } from "./ProjectionScreen";
 import landscapeSlide from "./landscape-slide.webp";
 import portraitSlide from "./portrait-slide.webp";
@@ -6,6 +7,7 @@ import portraitSlide from "./portrait-slide.webp";
 const meta = {
   component: ProjectionScreen,
   parameters: { layout: "fullscreen" },
+  args: { onSlideKey: fn() },
 } satisfies Meta<typeof ProjectionScreen>;
 
 export default meta;

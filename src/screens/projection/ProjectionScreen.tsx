@@ -2,6 +2,7 @@ import type { Exclamation } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useEffectEvent, useState } from "react";
 import { COMMENT_MARKER_WIDTH, CommentMarker } from "../../components/CommentMarker";
+import { type SlideDirection, slideDirectionOf } from "../../features/display-window/slide-keys";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import { JoinInvitation } from "./JoinInvitation";
 import { DISPLAY_DURATION_MS } from "./projection-state";
@@ -21,9 +22,21 @@ function enterFullscreen() {
   });
 }
 
-export function ProjectionScreen(props: ProjectionScreenProps) {
+export function ProjectionScreen({
+  onSlideKey,
+  ...props
+}: ProjectionScreenProps & { onSlideKey: (direction: SlideDirection) => void }) {
+  const sendSlideKey = useEffectEvent(onSlideKey);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      const direction = slideDirectionOf(event);
+      if (direction !== null) {
+        sendSlideKey(direction);
+        // Space によるボタンの作動と、埋め込み先のスライド操作を防ぐ
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
       switch (event.key.toLowerCase()) {
         case "f":
@@ -32,11 +45,6 @@ export function ProjectionScreen(props: ProjectionScreenProps) {
         case "escape":
           if (!document.fullscreenElement) return;
           void document.exitFullscreen();
-          break;
-        case " ":
-        case "arrowleft":
-        case "arrowright":
-          // Space によるボタンの作動と、埋め込み先のスライド操作を防ぐ。
           break;
         default:
           return;

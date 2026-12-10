@@ -12,14 +12,13 @@ export function addExclamations(
 
 export function recentExclamations(
   exclamations: readonly Exclamation[],
-  currentSlide: number,
   timeOrigin: number | null,
 ): RecentExclamation[] {
   return exclamations
-    .filter((item) => item.slideNumber === currentSlide)
-    .sort((a, b) => b.sentAt - a.sentAt)
-    .map(({ id, kind, text, username, sentAt }) => ({
+    .toSorted((a, b) => b.sentAt - a.sentAt)
+    .map(({ id, slideNumber, kind, text, username, sentAt }) => ({
       id,
+      slideNumber,
       kind,
       text,
       username,
