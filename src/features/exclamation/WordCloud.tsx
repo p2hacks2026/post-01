@@ -59,7 +59,11 @@ export function WordCloud({ words }: { words: readonly CloudWord[] }) {
     const run = () => {
       if (cancelled) return;
       const previous = new Map(shown.current.map((p) => [p.word.text, p]));
-      throttle.current?.push(fitWords(words, (sized) => layoutWords(sized, area, previous)));
+      throttle.current?.push(
+        fitWords(words, (sized, truncateToFit) =>
+          layoutWords(sized, area, previous, truncateToFit),
+        ),
+      );
     };
     // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
     const text =

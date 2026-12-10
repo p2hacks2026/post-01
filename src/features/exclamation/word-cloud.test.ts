@@ -9,6 +9,7 @@ import {
   MAX_CLOUD_WORDS,
   type SizedWord,
   sizeWords,
+  truncate,
 } from "./word-cloud";
 
 // 届いた「！」と、サーバーがその文章から取り出した言葉。words が null の「！」は、まだ取り出していない
@@ -300,6 +301,45 @@ describe("fitWords", () => {
     const same = [word("あたらしい", 1), word("まんなか", 1), word("ふるい", 1)];
     const placed = fit(same, 300);
     expect(placed.map((w) => w.text)).toEqual(["あたらしい", "まんなか"]);
+  });
+
+  // 文字の大きさ × 文字数を1行の幅とし、width を超える言葉は、切ってよいときだけ収まる文字数で切って置く
+  function placeInLine(width: number, calls: boolean[] = []) {
+    return (sized: readonly SizedWord[], truncateToFit: boolean) => {
+      calls.push(truncateToFit);
+      return sized.flatMap((sizedWord) => {
+        const length = Math.floor(width / sizedWord.fontSize);
+        if ([...sizedWord.label].length <= length) return [{ word: sizedWord }];
+        return truncateToFit
+          ? [{ word: { ...sizedWord, label: truncate(sizedWord.text, length) } }]
+          : [];
+      });
+    };
+  }
+
+  test("幅に収まらない言葉があるときは、省略記号で切らずに全体を小さくして置く", () => {
+    const long = [word("数理モデリング", 8), word("すごい", 1), word("草", 1)];
+    const calls: boolean[] = [];
+
+    const placed = fitWords(long, placeInLine(440, calls)).map((p) => p.word);
+
+    expect(placed.map((w) => w.label)).toEqual(["数理モデリング", "すごい", "草"]);
+    expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(long, 60).map((w) => w.fontSize));
+    expect(calls).toEqual([false, false]);
+  });
+
+  test("一番大きい文字を40pxにしても幅に収まらない言葉だけを、省略記号で切る", () => {
+    const longText = "あ".repeat(12);
+    const long = [word(longText, 8), word("すごい", 1)];
+    const calls: boolean[] = [];
+
+    const placed = fitWords(long, placeInLine(440, calls)).map((p) => p.word);
+
+    expect(placed.map((w) => [w.label, w.fontSize])).toEqual([
+      [`${"あ".repeat(10)}…`, 40],
+      ["すごい", 20],
+    ]);
+    expect(calls).toEqual([false, false, false, false, false, false, true]);
   });
 
   test("件数の多い言葉を、件数の少ない言葉より小さくしない", () => {

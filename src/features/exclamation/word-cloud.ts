@@ -129,18 +129,20 @@ const MIN_SHRUNK_MAX_FONT_SIZE_PX = MIN_FONT_SIZE_PX * 2;
 
 // カードに入る大きさで言葉を置く。words は countWords が返す並び。
 // place は渡された順に言葉を置き、置けない言葉は飛ばして、置けた言葉を返す。
+// truncateToFit が false のとき、place は1行でカードの幅に収まらない言葉を置けない言葉として扱う。
 // 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ 40px まで小さくし、全部の言葉を同じ割合で縮める。
+// 40px のときだけ truncateToFit を true にし、幅に収まらない言葉は省略記号で切って置かせる。
 // それでも入りきらないときは、40px で置けた言葉だけを残し、残った言葉で大きさを決め直す。
 // どちらの場合も大きさは件数で決まるので、件数の多い言葉が少ない言葉より小さくなることはない。
 export function fitWords<P extends { word: CloudWord }>(
   words: readonly CloudWord[],
-  place: (sized: readonly SizedWord[]) => P[],
+  place: (sized: readonly SizedWord[], truncateToFit: boolean) => P[],
 ): P[] {
   let shown: readonly CloudWord[] = words.slice(0, MAX_CLOUD_WORDS);
   for (;;) {
     let placed: P[] = [];
     for (let max = MAX_FONT_SIZE_PX; max >= MIN_SHRUNK_MAX_FONT_SIZE_PX; max -= SHRINK_STEP_PX) {
-      placed = place(sizeWords(shown, max));
+      placed = place(sizeWords(shown, max), max - SHRINK_STEP_PX < MIN_SHRUNK_MAX_FONT_SIZE_PX);
       if (placed.length === shown.length) return placed;
     }
     shown = placed.map((p) => p.word);

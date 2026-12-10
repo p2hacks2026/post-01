@@ -139,6 +139,19 @@ export const LongText: Story = {
   },
 };
 
+// 長い言葉が1つだけ大きいとき。省略記号で切らずに、全体を小さくしてカードの幅に収める
+export const LongWordOnTop: Story = {
+  args: {
+    words: countSample(
+      sampleExclamations([
+        ["数理モデリング", 8, "naruhodo"],
+        ["すごい", 1, "wa"],
+        ["草", 1, "omoshiroi"],
+      ]),
+    ),
+  },
+};
+
 const LIVE_TEXTS = [...SAMPLE_TEXTS.map(([text]) => text), ...EXTRA_TEXTS];
 
 // 並びの前の文章ほど選ばれやすくする。後ろの文章もときどき届き、30語の入れ替わりが起きる
