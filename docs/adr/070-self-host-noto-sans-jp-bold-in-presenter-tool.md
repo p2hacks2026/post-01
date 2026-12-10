@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[077-use-noto-sans-jp-bold-in-presenter-tool-and-word-clouds.md](077-use-noto-sans-jp-bold-in-presenter-tool-and-word-clouds.md) を参照）
+置き換え済み（[078-use-noto-sans-jp-bold-in-presenter-tool-and-word-clouds.md](078-use-noto-sans-jp-bold-in-presenter-tool-and-word-clouds.md) を参照）
 
 ## 背景
 
