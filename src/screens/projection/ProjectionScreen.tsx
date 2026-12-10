@@ -31,7 +31,7 @@ export function ProjectionScreen({
       const direction = slideDirectionOf(event);
       if (direction !== null) {
         sendSlideKey(direction);
-        // Space によるボタンの作動と、埋め込み先のスライド操作を防ぐ。
+        // Space によるボタンの作動と、埋め込み先のスライド操作を防ぐ
         event.preventDefault();
         event.stopPropagation();
         return;

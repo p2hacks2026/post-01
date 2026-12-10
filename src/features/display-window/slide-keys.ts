@@ -21,7 +21,6 @@ export function slideDirectionOf(
   }
 }
 
-// 表示用 URL の参加コードは、小文字やハイフン入りで打たれていることがある
 function channelName(joinCode: string) {
   return `post-slide-keys:${normalizeJoinCode(joinCode) ?? joinCode}`;
 }

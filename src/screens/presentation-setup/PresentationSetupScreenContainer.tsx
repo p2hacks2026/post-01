@@ -147,7 +147,6 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
 
   async function start() {
     if (starting) return;
-    // ブラウザは押した直後でないと別のウィンドウを開かせないので、開始の API を待つ前に開く
     openDisplay();
     setStarting(true);
     setStartFailed(false);

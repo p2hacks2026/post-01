@@ -138,7 +138,6 @@ function ConnectedPresenterTool({
     );
   }
 
-  // 発表画面のウィンドウで押したキーでも、この画面のキーと同じように切り替える
   useSlideKeyListener(presentation.joinCode, (direction) => {
     void switchSlide(direction);
   });

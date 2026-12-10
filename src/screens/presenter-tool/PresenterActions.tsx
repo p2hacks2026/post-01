@@ -54,7 +54,7 @@ export function PresenterActions({
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Positioner side="top" align="end" sideOffset={8}>
-              {/* TODO: メニューのアニメーションはデザイン確定後に加える。 */}
+              {/* TODO(#179): メニューのアニメーションはデザイン確定後に加える */}
               <Menu.Popup
                 aria-label="発表メニュー"
                 className="flex flex-col gap-2 rounded-[11px] border border-dark-border bg-dark-surface p-1.5 antialiased outline-none"
