@@ -18,7 +18,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 画像がそろう前の発表
 
-発表を作ってから、全ページの画像を保存して完了を送るまでの発表は、画像の保存（`PUT …/slides/:slideNumber/images`）と完了（`POST …/slides/complete`）のルートからだけ引ける。ほかのルートでは、発表が見つからないものとして扱う（[079](adr/079-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）。
+発表を作ってから、全ページの画像を保存して完了を送るまでの発表は、画像の保存（`PUT …/slides/:slideNumber/images`）と完了（`POST …/slides/complete`）のルートからだけ引ける。ほかのルートでは、発表が見つからないものとして扱う（[081](adr/081-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）。
 
 画面が PDF を取り込む流れは次のとおりである。
 
@@ -28,7 +28,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### PDF の入れ直し
 
-準備中の発表の PDF を入れ直す流れは次のとおりである（[080](adr/080-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。
+準備中の発表の PDF を入れ直す流れは次のとおりである（[082](adr/082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。
 
 1. `PUT …/pdf` で PDF を送る。204が返る
 2. ページごとに `PUT …/slides/:slideNumber/images` で、新しい PDF の画像を送る
@@ -95,8 +95,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 発表中の発表への開始と、終了した発表への終了も、409と `invalid_state` を返す。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる（[062](adr/062-reject-repeated-start-and-end-with-invalid-state.md)）
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、発表名と発表者名の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
-- PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[081](adr/081-keep-presentation-and-presenter-names-in-presentations.md)）
-- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[081](adr/081-keep-presentation-and-presenter-names-in-presentations.md)）
+- PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[083](adr/083-keep-presentation-and-presenter-names-in-presentations.md)）
+- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[083](adr/083-keep-presentation-and-presenter-names-in-presentations.md)）
 - 画像の保存を受け付けるのは、画像がそろう前の発表と、PDF を入れ直している発表だけである。ほかの発表には409と `invalid_state` を返す。入れ直している発表では、スライド番号を新しいページ数で確かめる
 - 画像は1枚につき5MBまでで、値は `shared/limits.ts` の `SLIDE_IMAGE_MAX_BYTES` にある。本文を読む前に、`Content-Length` が2枚分の上限とフォームの区切りの分を超えていないかを確かめる。`Content-Length` がないときと0のときは、400と `invalid_input` を返す
 - 画像は `File.type` が `image/webp` で、先頭の4バイトが `RIFF`、8バイト目からの4バイトが `WEBP` のものだけを受け付ける
@@ -137,7 +137,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `GET /api/slide-images/:joinCode/:slidesVersion/:slideNumber/:file` | スライドの画像を返す | なし | 200、`Content-Type` は `image/webp`、`Cache-Control` は `private, max-age=31536000, immutable` | 404 `slide_image_not_found`、`Cache-Control` は `no-store` |
 
 - 画面は発表を引いたときの応答に入っている URL をそのまま使う。画面で URL を組み立てない（[040](adr/040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）
-- `:slidesVersion` は PDF を取り込むたびに替わるバージョンの文字列である。PDF を入れ直すと、画像の URL が替わる（[078](adr/078-put-slides-version-in-r2-keys-and-image-urls.md)）
+- `:slidesVersion` は PDF を取り込むたびに替わるバージョンの文字列である。PDF を入れ直すと、画像の URL が替わる（[080](adr/080-put-slides-version-in-r2-keys-and-image-urls.md)）
 - `:file` は `thumbnail.webp` か `image.webp` である。R2 のキーとの対応は [データの置き場所と構造](data.md) の「R2」にある
 - 元の PDF を返すルートはない（[034](adr/034-deliver-slides-as-per-page-webp-images.md)）
 
@@ -259,7 +259,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_added` は3種類すべての接続に送る。送った本人の画面にも、応答と同じ ID の「！」が届く。
 
-`slides_changed` は3種類すべての接続に送る。受け取った画面は、発表を引くルートを呼び直して新しい画像の URL を得る。いまは、受け取って引き直す画面はない（[080](adr/080-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。
+`slides_changed` は3種類すべての接続に送る。受け取った画面は、発表を引くルートを呼び直して新しい画像の URL を得る。いまは、受け取って引き直す画面はない（[082](adr/082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。
 
 いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、経過時間を始めたときと0:00に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
 

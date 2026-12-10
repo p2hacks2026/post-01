@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[079-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md](079-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md) を参照）
+置き換え済み（[081-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md](081-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md) を参照）
 
 ## 背景
 

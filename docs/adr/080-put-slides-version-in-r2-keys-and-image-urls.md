@@ -18,7 +18,7 @@ PDF を入れ直すルートを実装するので、この方法を決める必�
 - 画像の URL は PDF を取り込むたびに変わるようにする。応答にはブラウザーに長い期間キャッシュさせる `Cache-Control` を付ける（[036](036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)）
 - 画像の URL は発表を引いたときの応答に入れて画面に渡す。画面は URL を組み立てない（[040](040-split-api-routes-by-url-kind-and-pass-presenter-token-in-path.md)）
 - 参加リンクの文字列は参加リンクと表示用 URL に含まれる。一度発行した文字列はほかの発表に割り当てない（[039](039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
-- PDF を入れ直している間は、前のスライドで発表を開けるままにする（[080](080-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。前の画像と新しい画像が同時に R2 にある
+- PDF を入れ直している間は、前のスライドで発表を開けるままにする（[082](082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。前の画像と新しい画像が同時に R2 にある
 
 ## 決めたこと
 
@@ -44,8 +44,8 @@ R2 のキーと、画像の URL のパスを次のようにする。
 
 - PDF を入れ直すたびにバージョンが変われば、画像の URL も変わる。長い期間キャッシュさせても、入れ直したあとに前の画像が出ることはないと判断した（[036](036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)）
 - 入れ直して完了すると、発表を引く3つのルートが、前と違うバージョンの URL を返した。その URL の画像は、`Cache-Control: private, max-age=31536000, immutable` で返った。テストと、手元の開発サーバーで確かめた
-- 入れ直している間は、前の画像を残しておく必要がある（[080](080-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。バージョンごとにキーが分かれるので、新しい画像を置いても前の画像を上書きしない
-- 画像がそろったかは、キーが R2 にあるかで確かめる（[079](079-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）。バージョンごとにキーが分かれるので、前のバージョンの画像を数えずに済む。前のバージョンの画像が全ページそろっていても、新しいバージョンの画像が足りなければ、完了が409を返した。テストで確かめた
+- 入れ直している間は、前の画像を残しておく必要がある（[082](082-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。バージョンごとにキーが分かれるので、新しい画像を置いても前の画像を上書きしない
+- 画像がそろったかは、キーが R2 にあるかで確かめる（[081](081-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）。バージョンごとにキーが分かれるので、前のバージョンの画像を数えずに済む。前のバージョンの画像が全ページそろっていても、新しいバージョンの画像が足りなければ、完了が409を返した。テストで確かめた
 - PDF のキーにも同じバージョンを入れると、D1 の行が指すバージョンの PDF が R2 に残る。入れ直しを途中でやめても、今のバージョンの PDF は上書きされない
 
 ### バージョンを乱数にする
