@@ -8,7 +8,7 @@
 
 [078-skip-words-that-do-not-fit-in-word-cloud.md](078-skip-words-that-do-not-fit-in-word-cloud.md) では、1行でカードの幅に収まらない言葉を、置くときにすぐ省略記号で切っていた。全部の言葉を小さくして置き直すのは、言葉どうしが重なって置けないときだけだった。
 
-[091-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](091-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) で、コメントから原文のまとまりのまま言葉を取り出すことにしたので、言葉が長くなる。#195 の Preview で、発表者ツール画面に「数理モデリ…」と切れた言葉が出た。カードには3語しかなく、縦は大きく空いていた。一番大きい 64px では幅に収まらないが、少し小さくすれば収まる長さだった。
+[092-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](092-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) で、コメントから原文のまとまりのまま言葉を取り出すことにしたので、言葉が長くなる。#195 の Preview で、発表者ツール画面に「数理モデリ…」と切れた言葉が出た。カードには3語しかなく、縦は大きく空いていた。一番大きい 64px では幅に収まらないが、少し小さくすれば収まる長さだった。
 
 ## 決めたこと
 
