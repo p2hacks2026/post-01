@@ -45,7 +45,7 @@ function fittedSprite(layout: CloudLayout, word: SizedWord, width: number) {
 
 // 言葉の位置を d3-cloud で決める。words の順に、中心から渦巻き状に重ならない場所を探す。
 // 前回も出ていた言葉は前回の位置から探すので、空いていれば同じ位置に残る。
-// 置けない言葉が出たらそこで止め、置けた言葉を返す。大きさを変えて置き直すのは fitWords が行う。
+// 置けない言葉は飛ばし、置けた言葉を返す。大きさを変えて置き直すのは fitWords が行う。
 export function layoutWords(
   words: readonly SizedWord[],
   size: readonly [number, number],
@@ -56,7 +56,7 @@ export function layoutWords(
   for (const word of words) {
     const sprite = fittedSprite(layout, word, size[0]);
     const result = sprite && layout.place(sprite, previous.get(word.text) ?? CENTER);
-    if (!result) break;
+    if (!result) continue;
     placed.push({ word, label: result.text, x: result.x, y: result.y, fontSize: result.size });
   }
   return placed;
