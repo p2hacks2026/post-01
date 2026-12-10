@@ -1,10 +1,11 @@
-import type { Exclamation, NewExclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationList, NewExclamation } from "@shared/exclamation";
 import type { AudiencePresentation } from "@shared/presentation";
 import { useState } from "react";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
+import { useAudiencePresentation } from "../presentation-switch/useAudiencePresentation";
 import { usePresentationLookup } from "../presentation-switch/usePresentationLookup";
 import {
   addExclamations,
@@ -16,25 +17,29 @@ import { CommentScreen } from "./CommentScreen";
 
 const join = client.api.join[":joinCode"];
 
-async function loadPresentation(joinCode: string): Promise<AudiencePresentation | null> {
-  const res = await join.$get({ param: { joinCode } });
+async function loadExclamations(joinCode: string): Promise<ExclamationList | null> {
+  const res = await join.exclamations.$get({ param: { joinCode } });
   if (res.status === 404) return null;
-  if (res.status !== 200) throw new Error(`GET join failed: ${res.status}`);
+  if (res.status !== 200) throw new Error(`GET exclamations failed: ${res.status}`);
   return res.json();
 }
 
-export function CommentScreenContainer({
-  joinCode,
-  username,
-}: {
-  joinCode: string;
-  username: string;
-}) {
-  // 切り替える部分が引いた発表は準備中のときのものかもしれないので、現在のスライドを引き直す
-  const lookup = usePresentationLookup(joinCode, loadPresentation);
+type CommentScreenContainerProps =
+  | { view: "presenting"; joinCode: string; username: string }
+  | { view: "read-only"; joinCode: string };
+
+export function CommentScreenContainer(props: CommentScreenContainerProps) {
+  // 切り替える部分が引いた発表は、開いたあとに状態や出したスライドが変わる前のものかもしれないので、引き直す
+  const lookup = useAudiencePresentation(props.joinCode);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
-  return (
-    <ConnectedComment joinCode={joinCode} username={username} presentation={lookup.presentation} />
+  return props.view === "presenting" ? (
+    <ConnectedComment
+      joinCode={props.joinCode}
+      username={props.username}
+      presentation={lookup.presentation}
+    />
+  ) : (
+    <LoadedReadOnlyComment joinCode={props.joinCode} presentation={lookup.presentation} />
   );
 }
 
@@ -51,10 +56,9 @@ function ConnectedComment({
   const [heldSlide, setHeldSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
 
-  async function loadExclamations() {
-    const res = await join.exclamations.$get({ param: { joinCode } });
-    if (res.status !== 200) return;
-    const list = await res.json();
+  async function addListedExclamations() {
+    const list = await loadExclamations(joinCode);
+    if (list === null) return;
     setExclamations((current) => addExclamations(current, list.exclamations));
   }
 
@@ -64,7 +68,7 @@ function ConnectedComment({
       // 先に取ると、取ってからつなぐまでの間に届いた「！」を落とすので、つないでから取る
       // 取れなかったときは何も出さず、次につなぎ直したときに取り直す
       onOpen: () => {
-        loadExclamations().catch(() => {});
+        addListedExclamations().catch(() => {});
       },
       onMessage: (message) => {
         if (message.type === "exclamation_added") {
@@ -92,6 +96,7 @@ function ConnectedComment({
     <>
       {slideNumber !== null && imageUrl !== undefined && (
         <CommentScreen
+          view="presenting"
           slideNumber={slideNumber}
           slideImageUrl={imageUrl}
           exclamations={exclamationsOnSlide(exclamations, slideNumber)}
@@ -101,5 +106,36 @@ function ConnectedComment({
       )}
       <ConnectionLostNotice status={status} />
     </>
+  );
+}
+
+// 終了したあとは「！」を送れないので、WebSocket にはつながず、開いたときに1回だけ引く
+// 切れたことは、切り替える部分（JoinSwitch）が出す
+function LoadedReadOnlyComment({
+  joinCode,
+  presentation,
+}: {
+  joinCode: string;
+  presentation: AudiencePresentation;
+}) {
+  const lookup = usePresentationLookup(joinCode, loadExclamations);
+  const [slideNumber, setSlideNumber] = useState(1);
+  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
+  const { exclamations } = lookup.presentation;
+
+  // 発表者が出したスライドは、1から maxShownSlide まで
+  const lastSlideNumber = presentation.maxShownSlide;
+  const imageUrl = presentation.slides[slideNumber - 1]?.imageUrl;
+  if (imageUrl === undefined) return null;
+  return (
+    <CommentScreen
+      view="read-only"
+      slideNumber={slideNumber}
+      lastSlideNumber={lastSlideNumber}
+      slideImageUrl={imageUrl}
+      exclamations={exclamationsOnSlide(exclamations, slideNumber)}
+      onPreviousSlide={() => setSlideNumber((current) => Math.max(1, current - 1))}
+      onNextSlide={() => setSlideNumber((current) => Math.min(lastSlideNumber, current + 1))}
+    />
   );
 }

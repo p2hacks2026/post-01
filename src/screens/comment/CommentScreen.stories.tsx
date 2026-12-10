@@ -9,6 +9,7 @@ const meta = {
   component: CommentScreen,
   parameters: { layout: "fullscreen" },
   args: {
+    view: "presenting",
     slideNumber: 1,
     slideImageUrl,
     exclamations: [],
@@ -19,7 +20,8 @@ const meta = {
 
 export default meta;
 
-type Story = StoryObj<typeof meta>;
+// props が view で分かれるので、meta の args から必須の args を求めず、どの story も args を省けるようにする
+type Story = StoryObj<typeof CommentScreen>;
 
 function exclamation(
   id: string,
@@ -124,5 +126,45 @@ export const OverLimit: Story = {
     await fireEvent.change(input, {
       target: { value: "すごい長文お気持ちすごすご".repeat(8).slice(0, 103) },
     });
+  },
+};
+
+const readOnlyExclamations = [
+  exclamation("a", 0.827, 0.305, "wa", "この視点はなかった！"),
+  exclamation("b", 0.4, 0.7, "wa"),
+  exclamation("c", 0.2, 0.3, "naruhodo", "なるほど"),
+];
+
+// 発表者が12枚目まで出した発表を、閲覧専用の表示で見返している
+const readOnlyArgs = {
+  view: "read-only",
+  lastSlideNumber: 12,
+  exclamations: readOnlyExclamations,
+  onPreviousSlide: fn(),
+  onNextSlide: fn(),
+} as const;
+
+export const ReadOnlyFirst: Story = {
+  args: { ...readOnlyArgs, slideNumber: 1 },
+};
+
+export const ReadOnlyWithBubble: Story = {
+  args: {
+    ...readOnlyArgs,
+    slideNumber: 4,
+    exclamations: readOnlyExclamations.map((item) => ({ ...item, slideNumber: 4 })),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [first] = canvas.getAllByRole("button", { name: "ワァ！" });
+    await userEvent.click(first!);
+  },
+};
+
+export const ReadOnlyLast: Story = {
+  args: {
+    ...readOnlyArgs,
+    slideNumber: 12,
+    exclamations: readOnlyExclamations.map((item) => ({ ...item, slideNumber: 12 })),
   },
 };

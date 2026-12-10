@@ -5,21 +5,29 @@ import {
   type ExclamationKindId,
 } from "@shared/exclamation-kinds";
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useState } from "react";
 import { CommentInput } from "../../components/CommentInput";
+import { SlideSwitcher } from "../../components/SlideSwitcher";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import { useSlideKeys } from "../../features/slide-navigation/useSlideKeys";
 import { Anchored } from "./Anchored";
 import { AnchoredBubble } from "./AnchoredBubble";
+import { CommentSlideStage } from "./CommentSlideStage";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
-import { SlideExclamation } from "./SlideExclamation";
+import { useExclamationBubbles } from "./useExclamationBubbles";
 
 const OWN_BUBBLE_MILLISECONDS = 3000;
+// スライドの下の部品と、スライドとの間の高さ
+const KIND_BAR_GAP = 55;
+const KIND_BAR_HEIGHT = 78;
+const SLIDE_SWITCHER_GAP = 34;
+const SLIDE_SWITCHER_HEIGHT = 32;
 
 type Position = { x: number; y: number };
 type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 
-type CommentScreenProps = {
+type PresentingCommentProps = {
   slideNumber: number;
   slideImageUrl: string;
   // slideNumber 以外のスライドの「！」は出さない
@@ -31,21 +39,43 @@ type CommentScreenProps = {
   onInputOpenChange: (open: boolean) => void;
 };
 
-export function CommentScreen({
+type ReadOnlyCommentProps = {
+  slideNumber: number;
+  // 切り替えられる中で最も後ろのスライドの番号
+  lastSlideNumber: number;
+  slideImageUrl: string;
+  // slideNumber 以外のスライドの「！」は出さない
+  exclamations: Exclamation[];
+  onPreviousSlide: () => void;
+  onNextSlide: () => void;
+};
+
+// 発表中は「！」を置く表示、発表が終了したあとは見返すだけの閲覧専用の表示にする
+type CommentScreenProps =
+  | ({ view: "presenting" } & PresentingCommentProps)
+  | ({ view: "read-only" } & ReadOnlyCommentProps);
+
+export function CommentScreen(props: CommentScreenProps) {
+  return props.view === "presenting" ? (
+    <PresentingComment {...props} />
+  ) : (
+    <ReadOnlyComment {...props} />
+  );
+}
+
+function PresentingComment({
   slideNumber,
   slideImageUrl,
   exclamations,
   onSubmit,
   onInputOpenChange,
-}: CommentScreenProps) {
+}: PresentingCommentProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draft, setDraft] = useState<{ position: Position; text: string } | null>(null);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [pinnedId, setPinnedId] = useState<string | null>(null);
   const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
   const [previousSlideNumber, setPreviousSlideNumber] = useState(slideNumber);
-  const slideRef = useRef<HTMLDivElement>(null);
+  const bubbles = useExclamationBubbles(slideNumber);
   const sending = submission === "sending";
   const selectedKind = getExclamationKind(selectedKindId);
 
@@ -57,8 +87,6 @@ export function CommentScreen({
 
   if (previousSlideNumber !== slideNumber) {
     setPreviousSlideNumber(slideNumber);
-    setHoveredId(null);
-    setPinnedId(null);
     setOwnBubble(null);
   }
 
@@ -73,12 +101,10 @@ export function CommentScreen({
     onInputOpenChange(false);
   }
 
-  function handleBackgroundClick(event: MouseEvent) {
+  function handleBackgroundPress(point: Position, slide: DOMRect) {
     if (sending) return;
-    if (pinnedId !== null) return setPinnedId(null);
+    if (bubbles.pinnedId !== null) return bubbles.unpin();
     if (draft !== null) return closeDraft();
-    const point = { x: event.clientX, y: event.clientY };
-    const slide = slideRef.current!.getBoundingClientRect();
     if (isInSlide(point, slide)) openDraft(toSlideRatio(point, slide));
   }
 
@@ -87,7 +113,7 @@ export function CommentScreen({
     if (draft !== null) {
       closeDraft();
     } else {
-      setPinnedId(id);
+      bubbles.pin(id);
     }
   }
 
@@ -110,72 +136,78 @@ export function CommentScreen({
   }
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center overflow-hidden bg-dark-bg px-12 pt-[117px] pb-24">
-      {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」と入力の枠は、この上に重ねる */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="スライド"
-        onClick={handleBackgroundClick}
-        className="absolute inset-0 cursor-default"
-      />
-      {/* 低い画面でも種類のバーまで収まるよう、高さからも幅の上限を決める。346px は上下の余白（117px と 96px）、バーとの間（55px）、KindBar の高さ（78px）の合計 */}
-      <div
-        ref={slideRef}
-        className="pointer-events-none relative aspect-video w-full max-w-[min(1000px,calc((100dvh-346px)*16/9))]"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-full left-0 mb-20 h-[562px] w-full bg-linear-to-b from-dark-peek/0 from-[80.769%] to-dark-peek"
-        />
-        {/* 現在のスライドを示す印。動きは付けない */}
-        <div
-          aria-hidden="true"
-          className="absolute top-1/2 -left-[18px] h-18 w-1.5 -translate-y-1/2 rounded-[3px] bg-primary"
-        />
-        <img
-          src={slideImageUrl}
-          alt={`${slideNumber} 枚目のスライド`}
-          draggable={false}
-          className="size-full object-cover select-none"
-        />
-        {exclamations
-          .filter((exclamation) => exclamation.slideNumber === slideNumber)
-          .map((exclamation) => (
-            <SlideExclamation
-              key={exclamation.id}
-              exclamation={exclamation}
-              bubbleVisible={hoveredId === exclamation.id || pinnedId === exclamation.id}
-              onHoverChange={(hovered) =>
-                setHoveredId((current) =>
-                  hovered ? exclamation.id : current === exclamation.id ? null : current,
-                )
-              }
-              onPress={() => pressExclamation(exclamation.id)}
-            />
-          ))}
-        {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
-        {draft !== null && (
-          <Anchored position={draft.position} className="pointer-events-auto z-20">
-            {(side) => (
-              <CommentInput
-                side={side}
-                iconSrc={EXCLAMATION_KIND_ICONS[selectedKindId]}
-                color={selectedKind.color}
-                value={draft.text}
-                maxLength={EXCLAMATION_TEXT_MAX_LENGTH}
-                onChange={(text) => setDraft({ ...draft, text })}
-                onSubmit={submit}
-                sending={sending}
-                failed={submission === "failed"}
-              />
-            )}
-          </Anchored>
-        )}
-      </div>
-      <div className="relative mt-[55px]">
+    <CommentSlideStage
+      slideNumber={slideNumber}
+      slideImageUrl={slideImageUrl}
+      exclamations={exclamations}
+      bubbles={bubbles}
+      onBackgroundPress={handleBackgroundPress}
+      onExclamationPress={pressExclamation}
+      showCurrentSlideMarker
+      footer={
         <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={sending} />
-      </div>
-    </main>
+      }
+      footerGap={KIND_BAR_GAP}
+      footerHeight={KIND_BAR_HEIGHT}
+    >
+      {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
+      {draft !== null && (
+        <Anchored position={draft.position} className="pointer-events-auto z-20">
+          {(side) => (
+            <CommentInput
+              side={side}
+              iconSrc={EXCLAMATION_KIND_ICONS[selectedKindId]}
+              color={selectedKind.color}
+              value={draft.text}
+              maxLength={EXCLAMATION_TEXT_MAX_LENGTH}
+              onChange={(text) => setDraft({ ...draft, text })}
+              onSubmit={submit}
+              sending={sending}
+              failed={submission === "failed"}
+            />
+          )}
+        </Anchored>
+      )}
+    </CommentSlideStage>
+  );
+}
+
+function ReadOnlyComment({
+  slideNumber,
+  lastSlideNumber,
+  slideImageUrl,
+  exclamations,
+  onPreviousSlide,
+  onNextSlide,
+}: ReadOnlyCommentProps) {
+  const bubbles = useExclamationBubbles(slideNumber);
+  useSlideKeys({
+    slideNumber,
+    lastSlideNumber,
+    onPrevious: onPreviousSlide,
+    onNext: onNextSlide,
+    paused: false,
+  });
+
+  return (
+    <CommentSlideStage
+      slideNumber={slideNumber}
+      slideImageUrl={slideImageUrl}
+      exclamations={exclamations}
+      bubbles={bubbles}
+      onBackgroundPress={bubbles.unpin}
+      onExclamationPress={bubbles.pin}
+      showCurrentSlideMarker={false}
+      footer={
+        <SlideSwitcher
+          slideNumber={slideNumber}
+          lastSlideNumber={lastSlideNumber}
+          onPrevious={onPreviousSlide}
+          onNext={onNextSlide}
+        />
+      }
+      footerGap={SLIDE_SWITCHER_GAP}
+      footerHeight={SLIDE_SWITCHER_HEIGHT}
+    />
   );
 }
