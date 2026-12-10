@@ -54,8 +54,12 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const header = (
     <div className="flex min-w-0 flex-1 items-center gap-2 px-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1 font-bold">
-        <p className="min-h-lh truncate text-xl">{props.names.presentationName}</p>
-        <p className="truncate text-dark-text-muted">{props.names.presenterName}</p>
+        <p className="min-h-lh truncate text-xl/[normal]">{props.names.presentationName}</p>
+        {props.names.presenterName && (
+          <p className="truncate leading-[normal] text-dark-text-muted">
+            {props.names.presenterName}
+          </p>
+        )}
       </div>
       <SettingsCard
         names={props.names}
