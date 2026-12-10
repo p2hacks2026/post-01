@@ -12,7 +12,7 @@ function comments(...texts: string[]): Comment[] {
   return texts.map((text, i) => ({ exclamationId: `e${i}`, text }));
 }
 
-type Answer = { text: string; same_as: string | null };
+type Answer = { text: string; number: number };
 
 // コメントの記号 A、B、C… の順に答えを並べる
 function output(...answers: Answer[][]) {
@@ -22,33 +22,26 @@ function output(...answers: Answer[][]) {
 }
 
 describe("pickWords", () => {
-  test("既出の言葉を same_as に書き写したとき、その言葉の ID を選ぶ", () => {
+  test("既出の言葉の番号を返したとき、その言葉の ID を選ぶ", () => {
     expect(
-      pickWords(
-        comments("おじ可愛い"),
-        known,
-        output([{ text: "おじ可愛い", same_as: "おじかわいい" }]),
-      ),
+      pickWords(comments("おじ可愛い"), known, output([{ text: "おじ可愛い", number: 1 }])),
     ).toEqual([[{ id: "oji" }]]);
   });
 
-  test("同じ呼び出しの前のコメントの新しい言葉を same_as に書き写したとき、同じ表記の新しい言葉にまとめる", () => {
+  test("同じ呼び出しの前のコメントの新しい言葉と同じ番号を返したとき、前のコメントの言葉にまとめる", () => {
     expect(
       pickWords(
         comments("おもろすぎ", "オモロスギ"),
         known,
-        output(
-          [{ text: "おもろすぎ", same_as: null }],
-          [{ text: "オモロスギ", same_as: "おもろすぎ" }],
-        ),
+        output([{ text: "おもろすぎ", number: 4 }], [{ text: "オモロスギ", number: 4 }]),
       ),
     ).toEqual([[{ text: "おもろすぎ" }], [{ text: "おもろすぎ" }]]);
   });
 
-  test("same_as にどの言葉でもない表記を書いたときは、原文にある言葉なら新しい言葉にする", () => {
-    expect(
-      pickWords(comments("すごい"), known, output([{ text: "すごい", same_as: "すばらしい" }])),
-    ).toEqual([[{ text: "すごい" }]]);
+  test("既出の言葉にも前のコメントにもない番号を返したときは、原文にある言葉なら新しい言葉にする", () => {
+    expect(pickWords(comments("すごい"), known, output([{ text: "すごい", number: 0 }]))).toEqual([
+      [{ text: "すごい" }],
+    ]);
   });
 
   test("新しい言葉は原文にあるまとまりのまま選び、否定を落とさない", () => {
@@ -56,7 +49,7 @@ describe("pickWords", () => {
       pickWords(
         comments("完成度は高くない"),
         known,
-        output([{ text: "完成度は高くない", same_as: null }]),
+        output([{ text: "完成度は高くない", number: 4 }]),
       ),
     ).toEqual([[{ text: "完成度は高くない" }]]);
   });
@@ -67,15 +60,15 @@ describe("pickWords", () => {
         comments("UIきれい、でも重そう"),
         known,
         output([
-          { text: "UIきれい", same_as: null },
-          { text: "重そう", same_as: null },
+          { text: "UIきれい", number: 4 },
+          { text: "重そう", number: 5 },
         ]),
       ),
     ).toEqual([[{ text: "UIきれい" }, { text: "重そう" }]]);
   });
 
   test("1文字の言葉も選ぶ", () => {
-    expect(pickWords(comments("草"), known, output([{ text: "草", same_as: null }]))).toEqual([
+    expect(pickWords(comments("草"), known, output([{ text: "草", number: 4 }]))).toEqual([
       [{ text: "草" }],
     ]);
   });
@@ -86,22 +79,22 @@ describe("pickWords", () => {
         comments("おもろい"),
         known,
         output([
-          { text: "おもしろい", same_as: null },
-          { text: "おもろい", same_as: null },
+          { text: "おもしろい", number: 4 },
+          { text: "おもろい", number: 5 },
         ]),
       ),
     ).toEqual([[{ text: "おもろい" }]]);
   });
 
   test("全角と半角、英字の大文字と小文字だけが違う既出の言葉は、その言葉の ID を選ぶ", () => {
-    expect(pickWords(comments("ａｉ"), known, output([{ text: "ａｉ", same_as: null }]))).toEqual([
+    expect(pickWords(comments("ａｉ"), known, output([{ text: "ａｉ", number: 4 }]))).toEqual([
       [{ id: "ai" }],
     ]);
   });
 
   test("新しい言葉の全角英数字と半角カナは、幅を揃えた表記にする", () => {
     expect(
-      pickWords(comments("ﾅﾙﾎﾄﾞ ＵＩ"), known, output([{ text: "ﾅﾙﾎﾄﾞ ＵＩ", same_as: null }])),
+      pickWords(comments("ﾅﾙﾎﾄﾞ ＵＩ"), known, output([{ text: "ﾅﾙﾎﾄﾞ ＵＩ", number: 4 }])),
     ).toEqual([[{ text: "ナルホド UI" }]]);
   });
 
@@ -133,12 +126,7 @@ function reply(content: unknown) {
 describe("extractWords", () => {
   test("既出の言葉の一覧と、記号を付けたコメントを1回で渡し、コメントの順に言葉を返す", async () => {
     const { ai, run } = fakeAi(() =>
-      reply(
-        output(
-          [{ text: "かわいいおじ", same_as: "おじかわいい" }],
-          [{ text: "完成度たかい", same_as: "完成度高い" }],
-        ),
-      ),
+      reply(output([{ text: "かわいいおじ", number: 1 }], [{ text: "完成度たかい", number: 2 }])),
     );
 
     const choices = await extractWords(ai, comments("かわいいおじ", "完成度たかい"), known);
@@ -148,11 +136,11 @@ describe("extractWords", () => {
     const [, input] = (run.mock.calls[0] ?? []) as unknown[];
     expect(input).toMatchObject({
       messages: [
-        { role: "system" },
+        { role: "system", content: expect.stringContaining("4 から順に新しい番号を付ける") },
         {
           role: "user",
           content:
-            "既出の言葉:\n- おじかわいい\n- 完成度高い\n- AI\n\nコメント:\nA. かわいいおじ\nB. 完成度たかい",
+            "既出の言葉:\n1. おじかわいい\n2. 完成度高い\n3. AI\n\nコメント:\nA. かわいいおじ\nB. 完成度たかい",
         },
       ],
       max_tokens: 256,

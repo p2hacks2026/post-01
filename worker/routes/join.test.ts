@@ -24,7 +24,7 @@ function send(joinCode: string, body: unknown) {
 
 const exclamation = { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" };
 
-type Answer = { text: string; same_as: string | null };
+type Answer = { text: string; number: number };
 
 // まとめて渡したコメントの記号 A、B、C… の順に答えを並べた、Workers AI の応答
 function aiReply(...answers: Answer[][]) {
@@ -198,8 +198,8 @@ test("文章付きの「！」を送ったとき「！」を配ったあとで�
   const db = createDb(env.DB);
   await saveExclamationWords(db, id, "earlier", [{ text: "おじかわいい" }]);
   replyWords([
-    { text: "おじ可愛い", same_as: "おじかわいい" },
-    { text: "完成度は高くない", same_as: null },
+    { text: "おじ可愛い", number: 1 },
+    { text: "完成度は高くない", number: 2 },
   ]);
   const presenter = await connect(`presenter/${presenterToken}`);
   const audience = await connect(`join/${joinCode}`);
@@ -239,13 +239,10 @@ test("AI が答えている間に届いた表記違いの同じ反応は、次�
   });
   const prompts = recordAiCalls(async (call) => {
     if (call > 1) {
-      return aiReply(
-        [{ text: "おじ可愛い", same_as: "おじかわいい" }],
-        [{ text: "かわいいおじ", same_as: "おじかわいい" }],
-      );
+      return aiReply([{ text: "おじ可愛い", number: 1 }], [{ text: "かわいいおじ", number: 1 }]);
     }
     await firstAnswered;
-    return aiReply([{ text: "おじかわいい", same_as: null }]);
+    return aiReply([{ text: "おじかわいい", number: 1 }]);
   });
   const { id, joinCode } = await createPresenting();
   const db = createDb(env.DB);
@@ -259,7 +256,7 @@ test("AI が答えている間に届いた表記違いの同じ反応は、次�
   await expect.poll(async () => (await listExclamationWords(db, id)).length).toBe(3);
   expect(prompts).toHaveLength(2);
   expect(prompts[1]).toBe(
-    "既出の言葉:\n- おじかわいい\n\nコメント:\nA. おじ可愛い\nB. かわいいおじ",
+    "既出の言葉:\n1. おじかわいい\n\nコメント:\nA. おじ可愛い\nB. かわいいおじ",
   );
   const ids = (await listExclamationWords(db, id)).flatMap((item) => item.words.map((w) => w.id));
   expect(new Set(ids).size).toBe(1);
@@ -274,7 +271,7 @@ test("まとめて渡した呼び出しが失敗したとき、まとめたコ�
   const prompts = recordAiCalls(async (call) => {
     if (call > 1) throw new Error("capacity exceeded");
     await firstAnswered;
-    return aiReply([{ text: "おじかわいい", same_as: null }]);
+    return aiReply([{ text: "おじかわいい", number: 1 }]);
   });
   const { id, joinCode } = await createPresenting();
   const db = createDb(env.DB);
