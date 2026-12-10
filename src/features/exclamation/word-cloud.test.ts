@@ -294,11 +294,11 @@ describe("fitWords", () => {
       words,
       (sized) => {
         tried.push(Math.max(...sized.map((w) => w.fontSize)));
-        return [];
+        return sized.slice(0, 2).map((w) => ({ word: w }));
       },
       16,
     );
-    expect(tried.slice(0, 9)).toEqual([64, 60, 56, 52, 48, 44, 40, 36, 32]);
+    expect(tried).toEqual([64, 60, 56, 52, 48, 44, 40, 36, 32, 64]);
   });
 
   test("置けない言葉を飛ばして、次の順の言葉を出す", () => {
