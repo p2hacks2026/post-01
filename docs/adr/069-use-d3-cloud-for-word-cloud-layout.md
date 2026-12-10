@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[077-skip-words-that-do-not-fit-in-word-cloud.md](077-skip-words-that-do-not-fit-in-word-cloud.md) を参照）
 
 ## 背景
 
