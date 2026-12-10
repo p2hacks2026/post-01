@@ -28,7 +28,7 @@
 ## 理由
 
 - `GET` を先に送ると、応答のあと、つなぐまでの間に変わった値を受け取れない。つないでから送れば、その間の変化は `timer_changed` で届く
-- つないだあとに送った `GET` の応答を待つ間に `timer_changed` が届いたときは、`timer_changed` のほうが新しいか、同じ値である。Durable Object は値を保存してから配るので、応答が `timer_changed` より新しい値を持つのは、`GET` がその保存のあとに読んだときだけで、そのときの値は `timer_changed` と同じになると判断した。Durable Object の中の順番は確かめていない
+- つないだあとに送った `GET` の応答を待つ間に `timer_changed` が届いたときは、`timer_changed` のほうが新しいか、同じ値である。Durable Object は値を保存してから配るので、応答が `timer_changed` より新しい値を持つのは、`GET` がその保存のあとに読んだときだけで、そのときの値は `timer_changed` と同じになると判断した。保存したあと `await` を挟まずに配ることは、`worker/durable-objects/presentation.ts` の `changeTimer` を読んで確かめた
 - 画面の中で数える番号だけで見分けられるので、サーバーと `shared/` の型を変えずに済む
 - 応答を待つ間に `timer_changed` が届くと遅れて届いた応答を使わないことと、あとから送った `GET` の応答が先に届くと前の `GET` の応答を使わないことを、テストで確かめた。2つの画面を開いた実際の環境では確かめていない
 
