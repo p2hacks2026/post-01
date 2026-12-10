@@ -38,9 +38,11 @@ const VARIANT_STYLES = {
 export function WordCloud({
   words,
   variant,
+  emptyText,
 }: {
   words: readonly CloudWord[];
   variant: WordCloudVariant;
+  emptyText?: string;
 }) {
   const { cardClassName, headingClassName, minFontSize } = VARIANT_STYLES[variant];
   const headingId = useId();
@@ -109,6 +111,9 @@ export function WordCloud({
       <h2 id={headingId} className={headingClassName}>
         みんなの注目！
       </h2>
+      {emptyText !== undefined && words.length === 0 && (
+        <p className="font-sans text-sm font-normal text-dark-text/60">{emptyText}</p>
+      )}
       <div ref={areaRef} className="relative min-h-0 flex-1">
         {area && (
           <svg

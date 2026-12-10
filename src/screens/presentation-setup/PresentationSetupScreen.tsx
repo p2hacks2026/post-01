@@ -32,6 +32,7 @@ export type PresentationSetupScreenProps = {
       startFailed?: boolean;
       onScriptChange: (slideIndex: number, script: string) => void;
       onOpenDisplay: () => void;
+      onCopyJoinLinkFailed: () => void;
       onStart: () => void;
     }
 );
@@ -84,7 +85,11 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
     // デザインが決まったら、置く場所と見た目を合わせる
     links = (
       <div className="flex shrink-0 flex-col gap-2 border-t border-primary p-4">
-        <CopyJoinLinkButton joinUrl={props.joinUrl} className={linkButtonClass} />
+        <CopyJoinLinkButton
+          joinUrl={props.joinUrl}
+          className={linkButtonClass}
+          onCopyFailed={props.onCopyJoinLinkFailed}
+        />
         <button type="button" className={linkButtonClass} onClick={props.onOpenDisplay}>
           <IconPresentation aria-hidden="true" className="size-5.5" />
           発表画面を開く
