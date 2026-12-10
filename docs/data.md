@@ -22,7 +22,7 @@ flowchart LR
 - 操作は HTTP で送り、WebSocket は配信だけに使う（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
 - どの操作でも、Worker は最初に URL の文字列で D1 の `presentations` から発表を引く。Durable Object を呼ぶときは、引いた ID を名前にする（[039](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
 - 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[067](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）
-- Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す
+- Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す。例外は「！」の文章から言葉を取り出す処理で、Durable Object が D1 の `words` と `exclamation_words` を読み書きする（[089](adr/089-queue-word-extraction-per-presentation-in-durable-object.md)）
 
 ## D1
 
@@ -153,7 +153,7 @@ erDiagram
 
 クラスは `Presentation`（`worker/durable-objects/presentation.ts`）で、ストレージが SQLite のクラスである（[020](adr/020-sync-with-one-durable-object-per-presentation.md)）。発表1つにつき1つ作り、名前は `presentations` の `id` にする。
 
-Durable Object が持つのは、ストレージの表1つと、つないでいる WebSocket である。メモリには値を置かない。Hibernation のあとは、メモリの値が残らないためである。
+Durable Object が持つのは、ストレージの表1つと、つないでいる WebSocket である。メモリには値を置かない。Hibernation のあとは、メモリの値が残らないためである。例外は、言葉を取り出すのを待っているコメントの列である。どのコメントもルートからの呼び出しが終わらずに待っているので、その間 Durable Object は止まらない（[089](adr/089-queue-word-extraction-per-presentation-in-durable-object.md)）。
 
 ### 表 `progress`
 
@@ -361,12 +361,14 @@ sequenceDiagram
   O-->>A: exclamation_added
   W-->>S: 201
   Note over W: ここから先は文章付きの「！」だけ。応答のあとで waitUntil の中で行う
-  W->>D: 発表の言葉の一覧を読む
-  W->>AI: 言葉を取り出す（Workers AI）
-  AI-->>W: 言葉と、まとめる先の番号
-  W->>D: words と exclamation_words に保存する
-  W->>O: 配信を頼む
+  W->>O: 言葉の取り出しを頼む
+  Note over O: AI の呼び出しは1本の列。待つ間に届いたコメントは次の呼び出しでまとめて渡す
+  O->>D: 件数の多い言葉を100個まで読む
+  O->>AI: 言葉を取り出す（Workers AI）
+  AI-->>O: コメントごとの言葉と番号
+  O->>D: words と exclamation_words に保存する
   O-->>A: exclamation_words_added（発表者用の接続だけ）
+  O-->>W: 終わる
 ```
 
 状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。「！」の確かめ方は [060](adr/060-check-exclamation-slide-against-max-shown-slide.md) にある。
@@ -375,7 +377,7 @@ sequenceDiagram
 - 出した中で最大のスライド番号はスライドの枚数を超えないので、スライドの枚数は読まない
 - ID と送信時刻はルートで1回だけ作り、保存、配信、応答に同じ値を使う
 - 確かめてから保存するまでの間に発表が終了しても、その「！」は保存して配る
-- 言葉の取り出し方と、AI が失敗したときの扱いは [086](adr/086-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) にある
+- 言葉の取り出し方と、AI が失敗したときの扱いは [086](adr/086-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) に、呼び出しを列にしてまとめる決まりと一覧の上限は [089](adr/089-queue-word-extraction-per-presentation-in-durable-object.md) にある
 
 ## 操作ごとの読み書き
 
@@ -396,7 +398,7 @@ sequenceDiagram
 | スライドを切り替える | `page_count` を読む | `currentSlide`、`maxShownSlide` を書く | |
 | 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
 | 経過時間の状態を取る | | `timerStartedAt` を読む | |
-| 「！」を送る | `exclamations` に書く。文章付きのときは、応答のあとで `words` を読み、`words` と `exclamation_words` に書く | `state`、`maxShownSlide` を読む。配信する | |
+| 「！」を送る | `exclamations` に書く。文章付きのときは、応答のあとで Durable Object が `words` と `exclamation_words` を読み、両方に書く | `state`、`maxShownSlide` を読む。配信する。文章付きのときは言葉の取り出しを頼む | |
 | 「！」の一覧を返す | `exclamations`、`exclamation_words`、`words` を読む | `startedAt`、`timerStartedAt` を読む | |
 | スライドの画像を返す | | 呼ばない | `slides/` から読む |
 
