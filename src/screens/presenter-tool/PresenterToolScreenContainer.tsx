@@ -125,9 +125,10 @@ function ConnectedPresenterTool({
     );
   }
 
-  const notice = loadFailed
-    ? "最新の状態を取得できませんでした。ページを再読み込みしてください"
-    : failure;
+  // 取得の失敗は次につなぎ直すまで出し続けるので、その間に起きた操作の失敗を先に出す
+  const notice =
+    failure ??
+    (loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null);
 
   return (
     <>
