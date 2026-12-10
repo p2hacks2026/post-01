@@ -151,6 +151,26 @@ export const LongWordOnTop: Story = {
   },
 };
 
+// カードが狭く、一番件数の少ない言葉が一番小さい文字でも幅に収まらないときは、全体を小さくせずにその言葉だけを切る
+export const LongWordAtBottom: Story = {
+  args: {
+    words: countSample(
+      sampleExclamations([
+        ["すごい", 8, "wa"],
+        ["なるほど", 4, "naruhodo"],
+        [EXTRA_TEXTS[12] ?? "", 1, "kininaru"],
+      ]),
+    ),
+  },
+  decorators: [
+    (Story) => (
+      <div className="h-full w-80">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 // サーバーが保存した言葉で数える決まりを見る。言い換えは同じ言葉に、1つのコメントの中の同じ言葉は1件に、1文字の言葉も数える
 const COUNTED: [string, ExclamationKindId, string[]][] = [
   ["おじかわいい", "wa", ["おじかわいい"]],
@@ -237,7 +257,7 @@ export const LiveUpdates: Story = {
   render: () => <LiveWordCloud nextText={pickText} />,
 };
 
-// 日本語の文章は語に分かれて同じ語が重なるので、英数字だけの1語にして、どれも違う言葉にする
+// 届いた件数を入れて、どれも違う言葉にする
 function nextDifferentText(arrived: number): string {
   return `comment${arrived}`;
 }

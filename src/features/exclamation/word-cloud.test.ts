@@ -304,13 +304,13 @@ describe("fitWords", () => {
   });
 
   // 文字の大きさ × 文字数を1行の幅とし、width を超える言葉は、切ってよいときだけ収まる文字数で切って置く
-  function placeInLine(width: number, calls: boolean[] = []) {
-    return (sized: readonly SizedWord[], truncateToFit: boolean) => {
-      calls.push(truncateToFit);
+  function placeInLine(width: number, calls: number[] = []) {
+    return (sized: readonly SizedWord[], canTruncate: (word: SizedWord) => boolean) => {
+      calls.push(Math.max(...sized.map((w) => w.fontSize)));
       return sized.flatMap((sizedWord) => {
         const length = Math.floor(width / sizedWord.fontSize);
         if ([...sizedWord.label].length <= length) return [{ word: sizedWord }];
-        return truncateToFit
+        return canTruncate(sizedWord)
           ? [{ word: { ...sizedWord, label: truncate(sizedWord.text, length) } }]
           : [];
       });
@@ -319,19 +319,19 @@ describe("fitWords", () => {
 
   test("幅に収まらない言葉があるときは、省略記号で切らずに全体を小さくして置く", () => {
     const long = [word("数理モデリング", 8), word("すごい", 1), word("草", 1)];
-    const calls: boolean[] = [];
+    const calls: number[] = [];
 
     const placed = fitWords(long, placeInLine(440, calls)).map((p) => p.word);
 
     expect(placed.map((w) => w.label)).toEqual(["数理モデリング", "すごい", "草"]);
     expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(long, 60).map((w) => w.fontSize));
-    expect(calls).toEqual([false, false]);
+    expect(calls).toEqual([64, 60]);
   });
 
   test("一番大きい文字を40pxにしても幅に収まらない言葉だけを、省略記号で切る", () => {
     const longText = "あ".repeat(12);
     const long = [word(longText, 8), word("すごい", 1)];
-    const calls: boolean[] = [];
+    const calls: number[] = [];
 
     const placed = fitWords(long, placeInLine(440, calls)).map((p) => p.word);
 
@@ -339,7 +339,20 @@ describe("fitWords", () => {
       [`${"あ".repeat(10)}…`, 40],
       ["すごい", 20],
     ]);
-    expect(calls).toEqual([false, false, false, false, false, false, true]);
+    expect(calls).toEqual([64, 60, 56, 52, 48, 44, 40]);
+  });
+
+  test("一番小さい文字の言葉が幅に収まらないときは、全体を小さくせずにその言葉だけを切る", () => {
+    const long = [word("すごい", 8), word("あ".repeat(20), 1)];
+    const calls: number[] = [];
+
+    const placed = fitWords(long, placeInLine(300, calls)).map((p) => p.word);
+
+    expect(placed.map((w) => [w.label, w.fontSize])).toEqual([
+      ["すごい", 64],
+      [`${"あ".repeat(14)}…`, 20],
+    ]);
+    expect(calls).toEqual([64]);
   });
 
   test("件数の多い言葉を、件数の少ない言葉より小さくしない", () => {

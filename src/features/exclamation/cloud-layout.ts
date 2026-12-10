@@ -30,10 +30,10 @@ function getSprite(layout: CloudLayout, label: string, fontSize: number) {
   });
 }
 
-// 1行でカードの幅に収まらない文章は、truncateToFit が true なら収まるまで切り、false なら null を返す
-function fittedSprite(layout: CloudLayout, word: SizedWord, width: number, truncateToFit: boolean) {
+// 1行でカードの幅に収まらない文章は、切ってよければ収まるまで切り、切れなければ null を返す
+function fittedSprite(layout: CloudLayout, word: SizedWord, width: number, canTruncate: boolean) {
   let sprite = getSprite(layout, word.label, word.fontSize);
-  if (sprite && sprite.width > width && !truncateToFit) return null;
+  if (sprite && sprite.width > width && !canTruncate) return null;
   let length = [...word.label].length;
   while (sprite && sprite.width > width) {
     // 幅の比で文字数を見積もり、収まらなければ1文字ずつ減らす
@@ -51,12 +51,12 @@ export function layoutWords(
   words: readonly SizedWord[],
   size: readonly [number, number],
   previous: ReadonlyMap<string, { x: number; y: number }>,
-  truncateToFit: boolean,
+  canTruncate: (word: SizedWord) => boolean,
 ): PlacedWord[] {
   const layout = new CloudLayout().size(size).overflow(false).random(randomLcg(RANDOM_SEED));
   const placed: PlacedWord[] = [];
   for (const word of words) {
-    const sprite = fittedSprite(layout, word, size[0], truncateToFit);
+    const sprite = fittedSprite(layout, word, size[0], canTruncate(word));
     const result = sprite && layout.place(sprite, previous.get(word.text) ?? CENTER);
     if (!result) continue;
     placed.push({ word, label: result.text, x: result.x, y: result.y, fontSize: result.size });
