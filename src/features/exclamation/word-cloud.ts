@@ -2,7 +2,7 @@ import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { scaleLinear } from "d3-scale";
 
-// 「みんなの注目！」のワードクラウドに出す言葉。範囲と色は #138、数え方は #191 で決めた
+// 「みんなの注目！」のワードクラウドに出す言葉
 export type CloudWord = {
   // サーバーが保存した言葉の表記で、発表の中で重ならない
   text: string;
@@ -136,7 +136,6 @@ export function fitWords<P extends { word: CloudWord }>(
     let placed: P[] = [];
     for (let max = MAX_FONT_SIZE_PX; max >= MIN_SHRUNK_MAX_FONT_SIZE_PX; max -= SHRINK_STEP_PX) {
       const smallest = max - SHRINK_STEP_PX < MIN_SHRUNK_MAX_FONT_SIZE_PX;
-      // 一番小さい文字の言葉は縮めても大きさが変わらないので、最初から切ってよい
       placed = place(
         sizeWords(shown, max),
         (word) => smallest || word.fontSize <= MIN_FONT_SIZE_PX,

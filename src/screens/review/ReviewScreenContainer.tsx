@@ -12,7 +12,6 @@ import { countByKind, groupBySlide } from "./review-exclamations";
 import { ReviewScreen, type ReviewScreenProps } from "./ReviewScreen";
 import { useHtmlExport } from "./useHtmlExport";
 
-// 終了の直前に届いた「！」の言葉も、終了から30秒たてば保存し終えている
 const WORDS_SETTLED_MS = 30_000;
 
 type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlStatus" | "onExportHtml"> & {

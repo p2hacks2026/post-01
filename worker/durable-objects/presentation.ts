@@ -42,7 +42,6 @@ export function withConnectionKind(request: Request, kind: ConnectionKind): Requ
 }
 
 export class Presentation extends DurableObject<Env> {
-  // どのコメントもルートからの呼び出しが待っている間だけ列にいるので、メモリに置く
   private pendingComments: PendingComment[] = [];
   private extracting = false;
 
