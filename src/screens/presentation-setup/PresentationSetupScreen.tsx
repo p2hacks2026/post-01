@@ -2,7 +2,6 @@ import { IconPresentation } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
-import { openDisplayWindow } from "../../features/presentation-links/open-display-window";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { SlideList } from "./SlideList";
@@ -28,11 +27,12 @@ export type PresentationSetupScreenProps = {
   | {
       slides: readonly Slide[];
       joinUrl: string;
-      displayUrl: string;
       scriptSaveFailed: boolean;
       starting?: boolean;
       startFailed?: boolean;
       onScriptChange: (slideIndex: number, script: string) => void;
+      onOpenDisplay: () => void;
+      onCopyJoinLinkFailed: () => void;
       onStart: () => void;
     }
 );
@@ -85,12 +85,12 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
     // デザインが決まったら、置く場所と見た目を合わせる
     links = (
       <div className="flex shrink-0 flex-col gap-2 border-t border-primary p-4">
-        <CopyJoinLinkButton joinUrl={props.joinUrl} className={linkButtonClass} />
-        <button
-          type="button"
+        <CopyJoinLinkButton
+          joinUrl={props.joinUrl}
           className={linkButtonClass}
-          onClick={() => openDisplayWindow(props.displayUrl)}
-        >
+          onCopyFailed={props.onCopyJoinLinkFailed}
+        />
+        <button type="button" className={linkButtonClass} onClick={props.onOpenDisplay}>
           <IconPresentation aria-hidden="true" className="size-5.5" />
           発表画面を開く
         </button>

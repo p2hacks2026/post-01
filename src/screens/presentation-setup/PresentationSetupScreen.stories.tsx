@@ -103,9 +103,10 @@ const preparedArgs = {
   onNamesSave: fn(async () => true),
   slides: mockSlides(9),
   joinUrl: "https://example.com/join/abc123",
-  displayUrl: "https://example.com/screen/abc123",
   scriptSaveFailed: false,
   onScriptChange: fn(),
+  onOpenDisplay: fn(),
+  onCopyJoinLinkFailed: fn(),
   onStart: fn(),
 };
 

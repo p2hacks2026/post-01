@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { useState } from "react";
-import { expect, fn, within } from "storybook/test";
+import { expect, fn, spyOn, within } from "storybook/test";
+import { Notice } from "../../components/Notice";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
+import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { PresenterToolScreen, type PresenterToolScreenProps } from "./PresenterToolScreen";
 import type { RecentExclamation } from "./RecentExclamations";
 import currentImageUrl from "./stories/current-slide.webp";
@@ -20,23 +22,26 @@ const slides = Array.from({ length: 16 }, (_, index) => ({
 const recent: RecentExclamation[] = [
   {
     id: "3",
+    slideNumber: 4,
     kind: "wa",
     username: "びっくりくん",
-    presentationTime: "00:12",
+    presentationTime: "0:12",
     text: "プロセの完成度ではない",
   },
   {
     id: "2",
+    slideNumber: 4,
     kind: "wa",
     username: "お兄さん",
-    presentationTime: "00:12",
+    presentationTime: "0:12",
     text: "ガチで何を言っているの？？？",
   },
   {
     id: "1",
+    slideNumber: 3,
     kind: "naruhodo",
     username: "おじさん",
-    presentationTime: "00:10",
+    presentationTime: "0:10",
     text: "可愛くなれて嬉しいナ😍",
   },
 ];
@@ -72,7 +77,6 @@ function InteractiveScreen(props: PresenterToolScreenProps) {
       {...props}
       currentSlide={currentSlide}
       elapsedTime={elapsedTime}
-      exclamations={currentSlide === props.currentSlide ? props.exclamations : []}
       onPreviousSlide={() => {
         props.onPreviousSlide();
         setCurrentSlide(currentSlide - 1);
@@ -83,7 +87,7 @@ function InteractiveScreen(props: PresenterToolScreenProps) {
       }}
       onStartTimer={() => {
         props.onStartTimer();
-        setElapsedTime("00:00");
+        setElapsedTime("0:00");
       }}
       onResetTimer={() => {
         props.onResetTimer();
@@ -100,12 +104,13 @@ const meta = {
     slides,
     currentSlide: 4,
     exclamations: recent,
-    elapsedTime: "00:12",
+    elapsedTime: "0:12",
     joinUrl: "https://example.com/join/123456",
-    displayUrl: "https://example.com/screen/123456",
     wordCloud: <WordCloud words={cloudWords} />,
     onPreviousSlide: fn(),
     onNextSlide: fn(),
+    onOpenDisplay: fn(),
+    onCopyJoinLinkFailed: fn(),
     onStartTimer: fn(),
     onResetTimer: fn(),
     onEnd: fn(),
@@ -120,14 +125,23 @@ type Story = StoryObj<typeof meta>;
 
 export const Running: Story = {};
 
-export const BeforeStart: Story = { args: { elapsedTime: null } };
+export const BeforeStart: Story = {
+  args: { elapsedTime: null },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "発表計測スタート" })).toBeVisible();
+    await expect(canvas.queryByRole("timer")).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "参加リンクをコピー" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "終了" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "発表メニュー" })).toBeVisible();
+  },
+};
 
 export const TimerNotLoaded: Story = { args: { elapsedTime: undefined } };
 
 export const LastSlide: Story = {
   args: { currentSlide: slides.length, exclamations: [] },
   play: async ({ canvas, userEvent, args }) => {
-    await expect(canvas.getByText("次のスライドはありません")).toBeVisible();
+    await expect(canvas.getByText("最後のスライドです")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "次のスライド" })).toBeDisabled();
     await userEvent.keyboard("{ArrowRight}[Space]");
     await expect(args.onNextSlide).not.toHaveBeenCalled();
@@ -136,16 +150,24 @@ export const LastSlide: Story = {
 };
 
 export const NoExclamations: Story = {
-  args: { exclamations: [], wordCloud: <WordCloud words={[]} /> },
+  args: {
+    exclamations: [],
+    wordCloud: <WordCloud words={[]} emptyText="コメントはまだありません" />,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("「！」はまだありません")).toBeVisible();
+    await expect(canvas.getByText("コメントはまだありません")).toBeVisible();
+  },
 };
 
 export const ManyExclamations: Story = {
   args: {
     exclamations: Array.from({ length: 24 }, (_, i) => ({
       id: String(i),
+      slideNumber: Math.max(1, 4 - Math.floor(i / 6)),
       kind: EXCLAMATION_KINDS[i % EXCLAMATION_KINDS.length]!.id,
       username: i % 3 === 0 ? null : "聴取者",
-      presentationTime: i < 13 ? `00:${String(12 - i).padStart(2, "0")}` : "開始前",
+      presentationTime: i < 13 ? `0:${String(12 - i).padStart(2, "0")}` : "開始前",
       text: i % 4 === 1 ? null : `スライドを見て届いたコメント ${24 - i}`,
     })),
   },
@@ -161,9 +183,63 @@ export const MenuOpen: Story = {
 export const EndConfirmation: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "終了" }));
-    await expect(
-      await within(canvasElement.ownerDocument.body).findByRole("alertdialog"),
-    ).toBeVisible();
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "発表を終了しますか？",
+    });
+    await expect(dialog).toHaveAccessibleDescription("終了すると、発表を再開できません");
+  },
+};
+
+// 知らせはサーバーにつなぐ部分が出すので、画面と並べて見た目を確かめる
+export const ConnectionLost: Story = {
+  render: (args) => (
+    <>
+      <InteractiveScreen {...args} />
+      <ConnectionLostNotice status="reconnecting" />
+    </>
+  ),
+};
+
+export const OperationFailed: Story = {
+  render: (args) => (
+    <>
+      <InteractiveScreen {...args} />
+      <Notice>スライドを切り替えられませんでした</Notice>
+    </>
+  ),
+};
+
+export const JoinLinkCopied: Story = {
+  play: async ({ canvas, userEvent }) => {
+    spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await userEvent.click(canvas.getByRole("button", { name: "参加リンクをコピー" }));
+    await expect(canvas.getByRole("status")).toHaveTextContent("参加リンクをコピーしました");
+  },
+};
+
+function ScreenWithCopyFailedNotice(props: PresenterToolScreenProps) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <InteractiveScreen
+        {...props}
+        onCopyJoinLinkFailed={() => {
+          props.onCopyJoinLinkFailed();
+          setFailed(true);
+        }}
+      />
+      {failed && <Notice>参加リンクをコピーできませんでした</Notice>}
+    </>
+  );
+}
+
+export const JoinLinkCopyFailed: Story = {
+  render: (args) => <ScreenWithCopyFailedNotice {...args} />,
+  play: async ({ canvas, userEvent, args }) => {
+    spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    await userEvent.click(canvas.getByRole("button", { name: "参加リンクをコピー" }));
+    await expect(args.onCopyJoinLinkFailed).toHaveBeenCalledOnce();
+    await expect(await canvas.findByText("参加リンクをコピーできませんでした")).toBeVisible();
   },
 };
 
@@ -192,7 +268,7 @@ export const SlideNavigation: Story = {
 
     await userEvent.click(start);
     await expect(args.onStartTimer).toHaveBeenCalledOnce();
-    await expect(await canvas.findByRole("timer")).toHaveTextContent("00:00");
+    await expect(await canvas.findByRole("timer")).toHaveTextContent("0:00");
     const body = within(canvasElement.ownerDocument.body);
     const menu = canvas.getByRole("button", { name: "発表メニュー" });
     await userEvent.click(menu);

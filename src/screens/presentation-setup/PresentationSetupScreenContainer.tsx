@@ -1,8 +1,10 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { presentationNameFromFilename } from "@shared/presentation-name";
-import { joinPath, screenPath } from "@shared/paths";
+import { joinPath } from "@shared/paths";
 import { useEffect, useRef, useState } from "react";
 import { client } from "../../api";
+import { Notice, useNoticeMessage } from "../../components/Notice";
+import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import type { SlideUpload } from "./import-pdf";
 import type { ImportError } from "./PdfDropZone";
 import { PresentationSetupScreen } from "./PresentationSetupScreen";
@@ -12,6 +14,7 @@ import type { PresentationNames } from "./SettingsCard";
 type TopProps = { onCreated: (presenterToken: string) => Promise<void> };
 type PreparedProps = {
   presenterToken: string;
+  onDisplayOpen: (opened: boolean) => void;
   presentation: Pick<
     PresenterPresentation,
     "joinCode" | "presentationName" | "presenterName" | "slides"
@@ -114,7 +117,8 @@ function ImportScreen({ onCreated }: TopProps) {
   );
 }
 
-function PreparedScreen({ presenterToken, presentation }: PreparedProps) {
+function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: PreparedProps) {
+  const openDisplay = () => onDisplayOpen(openDisplayWindow(presentation.joinCode));
   const [slides, setSlides] = useState(presentation.slides);
   const [names, setNames] = useState<PresentationNames>({
     presentationName: presentation.presentationName,
@@ -123,6 +127,7 @@ function PreparedScreen({ presenterToken, presentation }: PreparedProps) {
   const [scriptSaveFailed, setScriptSaveFailed] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
+  const [notice, setNotice] = useNoticeMessage();
   const [autosave] = useState(
     () =>
       new ScriptAutosave(async (slideNumber, script) => {
@@ -144,6 +149,7 @@ function PreparedScreen({ presenterToken, presentation }: PreparedProps) {
 
   async function start() {
     if (starting) return;
+    openDisplay();
     setStarting(true);
     setStartFailed(false);
     try {
@@ -160,26 +166,31 @@ function PreparedScreen({ presenterToken, presentation }: PreparedProps) {
   }
 
   return (
-    <PresentationSetupScreen
-      names={names}
-      onNamesSave={async (newNames) => {
-        const saved = await saveNames(presenterToken, newNames).catch(() => false);
-        if (saved) setNames(newNames);
-        return saved;
-      }}
-      slides={slides}
-      joinUrl={new URL(joinPath(presentation.joinCode), location.origin).href}
-      displayUrl={new URL(screenPath(presentation.joinCode), location.origin).href}
-      scriptSaveFailed={scriptSaveFailed}
-      starting={starting}
-      startFailed={startFailed}
-      onScriptChange={(index, script) => {
-        setSlides((current) =>
-          current.map((slide, i) => (i === index ? { ...slide, script } : slide)),
-        );
-        autosave.edit(index + 1, script);
-      }}
-      onStart={start}
-    />
+    <>
+      <PresentationSetupScreen
+        names={names}
+        onNamesSave={async (newNames) => {
+          const saved = await saveNames(presenterToken, newNames).catch(() => false);
+          if (saved) setNames(newNames);
+          return saved;
+        }}
+        slides={slides}
+        joinUrl={new URL(joinPath(presentation.joinCode), location.origin).href}
+        onOpenDisplay={openDisplay}
+        onCopyJoinLinkFailed={() => setNotice("参加リンクをコピーできませんでした")}
+        scriptSaveFailed={scriptSaveFailed}
+        starting={starting}
+        startFailed={startFailed}
+        onScriptChange={(index, script) => {
+          setSlides((current) =>
+            current.map((slide, i) => (i === index ? { ...slide, script } : slide)),
+          );
+          autosave.edit(index + 1, script);
+        }}
+        onStart={start}
+      />
+      {/* TODO(#199): 発表準備画面の知らせの出し方は、見た目を合わせるときに決める */}
+      {notice !== null && <Notice>{notice}</Notice>}
+    </>
   );
 }

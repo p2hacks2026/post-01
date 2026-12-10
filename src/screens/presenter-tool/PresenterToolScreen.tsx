@@ -1,22 +1,23 @@
 import "@fontsource/noto-sans-jp/700.css";
 import type { PresenterSlide } from "@shared/presentation";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, useState } from "react";
+import { SlideSwitcher } from "../../components/SlideSwitcher";
+import { useSlideKeys } from "../../features/display-window/useSlideKeys";
 import { PresenterActions } from "./PresenterActions";
-import { presenterButtonBaseClass } from "./presenter-button";
+import { PresenterTimer, type PresenterTimerProps } from "../../components/PresenterTimer";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
 export type PresenterToolScreenProps = {
   slides: readonly Pick<PresenterSlide, "imageUrl" | "script">[];
   currentSlide: number; // 1 始まり
   exclamations: readonly RecentExclamation[];
-  // 開始前は null、計測中は「00:12」の形。経過時間の状態がまだ届いていない間は undefined で、場所だけを空けておく
-  elapsedTime: string | null | undefined;
+  elapsedTime: PresenterTimerProps["elapsedTime"];
   joinUrl: string;
-  displayUrl: string;
   wordCloud: ReactNode;
   onPreviousSlide: () => void;
   onNextSlide: () => void;
+  onOpenDisplay: () => void;
+  onCopyJoinLinkFailed: () => void;
   onStartTimer: () => void;
   onResetTimer: () => void;
   onEnd: () => void;
@@ -28,42 +29,27 @@ export function PresenterToolScreen({
   exclamations,
   elapsedTime,
   joinUrl,
-  displayUrl,
   wordCloud,
   onPreviousSlide,
   onNextSlide,
+  onOpenDisplay,
+  onCopyJoinLinkFailed,
   onStartTimer,
   onResetTimer,
   onEnd,
 }: PresenterToolScreenProps) {
   const current = slides[currentSlide - 1];
   const next = slides[currentSlide];
-  const previousSlide = currentSlide > 1 ? onPreviousSlide : undefined;
-  const nextSlide = next ? onNextSlide : undefined;
   const [overlayOpen, setOverlayOpen] = useState(false);
 
-  const handleSlideKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing)
-      return;
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== " ") return;
-    // フォーカス中のボタンに Space が届く前に止める。メニュー・確認中は止めず、背後のスライドも動かさない。
-    if (overlayOpen) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.type === "keydown") {
-      if (event.key === "ArrowLeft") previousSlide?.();
-      else nextSlide?.();
-    }
+  // メニュー・確認中はキーを止めず、背後のスライドも動かさない
+  useSlideKeys({
+    slideNumber: currentSlide,
+    lastSlideNumber: slides.length,
+    onPrevious: onPreviousSlide,
+    onNext: onNextSlide,
+    paused: overlayOpen,
   });
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => handleSlideKey(event);
-    window.addEventListener("keydown", handleKey, true);
-    window.addEventListener("keyup", handleKey, true);
-    return () => {
-      window.removeEventListener("keydown", handleKey, true);
-      window.removeEventListener("keyup", handleKey, true);
-    };
-  }, []);
 
   return (
     <main
@@ -81,51 +67,31 @@ export function PresenterToolScreen({
             />
           )}
         </div>
-        <nav
-          aria-label="スライドの切り替え"
-          className="flex h-8 shrink-0 items-center gap-2 rounded-[9px] border border-dark-border bg-dark-surface px-2"
-        >
-          <button
-            type="button"
-            aria-label="前のスライド"
-            disabled={!previousSlide}
-            onClick={previousSlide}
-            className="cursor-pointer disabled:cursor-default disabled:opacity-40"
-          >
-            <IconChevronLeft aria-hidden="true" className="size-6" />
-          </button>
-          <span className="text-center tabular-nums">
-            <span className="tracking-[0.27em]">{currentSlide}/</span>
-            <span className="tracking-[0.04em]">{slides.length}</span>
-          </span>
-          <button
-            type="button"
-            aria-label="次のスライド"
-            disabled={!nextSlide}
-            onClick={nextSlide}
-            className="cursor-pointer disabled:cursor-default disabled:opacity-40"
-          >
-            <IconChevronRight aria-hidden="true" className="size-6" />
-          </button>
-        </nav>
+        <SlideSwitcher
+          slideNumber={currentSlide}
+          lastSlideNumber={slides.length}
+          onPrevious={onPreviousSlide}
+          onNext={onNextSlide}
+        />
         <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
-          <RecentExclamations key={currentSlide} items={exclamations} />
+          <RecentExclamations items={exclamations} />
           <div className="min-h-0 min-w-0">{wordCloud}</div>
         </div>
       </div>
       <div className="flex min-h-0 min-w-0 flex-col gap-4">
-        <div className="flex aspect-video min-h-0 w-full items-center justify-center">
-          {next ? (
+        {next ? (
+          <div className="aspect-video min-h-0 w-full">
             <img
               src={next.imageUrl}
               alt={`次のスライド ${currentSlide + 1}`}
               className="size-full object-contain"
             />
-          ) : (
-            // TODO: 最終スライドのデザインが決まったら、次がないことの表示を合わせる。
-            <p>次のスライドはありません</p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex aspect-video min-h-0 w-full items-center justify-center rounded-xl border border-base-bg bg-dark-surface">
+            <p className="text-dark-text/60">最後のスライドです</p>
+          </div>
+        )}
         <section
           aria-label="現在のスライドの台本"
           className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-base-bg bg-dark-surface p-6 text-[22px] leading-[1.6] tracking-[0.04em] wrap-anywhere whitespace-pre-wrap [line-break:strict]"
@@ -134,32 +100,11 @@ export function PresenterToolScreen({
           {current?.script}
         </section>
         <div className="flex shrink-0 items-stretch gap-5">
-          {elapsedTime === null ? (
-            // TODO: 開始前のボタンの見た目は Figma にないので、仮に経過時間の枠と同じ大きさで、
-            // 「参加リンク」「終了」ボタンと同じ見た目にしている。デザインが決まったら合わせる。
-            <button
-              type="button"
-              className={`${presenterButtonBaseClass} h-22 min-w-0 flex-1 font-noto`}
-              onClick={onStartTimer}
-            >
-              発表計測スタート
-            </button>
-          ) : (
-            <div className="@container flex h-22 min-w-0 flex-1 items-center justify-center rounded-xl border border-base-bg bg-dark-surface font-noto leading-none font-bold">
-              {elapsedTime !== undefined && (
-                <span
-                  role="timer"
-                  aria-label="経過時間"
-                  className="text-[min(64px,28cqw)] tabular-nums"
-                >
-                  {elapsedTime}
-                </span>
-              )}
-            </div>
-          )}
+          <PresenterTimer elapsedTime={elapsedTime} onStart={onStartTimer} />
           <PresenterActions
             joinUrl={joinUrl}
-            displayUrl={displayUrl}
+            onOpenDisplay={onOpenDisplay}
+            onCopyJoinLinkFailed={onCopyJoinLinkFailed}
             onResetTimer={onResetTimer}
             onEnd={onEnd}
             onOverlayChange={setOverlayOpen}

@@ -1,11 +1,14 @@
 import type { Exclamation } from "@shared/exclamation";
-import { joinPath, screenPath } from "@shared/paths";
+import { joinPath } from "@shared/paths";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
+import { openDisplayWindow } from "../../features/display-window/open-display-window";
+import { type SlideDirection, useSlideKeyListener } from "../../features/display-window/slide-keys";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
+import { Notice, useNoticeMessage } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -15,15 +18,17 @@ import { PresenterToolScreen } from "./PresenterToolScreen";
 import { addExclamations, recentExclamations } from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
 
-const FAILURE_DISPLAY_MS = 5000;
+type PresenterToolScreenContainerProps = {
+  presenterToken: string;
+  displayOpenFailed: boolean;
+  onDisplayOpen: (opened: boolean) => void;
+};
 
-export function PresenterToolScreenContainer({ presenterToken }: { presenterToken: string }) {
+export function PresenterToolScreenContainer(props: PresenterToolScreenContainerProps) {
   // 切り替える部分が引いた発表は準備中のときのものかもしれないので、台本を引き直す
-  const lookup = usePresenterPresentation(presenterToken);
+  const lookup = usePresenterPresentation(props.presenterToken);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
-  return (
-    <ConnectedPresenterTool presenterToken={presenterToken} presentation={lookup.presentation} />
-  );
+  return <ConnectedPresenterTool {...props} presentation={lookup.presentation} />;
 }
 
 // 経過時間が動いている間、秒の表示が変わる時点ごとに今の時刻を返し直す
@@ -46,10 +51,9 @@ function useNow(timerStartedAt: number | null): number {
 function ConnectedPresenterTool({
   presenterToken,
   presentation,
-}: {
-  presenterToken: string;
-  presentation: PresenterPresentation;
-}) {
+  displayOpenFailed,
+  onDisplayOpen,
+}: PresenterToolScreenContainerProps & { presentation: PresenterPresentation }) {
   const param = { presenterToken };
   const presenter = client.api.presenter[":presenterToken"];
 
@@ -57,7 +61,7 @@ function ConnectedPresenterTool({
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useNoticeMessage();
   const [timerSync] = useState(
     () =>
       new TimerSync(async () => {
@@ -103,15 +107,8 @@ function ConnectedPresenterTool({
     },
   );
 
-  useEffect(() => {
-    if (failure === null) return;
-    const timeout = window.setTimeout(() => setFailure(null), FAILURE_DISPLAY_MS);
-    return () => window.clearTimeout(timeout);
-  }, [failure]);
-
   const now = useNow(timer?.timerStartedAt ?? null);
   // 経過時間で毎秒描き直すので、「！」が届いたときだけ数え直し、ワードクラウドの配置を決め直させない。
-  // TODO: 0件のときの見た目は Figma にないので、ワードクラウドは仮に見出しだけを出している。
   const cloudWords = useMemo(() => countWords(exclamations), [exclamations]);
 
   // 画面は WebSocket のメッセージで変わるので、応答は失敗を出すことにだけ使う
@@ -125,18 +122,25 @@ function ConnectedPresenterTool({
   }
 
   // current_slide_changed が届く前にもう一度押したときは、同じ番号をもう一度送る
-  function switchSlide(offset: number) {
-    const slideNumber = currentSlide + offset;
+  function switchSlide(direction: SlideDirection) {
+    const slideNumber = currentSlide + (direction === "previous" ? -1 : 1);
     if (slideNumber < 1 || slideNumber > presentation.slides.length) return;
     return operate("スライドを切り替えられませんでした", () =>
       presenter["current-slide"].$put({ param, json: { slideNumber } }),
     );
   }
 
-  // 取得の失敗は次につなぎ直すまで出し続けるので、その間に起きた操作の失敗を先に出す
+  useSlideKeyListener(presentation.joinCode, (direction) => {
+    void switchSlide(direction);
+  });
+
+  // 取得の失敗と発表画面を開けなかったことは消えるまで出し続けるので、その間に起きた操作の失敗を先に出す
   const notice =
     failure ??
-    (loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null);
+    (loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null) ??
+    (displayOpenFailed
+      ? "発表画面を開けませんでした。メニューの「発表画面を開く」から開いてください"
+      : null);
 
   return (
     <>
@@ -145,16 +149,16 @@ function ConnectedPresenterTool({
         currentSlide={currentSlide}
         exclamations={recentExclamations(
           exclamations,
-          currentSlide,
           // 一覧の応答の timeOrigin は使わない。この画面は、経過時間が動いていない間の「！」をすべて「開始前」と出す
           timer?.timerStartedAt ?? null,
         )}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
-        wordCloud={<WordCloud words={cloudWords} />}
+        wordCloud={<WordCloud words={cloudWords} emptyText="コメントはまだありません" />}
         joinUrl={location.origin + joinPath(presentation.joinCode)}
-        displayUrl={location.origin + screenPath(presentation.joinCode)}
-        onPreviousSlide={() => switchSlide(-1)}
-        onNextSlide={() => switchSlide(1)}
+        onPreviousSlide={() => switchSlide("previous")}
+        onNextSlide={() => switchSlide("next")}
+        onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
+        onCopyJoinLinkFailed={() => setFailure("参加リンクをコピーできませんでした")}
         onStartTimer={() =>
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }
@@ -164,12 +168,8 @@ function ConnectedPresenterTool({
         onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
       />
       <ConnectionLostNotice status={status} />
-      {/* TODO(#179): 失敗したことの表示はデザインにないので、仮の見た目にしている */}
-      {notice !== null && (
-        <output className="fixed top-12 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-light-text px-4 py-2 text-sm text-light-bg">
-          {notice}
-        </output>
-      )}
+      {/* 通信が切れている間は同じ場所に切れたことの知らせを出すので、失敗の知らせは重ねない */}
+      {notice !== null && status !== "reconnecting" && <Notice>{notice}</Notice>}
     </>
   );
 }
