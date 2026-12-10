@@ -16,19 +16,26 @@ function exclamation(id: string, slideNumber: number, secondsFromOrigin: number)
   };
 }
 
-test("現在のスライドの「！」だけが、新しい順に並ぶ", () => {
+test("発表のすべてのスライドの「！」が、新しい順にスライド番号つきで並ぶ", () => {
   const exclamations = [
     exclamation("a", 2, 10),
     exclamation("b", 1, 20),
     exclamation("c", 2, 30),
     exclamation("d", 3, 40),
   ];
-  expect(recentExclamations(exclamations, 2, ORIGIN).map((item) => item.id)).toEqual(["c", "a"]);
+  expect(
+    recentExclamations(exclamations, ORIGIN).map(({ id, slideNumber }) => ({ id, slideNumber })),
+  ).toEqual([
+    { id: "d", slideNumber: 3 },
+    { id: "c", slideNumber: 2 },
+    { id: "b", slideNumber: 1 },
+    { id: "a", slideNumber: 2 },
+  ]);
 });
 
 test("起点から送信時刻までを分と秒で出し、起点より前は「開始前」と出す", () => {
   const exclamations = [exclamation("a", 1, -1), exclamation("b", 1, 0), exclamation("c", 1, 75)];
-  expect(recentExclamations(exclamations, 1, ORIGIN).map((item) => item.presentationTime)).toEqual([
+  expect(recentExclamations(exclamations, ORIGIN).map((item) => item.presentationTime)).toEqual([
     "01:15",
     "00:00",
     "開始前",
@@ -37,7 +44,7 @@ test("起点から送信時刻までを分と秒で出し、起点より前は�
 
 test("経過時間が動いていなくて起点がないときは、どの「！」にも「開始前」と出す", () => {
   const exclamations = [exclamation("a", 1, 0), exclamation("b", 1, 75)];
-  expect(recentExclamations(exclamations, 1, null).map((item) => item.presentationTime)).toEqual([
+  expect(recentExclamations(exclamations, null).map((item) => item.presentationTime)).toEqual([
     "開始前",
     "開始前",
   ]);

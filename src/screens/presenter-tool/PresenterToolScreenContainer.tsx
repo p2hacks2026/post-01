@@ -157,7 +157,6 @@ function ConnectedPresenterTool({
         currentSlide={currentSlide}
         exclamations={recentExclamations(
           exclamations,
-          currentSlide,
           // 一覧の応答の timeOrigin は使わない。この画面は、経過時間が動いていない間の「！」をすべて「開始前」と出す
           timer?.timerStartedAt ?? null,
         )}
