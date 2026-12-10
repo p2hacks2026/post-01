@@ -11,8 +11,12 @@ import { PresentationSetupScreen } from "./PresentationSetupScreen";
 import { ScriptAutosave } from "./script-autosave";
 import type { PresentationNames } from "./SettingsCard";
 
-type TopProps = { onCreated: (presenterToken: string) => Promise<void> };
+type BeforeImportProps = {
+  view: "before-import";
+  onCreated: (presenterToken: string) => Promise<void>;
+};
 type PreparedProps = {
+  view: "prepared";
   presenterToken: string;
   onDisplayOpen: (opened: boolean) => void;
   presentation: Pick<
@@ -29,12 +33,12 @@ async function saveNames(presenterToken: string, names: PresentationNames) {
   return response.status === 204;
 }
 
-export function PresentationSetupScreenContainer(props: TopProps | PreparedProps) {
-  if ("onCreated" in props) return <ImportScreen {...props} />;
+export function PresentationSetupScreenContainer(props: BeforeImportProps | PreparedProps) {
+  if (props.view === "before-import") return <ImportScreen {...props} />;
   return <PreparedScreen key={props.presenterToken} {...props} />;
 }
 
-function ImportScreen({ onCreated }: TopProps) {
+function ImportScreen({ onCreated }: BeforeImportProps) {
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<ImportError>();
   // 取り込みの途中で設定した値も保存できるよう、保存するときは ref から読む
@@ -99,6 +103,7 @@ function ImportScreen({ onCreated }: TopProps) {
 
   return (
     <PresentationSetupScreen
+      view="before-import"
       names={names}
       onNamesSave={async (newNames) => {
         namesRef.current = newNames;
@@ -168,6 +173,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   return (
     <>
       <PresentationSetupScreen
+        view="prepared"
         names={names}
         onNamesSave={async (newNames) => {
           const saved = await saveNames(presenterToken, newNames).catch(() => false);
@@ -189,7 +195,6 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
         }}
         onStart={start}
       />
-      {/* TODO(#199): 発表準備画面の知らせの出し方は、見た目を合わせるときに決める */}
       {notice !== null && <Notice>{notice}</Notice>}
     </>
   );

@@ -1,145 +1,144 @@
-import { IconPresentation } from "@tabler/icons-react";
-import { type ReactNode, useState } from "react";
+import { IconExternalLink } from "@tabler/icons-react";
+import { useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
+import { setupButtonClass } from "./setup-button";
 import { SlideList } from "./SlideList";
 import { StartButton } from "./StartButton";
 
-const linkButtonClass =
-  "flex h-10 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[7px] border border-light-border bg-white p-2 font-bold text-light-text hover:border-light-text focus-visible:outline-2 focus-visible:outline-secondary";
-
 export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
 
-// slides がないときは PDF を取り込む前、あるときは準備中の発表として描く
+type BeforeImportProps = {
+  view: "before-import";
+  importing: boolean;
+  importError?: ImportError;
+  onFileSelect: (file: File) => void;
+  onRetryUpload?: () => void;
+};
+
+type PreparedProps = {
+  view: "prepared";
+  slides: readonly Slide[];
+  joinUrl: string;
+  scriptSaveFailed: boolean;
+  starting?: boolean;
+  startFailed?: boolean;
+  onScriptChange: (slideIndex: number, script: string) => void;
+  onOpenDisplay: () => void;
+  onCopyJoinLinkFailed: () => void;
+  onStart: () => void;
+};
+
 export type PresentationSetupScreenProps = {
   names: PresentationNames;
   onNamesSave: (names: PresentationNames) => Promise<boolean>;
-} & (
-  | {
-      slides?: undefined;
-      importing: boolean;
-      importError?: ImportError;
-      onFileSelect: (file: File) => void;
-      onRetryUpload?: () => void;
-    }
-  | {
-      slides: readonly Slide[];
-      joinUrl: string;
-      scriptSaveFailed: boolean;
-      starting?: boolean;
-      startFailed?: boolean;
-      onScriptChange: (slideIndex: number, script: string) => void;
-      onOpenDisplay: () => void;
-      onCopyJoinLinkFailed: () => void;
-      onStart: () => void;
-    }
-);
+} & (BeforeImportProps | PreparedProps);
 
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
-  let slideList: ReactNode = null;
-  let links: ReactNode = null;
-  let slideArea: ReactNode;
-  let script: ReactNode = null;
-  let scriptSaveFailed = false;
-  let onStart: (() => void) | undefined;
-  if (props.slides === undefined) {
-    slideArea = (
-      <PdfDropZone
-        importing={props.importing}
-        importError={props.importError}
-        onFileSelect={props.onFileSelect}
-        onRetryUpload={props.onRetryUpload}
-      />
-    );
-  } else {
-    const { slides, onScriptChange } = props;
-    const selectedSlide = slides[selectedIndex];
-    slideList = (
-      <SlideList
-        thumbnailUrls={slides.map((slide) => slide.thumbnailUrl)}
-        selectedIndex={selectedIndex}
-        onSelect={setSelectedIndex}
-      />
-    );
-    slideArea = selectedSlide && (
-      <img
-        src={selectedSlide.imageUrl}
-        alt={`スライド ${selectedIndex + 1}`}
-        className="size-full rounded-[10px] object-contain shadow-sm"
-      />
-    );
-    script = selectedSlide && (
-      <textarea
-        aria-label={`スライド ${selectedIndex + 1} の台本`}
-        value={selectedSlide.script}
-        readOnly={props.starting}
-        onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
-        className="size-full resize-none bg-transparent px-6 py-4 text-xl leading-snug font-bold tracking-wider text-[#4b4b4b]"
-      />
-    );
-    // TODO: 参加リンクのコピーボタンと「発表画面を開く」ボタンは Figma にないので、仮に左の列の下に置いている。
-    // デザインが決まったら、置く場所と見た目を合わせる
-    links = (
-      <div className="flex shrink-0 flex-col gap-2 border-t border-primary p-4">
-        <CopyJoinLinkButton
-          joinUrl={props.joinUrl}
-          className={linkButtonClass}
-          onCopyFailed={props.onCopyJoinLinkFailed}
-        />
-        <button type="button" className={linkButtonClass} onClick={props.onOpenDisplay}>
-          <IconPresentation aria-hidden="true" className="size-5.5" />
-          発表画面を開く
-        </button>
+  const header = (
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 font-bold">
+        <p className="min-h-lh truncate text-xl">{props.names.presentationName}</p>
+        <p className="truncate text-dark-text-muted">{props.names.presenterName}</p>
       </div>
+      <SettingsCard
+        names={props.names}
+        presentationNameRequired={props.view === "prepared"}
+        onSave={props.onNamesSave}
+      />
+    </div>
+  );
+
+  if (props.view === "before-import") {
+    return (
+      <SidebarLayout
+        tone="dark"
+        initialSidebarWidth={280}
+        header={header}
+        sidebar={null}
+        contentClassName="flex p-12"
+      >
+        <div className="mx-auto w-full max-w-255">
+          <PdfDropZone
+            importing={props.importing}
+            importError={props.importError}
+            onFileSelect={props.onFileSelect}
+            onRetryUpload={props.onRetryUpload}
+          />
+        </div>
+      </SidebarLayout>
     );
-    scriptSaveFailed = props.scriptSaveFailed;
-    onStart = props.starting ? undefined : props.onStart;
   }
 
+  const { slides, onScriptChange } = props;
+  const selectedSlide = slides[selectedIndex];
   return (
     <SidebarLayout
-      tone="light"
+      tone="dark"
       initialSidebarWidth={280}
-      header={
-        <>
-          <div className="min-w-0 flex-1 font-bold">
-            <p className="min-h-lh truncate text-xl text-black">{props.names.presentationName}</p>
-            <p className="truncate text-[#5c5c5c]">{props.names.presenterName}</p>
-          </div>
-          <SettingsCard
-            names={props.names}
-            presentationNameRequired={props.slides !== undefined}
-            onSave={props.onNamesSave}
-          />
-        </>
+      header={header}
+      sidebar={
+        <SlideList
+          thumbnailUrls={slides.map((slide) => slide.thumbnailUrl)}
+          selectedIndex={selectedIndex}
+          onSelect={setSelectedIndex}
+        />
       }
-      sidebar={slideList}
-      sidebarFooter={links}
       contentClassName="flex p-12"
     >
       {/* justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない */}
-      <div className="m-auto flex w-full max-w-5xl flex-col gap-8">
-        {/* PDF を取り込む前とあとで下の行が動かないよう、中身がなくても 16:9 の高さを取る */}
-        <div className="aspect-video">{slideArea}</div>
-        <div className="flex gap-10">
-          <div className="flex h-40 min-w-0 flex-1 flex-col gap-1">
-            <div className="min-h-0 flex-1 rounded-lg bg-neutral-200">{script}</div>
-            {scriptSaveFailed && (
+      <div className="m-auto flex w-full max-w-255 flex-col gap-8">
+        <div className="aspect-video border border-dark-border">
+          {selectedSlide && (
+            <img
+              src={selectedSlide.imageUrl}
+              alt={`スライド ${selectedIndex + 1}`}
+              className="size-full object-contain"
+            />
+          )}
+        </div>
+        <div className="flex items-center gap-8">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {selectedSlide && (
+              <textarea
+                aria-label={`スライド ${selectedIndex + 1} の台本`}
+                value={selectedSlide.script}
+                readOnly={props.starting}
+                onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
+                className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em]"
+              />
+            )}
+            {props.scriptSaveFailed && (
               <p role="alert" className="text-sm font-bold text-primary">
                 台本を保存できませんでした
               </p>
             )}
-            {props.slides && props.startFailed && (
+            {props.startFailed && (
               <p role="alert" className="text-sm font-bold text-primary">
                 発表を開始できませんでした。もう一度お試しください
               </p>
             )}
           </div>
-          <StartButton onStart={onStart} />
+          <div className="flex w-41 shrink-0 flex-col gap-2">
+            <StartButton disabled={props.starting ?? false} onStart={props.onStart} />
+            <CopyJoinLinkButton
+              joinUrl={props.joinUrl}
+              className={`${setupButtonClass} w-full`}
+              onCopyFailed={props.onCopyJoinLinkFailed}
+            />
+            <button
+              type="button"
+              className={`${setupButtonClass} w-full`}
+              onClick={props.onOpenDisplay}
+            >
+              <IconExternalLink aria-hidden="true" className="size-5.5" />
+              発表画面を開く
+            </button>
+          </div>
         </div>
       </div>
     </SidebarLayout>

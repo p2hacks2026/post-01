@@ -37,7 +37,7 @@ export function PdfDropZone({
   return (
     <div
       aria-busy={importing}
-      className="flex size-full flex-col items-center justify-center gap-6 rounded-[5px] border-4 border-dashed border-light-border bg-[#f7f7f7]"
+      className="flex size-full flex-col items-center justify-center gap-6 rounded-xl border-4 border-dashed border-dark-border bg-dark-surface"
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         // 既定の動きのままだと、ブラウザが置かれたファイルを開いて画面から離れる
@@ -58,12 +58,12 @@ export function PdfDropZone({
           <div className="flex flex-col items-center gap-2">
             <button
               type="button"
-              className="h-16 rounded-[5px] bg-white px-9 text-xl font-bold text-primary shadow-md"
+              className="h-16 cursor-pointer rounded-[7px] border border-dark-border bg-dark-bg px-9 text-xl font-bold text-primary hover:border-dark-text focus-visible:outline-2 focus-visible:outline-secondary"
               onClick={() => inputRef.current?.click()}
             >
               ファイルを選ぶ
             </button>
-            <p className="flex gap-2.5 text-xs text-light-text-muted">
+            <p className="flex gap-2.5 text-xs tracking-[-0.08em] text-dark-text-muted">
               <span>PDF</span>
               <span>1ファイル {PDF_MAX_MEGABYTES}MBまで</span>
             </p>
