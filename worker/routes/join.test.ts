@@ -70,7 +70,9 @@ test("発行していない文字列で引いたとき404で presentation_not_fo
 });
 
 test("準備中の発表をハイフンで区切った小文字の文字列で引いたとき200で保存した形の文字列の URL を入れた聴取者用の中身だけを返す", async () => {
-  const { joinCode } = await createTestPresentation(createDb(env.DB), { pageCount: 1 });
+  const { joinCode, slidesVersion } = await createTestPresentation(createDb(env.DB), {
+    pageCount: 1,
+  });
   const lower = joinCode.toLowerCase();
 
   const res = await exports.default.fetch(url(`${lower.slice(0, 3)}-${lower.slice(3)}`));
@@ -81,8 +83,8 @@ test("準備中の発表をハイフンで区切った小文字の文字列で�
     currentSlide: null,
     slides: [
       {
-        thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
-        imageUrl: `/api/slide-images/${joinCode}/1/image.webp`,
+        thumbnailUrl: `/api/slide-images/${joinCode}/${slidesVersion}/1/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/${slidesVersion}/1/image.webp`,
       },
     ],
     maxShownSlide: 0,

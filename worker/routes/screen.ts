@@ -14,7 +14,7 @@ export const screen = new Hono<{ Bindings: Env }>()
     const body: ScreenPresentation = {
       state,
       currentSlide,
-      slides: slideImageUrls(found.joinCode, found.pageCount),
+      slides: slideImageUrls(found.joinCode, found.slidesVersion, found.pageCount),
     };
     return c.json(body, 200);
   })

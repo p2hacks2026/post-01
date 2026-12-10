@@ -28,7 +28,9 @@ test("発行していない文字列で引いたとき404で presentation_not_fo
 });
 
 test("終了した発表を参加リンクの文字列で引いたとき200で表示用の中身だけを返す", async () => {
-  const { id, joinCode } = await createTestPresentation(createDb(env.DB), { pageCount: 2 });
+  const { id, joinCode, slidesVersion } = await createTestPresentation(createDb(env.DB), {
+    pageCount: 2,
+  });
   await saveTestProgress(id, { state: "ended", currentSlide: 2, maxShownSlide: 2 });
 
   const res = await exports.default.fetch(url(joinCode));
@@ -39,12 +41,12 @@ test("終了した発表を参加リンクの文字列で引いたとき200で�
     currentSlide: 2,
     slides: [
       {
-        thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
-        imageUrl: `/api/slide-images/${joinCode}/1/image.webp`,
+        thumbnailUrl: `/api/slide-images/${joinCode}/${slidesVersion}/1/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/${slidesVersion}/1/image.webp`,
       },
       {
-        thumbnailUrl: `/api/slide-images/${joinCode}/2/thumbnail.webp`,
-        imageUrl: `/api/slide-images/${joinCode}/2/image.webp`,
+        thumbnailUrl: `/api/slide-images/${joinCode}/${slidesVersion}/2/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/${slidesVersion}/2/image.webp`,
       },
     ],
   });

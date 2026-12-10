@@ -19,6 +19,11 @@ export const presentations = sqliteTable(
       .default({}),
     // 画像がそろうまでは NULL で、その発表はどのルートからも引けない
     slidesCompletedAt: integer("slides_completed_at", { mode: "timestamp_ms" }),
+    // PDF と画像の R2 のキーと画像の URL に入れるバージョンで、取り込むたびに替わる
+    slidesVersion: text("slides_version").notNull(),
+    // PDF を入れ直している間だけ値を持ち、画像がそろったら slides_version と page_count に移す
+    pendingSlidesVersion: text("pending_slides_version"),
+    pendingPageCount: integer("pending_page_count"),
   },
   (table) => [primaryKey({ columns: [table.id] })],
 );

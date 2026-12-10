@@ -2,8 +2,9 @@ import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, expect, test, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
-import type { PresenterPresentation } from "@shared/presentation";
+import { PDF_MAX_BYTES, SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
+import type { ServerMessage } from "@shared/messages";
+import type { PresenterPresentation, ScreenPresentation } from "@shared/presentation";
 import type { ExclamationList } from "@shared/exclamation";
 import type { PresenterTimer } from "@shared/timer";
 import { createDb } from "../db";
@@ -72,7 +73,9 @@ test("参加リンクの文字列で引いたとき404で presentation_not_found
 
 test("準備中の発表を発表者用の文字列で引いたとき200で発表名と発表者名とスライドごとの画像の URL と台本を返す", async () => {
   const db = createDb(env.DB);
-  const { id, presenterToken, joinCode } = await createTestPresentation(db, { pageCount: 2 });
+  const { id, presenterToken, joinCode, slidesVersion } = await createTestPresentation(db, {
+    pageCount: 2,
+  });
   await db
     .update(presentations)
     .set({ scripts: { "2": "2枚目の台本" } })
@@ -91,13 +94,13 @@ test("準備中の発表を発表者用の文字列で引いたとき200で発�
     presenterName: "",
     slides: [
       {
-        thumbnailUrl: `/api/slide-images/${joinCode}/1/thumbnail.webp`,
-        imageUrl: `/api/slide-images/${joinCode}/1/image.webp`,
+        thumbnailUrl: `/api/slide-images/${joinCode}/${slidesVersion}/1/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/${slidesVersion}/1/image.webp`,
         script: "",
       },
       {
-        thumbnailUrl: `/api/slide-images/${joinCode}/2/thumbnail.webp`,
-        imageUrl: `/api/slide-images/${joinCode}/2/image.webp`,
+        thumbnailUrl: `/api/slide-images/${joinCode}/${slidesVersion}/2/thumbnail.webp`,
+        imageUrl: `/api/slide-images/${joinCode}/${slidesVersion}/2/image.webp`,
         script: "2枚目の台本",
       },
     ],
@@ -472,7 +475,7 @@ async function storedKeys(joinCode: string) {
 }
 
 test("画像がそろう前の発表に2枚を送ったとき204を返し、決まったキーに WebP として保存する", async () => {
-  const { presenterToken, joinCode } = await createImporting();
+  const { presenterToken, joinCode, slidesVersion } = await createImporting();
   const thumbnail = webpBytes(20);
   const image = webpBytes(40);
 
@@ -482,8 +485,10 @@ test("画像がそろう前の発表に2枚を送ったとき204を返し、決�
   });
 
   expect(res.status).toBe(204);
-  const savedThumbnail = await env.BUCKET.get(`slides/${joinCode}/2/thumbnail.webp`);
-  const savedImage = await env.BUCKET.get(`slides/${joinCode}/2/image.webp`);
+  const savedThumbnail = await env.BUCKET.get(
+    `slides/${joinCode}/${slidesVersion}/2/thumbnail.webp`,
+  );
+  const savedImage = await env.BUCKET.get(`slides/${joinCode}/${slidesVersion}/2/image.webp`);
   expect(savedThumbnail?.httpMetadata?.contentType).toBe("image/webp");
   expect(new Uint8Array((await savedThumbnail?.arrayBuffer()) ?? [])).toEqual(thumbnail);
   expect(savedImage?.httpMetadata?.contentType).toBe("image/webp");
@@ -491,7 +496,7 @@ test("画像がそろう前の発表に2枚を送ったとき204を返し、決�
 });
 
 test("同じスライドに2回送ったとき後に送った画像で上書きする", async () => {
-  const { presenterToken, joinCode } = await createImporting();
+  const { presenterToken, joinCode, slidesVersion } = await createImporting();
   await putImages(presenterToken, 1, { thumbnail: webpFile(webpBytes(20)), image: webpFile() });
 
   const res = await putImages(presenterToken, 1, {
@@ -500,7 +505,7 @@ test("同じスライドに2回送ったとき後に送った画像で上書き�
   });
 
   expect(res.status).toBe(204);
-  const saved = await env.BUCKET.get(`slides/${joinCode}/1/thumbnail.webp`);
+  const saved = await env.BUCKET.get(`slides/${joinCode}/${slidesVersion}/1/thumbnail.webp`);
   expect(new Uint8Array((await saved?.arrayBuffer()) ?? [])).toEqual(webpBytes(30));
 });
 
@@ -591,7 +596,7 @@ test("スライド番号がページ数を超えるときと0のとき404で sli
   }
 });
 
-test("画像がそろったあとの発表に送ったとき409で invalid_state を返して保存しない", async () => {
+test("画像がそろったあとで PDF を入れ直していない発表に送ったとき409で invalid_state を返して保存しない", async () => {
   const { presenterToken, joinCode } = await create();
 
   const res = await putImages(presenterToken, 1);
@@ -659,7 +664,7 @@ test("画像が1枚でも足りないとき完了は409を返し、発表は引�
   expect((await exports.default.fetch(url(presenterToken))).status).toBe(404);
 });
 
-test("画像がそろったあとの発表に完了を送ったとき204を返す", async () => {
+test("画像がそろったあとで PDF を入れ直していない発表に完了を送ったとき204を返す", async () => {
   const { presenterToken } = await create();
 
   const res = await exports.default.fetch(url(presenterToken, "/slides/complete"), {
@@ -676,6 +681,250 @@ test("参加リンクの文字列で完了を送ったとき404で presentation_
 
   expect(res.status).toBe(404);
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+function putPdf(token: string, { bytes = 1, type = "application/pdf", pageCount = "2" } = {}) {
+  const query = new URLSearchParams({ filename: "other.pdf", pageCount });
+  return exports.default.fetch(url(token, `/pdf?${query.toString()}`), {
+    method: "PUT",
+    headers: { "Content-Type": type },
+    body: new Uint8Array(bytes),
+  });
+}
+
+const complete = (token: string) =>
+  exports.default.fetch(url(token, "/slides/complete"), { method: "POST" });
+
+async function presenterSlides(token: string) {
+  const res = await exports.default.fetch(url(token));
+  const body: PresenterPresentation = await res.json();
+  return body.slides;
+}
+
+async function pendingOf(id: string) {
+  const rows = await createDb(env.DB)
+    .select({
+      slidesVersion: presentations.pendingSlidesVersion,
+      pageCount: presentations.pendingPageCount,
+    })
+    .from(presentations)
+    .where(eq(presentations.id, id));
+  return rows[0];
+}
+
+async function storedPdfs(id: string) {
+  const listed = await env.BUCKET.list({ prefix: `pdfs/${id}/` });
+  return listed.objects.map((object) => object.key);
+}
+
+async function connect(path: string) {
+  const res = await exports.default.fetch(`http://example.com/api/${path}/ws`, upgrade);
+  const ws = res.webSocket;
+  if (!ws) throw new Error("webSocket not found");
+  const received: ServerMessage[] = [];
+  ws.addEventListener("message", (event) => {
+    received.push(JSON.parse(event.data as string));
+  });
+  ws.accept();
+  await expect.poll(() => received.length).toBe(1);
+  return { ws, received };
+}
+
+test("準備中の発表に PDF を入れ直して全ページの画像と完了を送ると、3種類の URL で新しいバージョンの画像を返し、発表名と参加リンクの文字列は変えない", async () => {
+  const { presenterToken, joinCode, slidesVersion } = await create();
+
+  expect((await putPdf(presenterToken, { pageCount: "2" })).status).toBe(204);
+  await putImages(presenterToken, 1);
+  await putImages(presenterToken, 2);
+  expect((await complete(presenterToken)).status).toBe(204);
+
+  const res = await exports.default.fetch(url(presenterToken));
+  const body: PresenterPresentation = await res.json();
+  const version = body.slides[0]?.imageUrl.split("/")[4];
+  expect(version).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  expect(version).not.toBe(slidesVersion);
+  expect(body).toMatchObject({ joinCode, presentationName: "slides" });
+  expect(body.slides).toEqual(
+    [1, 2].map((slideNumber) => ({
+      thumbnailUrl: `/api/slide-images/${joinCode}/${version}/${slideNumber}/thumbnail.webp`,
+      imageUrl: `/api/slide-images/${joinCode}/${version}/${slideNumber}/image.webp`,
+      script: "",
+    })),
+  );
+  for (const kind of ["screen", "join"]) {
+    const other = await exports.default.fetch(`http://example.com/api/${kind}/${joinCode}`);
+    const { slides }: ScreenPresentation = await other.json();
+    expect(
+      slides.map((slide) => slide.imageUrl),
+      kind,
+    ).toEqual(body.slides.map((slide) => slide.imageUrl));
+  }
+  const image = await exports.default.fetch(`http://example.com${body.slides[1]?.imageUrl}`);
+  expect(image.status).toBe(200);
+});
+
+test("入れ直した PDF は新しいバージョンのキーに application/pdf で保存し、完了するまでは前のスライドを返す", async () => {
+  const { id, presenterToken, joinCode } = await create();
+  const before = await presenterSlides(presenterToken);
+
+  await putPdf(presenterToken, { bytes: 4, pageCount: "2" });
+  await putImages(presenterToken, 1);
+
+  const pending = await pendingOf(id);
+  expect(pending).toEqual({
+    slidesVersion: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/),
+    pageCount: 2,
+  });
+  const pdf = await env.BUCKET.get(`pdfs/${id}/${pending?.slidesVersion}.pdf`);
+  expect(pdf?.httpMetadata?.contentType).toBe("application/pdf");
+  expect(pdf?.size).toBe(4);
+  expect(await presenterSlides(presenterToken)).toEqual(before);
+  const screen = await exports.default.fetch(`http://example.com/api/screen/${joinCode}`);
+  const { slides }: ScreenPresentation = await screen.json();
+  expect(slides).toEqual(before.map(({ thumbnailUrl, imageUrl }) => ({ thumbnailUrl, imageUrl })));
+});
+
+test("ページ数を減らして入れ直したとき、同じ番号の台本は残り、新しいページ数を超える番号の台本は消える", async () => {
+  const { presenterToken } = await create();
+  for (const slideNumber of [1, 2, 3]) {
+    await put(presenterToken, `/scripts/${slideNumber}`, { script: `${slideNumber}枚目` });
+  }
+
+  await putPdf(presenterToken, { pageCount: "2" });
+  await putImages(presenterToken, 1);
+  await putImages(presenterToken, 2);
+  await complete(presenterToken);
+
+  expect((await presenterSlides(presenterToken)).map((slide) => slide.script)).toEqual([
+    "1枚目",
+    "2枚目",
+  ]);
+});
+
+test.each([
+  { input: { type: "text/plain" }, status: 415, error: "unsupported_file_type" },
+  { input: { bytes: PDF_MAX_BYTES + 1 }, status: 413, error: "file_too_large" },
+])(
+  "$error になるファイルで入れ直したとき $status を返し、スライドも台本も変えずに何も保存しない",
+  async ({ input, status, error }) => {
+    const { id, presenterToken } = await create();
+    await put(presenterToken, "/scripts/1", { script: "1枚目" });
+    const before = await presenterSlides(presenterToken);
+
+    const res = await putPdf(presenterToken, input);
+
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error });
+    expect(await presenterSlides(presenterToken)).toEqual(before);
+    expect(await pendingOf(id)).toEqual({ slidesVersion: null, pageCount: null });
+    expect(await storedPdfs(id)).toEqual([]);
+  },
+);
+
+test.each(["presenting", "ended"] as const)(
+  "%s の発表で PDF を入れ直したとき409で invalid_state を返し、何も保存しない",
+  async (state) => {
+    const { id, presenterToken } = await create();
+    await saveTestProgress(id, { state, currentSlide: 1, maxShownSlide: 1 });
+
+    const res = await putPdf(presenterToken);
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "invalid_state" });
+    expect(await pendingOf(id)).toEqual({ slidesVersion: null, pageCount: null });
+    expect(await storedPdfs(id)).toEqual([]);
+  },
+);
+
+test("参加リンクの文字列で PDF を入れ直したとき404で presentation_not_found を返し、何も保存しない", async () => {
+  const { id, joinCode } = await create();
+
+  const res = await putPdf(joinCode);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "presentation_not_found" });
+  expect(await pendingOf(id)).toEqual({ slidesVersion: null, pageCount: null });
+  expect(await storedPdfs(id)).toEqual([]);
+});
+
+test("入れ直している間に送った画像は入れ直したバージョンのキーに置き、スライド番号は新しいページ数で確かめる", async () => {
+  const { id, presenterToken, joinCode } = await create();
+  await putPdf(presenterToken, { pageCount: "2" });
+  const pending = await pendingOf(id);
+
+  expect((await putImages(presenterToken, 2)).status).toBe(204);
+  const res = await putImages(presenterToken, 3);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "slide_not_found" });
+  expect(await storedKeys(joinCode)).toEqual([
+    `slides/${joinCode}/${pending?.slidesVersion}/2/image.webp`,
+    `slides/${joinCode}/${pending?.slidesVersion}/2/thumbnail.webp`,
+  ]);
+});
+
+test("入れ直したバージョンの画像が足りないとき、前のバージョンの画像がそろっていても完了は409を返し、前のスライドのままにする", async () => {
+  const { presenterToken, joinCode, slidesVersion } = await create();
+  for (const slideNumber of [1, 2, 3]) {
+    for (const file of ["thumbnail.webp", "image.webp"]) {
+      await env.BUCKET.put(`slides/${joinCode}/${slidesVersion}/${slideNumber}/${file}`, "old");
+    }
+  }
+  const before = await presenterSlides(presenterToken);
+  await putPdf(presenterToken, { pageCount: "2" });
+  await putImages(presenterToken, 1);
+
+  const res = await complete(presenterToken);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await presenterSlides(presenterToken)).toEqual(before);
+});
+
+test("入れ直しの途中でもう一度入れ直したとき、後の PDF のバージョンとページ数で取り込む", async () => {
+  const { id, presenterToken } = await create();
+  await putPdf(presenterToken, { pageCount: "2" });
+  const first = await pendingOf(id);
+
+  await putPdf(presenterToken, { pageCount: "1" });
+  await putImages(presenterToken, 1);
+
+  const second = await pendingOf(id);
+  expect(second?.slidesVersion).not.toBe(first?.slidesVersion);
+  expect((await complete(presenterToken)).status).toBe(204);
+  const slides = await presenterSlides(presenterToken);
+  expect(slides).toHaveLength(1);
+  expect(slides[0]?.imageUrl).toContain(`/${second?.slidesVersion}/`);
+});
+
+test("途中でやめた入れ直しの画像は、次の入れ直しの完了では数えない", async () => {
+  const { presenterToken } = await create();
+  await putPdf(presenterToken, { pageCount: "2" });
+  await putImages(presenterToken, 1);
+  await putImages(presenterToken, 2);
+
+  await putPdf(presenterToken, { pageCount: "2" });
+  const res = await complete(presenterToken);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await presenterSlides(presenterToken)).toHaveLength(3);
+});
+
+test("入れ直しを完了したとき、発表者用、表示用、参加リンクの接続に slides_changed が届く", async () => {
+  const { presenterToken, joinCode } = await create();
+  const connections = await Promise.all(
+    [`presenter/${presenterToken}`, `screen/${joinCode}`, `join/${joinCode}`].map(connect),
+  );
+
+  await putPdf(presenterToken, { pageCount: "1" });
+  await putImages(presenterToken, 1);
+  await complete(presenterToken);
+
+  for (const { ws, received } of connections) {
+    await expect.poll(() => received.at(-1)).toEqual({ type: "slides_changed" });
+    ws.close(1000);
+  }
 });
 
 test.each(["/start", "/end"])(
