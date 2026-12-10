@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import PremoteLogo from "./premote-logo.svg?react";
+import { PremoteLogo } from "./PremoteLogo";
 
 const meta = {
   component: PremoteLogo,
@@ -8,20 +8,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const OnLight: Story = {
+export const Light: Story = {
+  args: { tone: "light" },
   decorators: [
     (Story) => (
-      <div className="flex bg-light-bg p-12 text-[28px] text-light-text">
+      <div className="flex bg-light-bg p-12 text-[28px]">
         <Story />
       </div>
     ),
   ],
 };
 
-export const OnDark: Story = {
+export const Dark: Story = {
+  args: { tone: "dark" },
   decorators: [
     (Story) => (
-      <div className="flex bg-dark-surface p-12 text-[28px] text-dark-text">
+      <div className="flex bg-dark-bg p-12 text-[28px]">
         <Story />
       </div>
     ),

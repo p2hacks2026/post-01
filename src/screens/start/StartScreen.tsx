@@ -1,5 +1,5 @@
 import { USERNAME_MAX_LENGTH } from "@shared/limits";
-import PremoteLogo from "../../components/premote-logo.svg?react";
+import { PremoteLogo } from "../../components/PremoteLogo";
 import { useState, type ReactNode } from "react";
 
 type StartScreenProps = { view: "form"; onJoin: (username: string) => void } | { view: "waiting" };
@@ -43,8 +43,9 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
 
   return (
     <Card className="gap-12 rounded-[20px]">
-      <h1 className="flex text-[28px] text-black">
-        <PremoteLogo />
+      <h1 className="flex text-[28px]">
+        {/* TODO: カードを暗い色にしたらダーク用のロゴにする（#214） */}
+        <PremoteLogo tone="light" />
       </h1>
       {/* Enter での送信は form に任せる（日本語の変換を確定する Enter では送信されない） */}
       <form
