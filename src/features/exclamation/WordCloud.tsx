@@ -14,15 +14,37 @@ function placedKey({ word, label, x, y, fontSize }: PlacedWord): string {
 
 type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
+export const WORD_CLOUD_VARIANTS = ["presenterTool", "review"] as const;
+export type WordCloudVariant = (typeof WORD_CLOUD_VARIANTS)[number];
+
+const VARIANT_STYLES = {
+  presenterTool: {
+    cardClassName: "gap-3 p-4",
+    headingClassName: "text-xs leading-[1.18]",
+    minFontSize: 20,
+  },
+  review: {
+    cardClassName: "gap-8 p-12",
+    headingClassName: "text-base leading-[1.18]",
+    minFontSize: 16,
+  },
+} as const satisfies Record<
+  WordCloudVariant,
+  { cardClassName: string; headingClassName: string; minFontSize: number }
+>;
+
 // words は countWords が返す並び。届くたびに渡してよく、表示は1秒に1回までにまとめる。
 // 言葉の位置は d3-cloud で決め、出ている言葉はできるだけ同じ位置に残す。
 export function WordCloud({
   words,
+  variant,
   emptyText,
 }: {
   words: readonly CloudWord[];
+  variant: WordCloudVariant;
   emptyText?: string;
 }) {
+  const { cardClassName, headingClassName, minFontSize } = VARIANT_STYLES[variant];
   const headingId = useId();
   const areaRef = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<[number, number] | null>(null);
@@ -65,7 +87,9 @@ export function WordCloud({
     const run = () => {
       if (cancelled) return;
       const previous = new Map(shown.current.map((p) => [p.word.text, p]));
-      throttle.current?.push(fitWords(words, (sized) => layoutWords(sized, area, previous)));
+      throttle.current?.push(
+        fitWords(words, (sized) => layoutWords(sized, area, previous), minFontSize),
+      );
     };
     // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
     const text =
@@ -77,14 +101,14 @@ export function WordCloud({
     return () => {
       cancelled = true;
     };
-  }, [words, area]);
+  }, [words, area, minFontSize]);
 
   return (
     <section
       aria-labelledby={headingId}
-      className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3 rounded-xl border border-dark-border bg-dark-surface p-4 font-noto font-bold text-dark-text antialiased"
+      className={`flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border border-dark-border bg-dark-surface font-noto font-bold text-dark-text antialiased ${cardClassName}`}
     >
-      <h2 id={headingId} className="text-xs leading-[1.18]">
+      <h2 id={headingId} className={headingClassName}>
         みんなの注目！
       </h2>
       {emptyText !== undefined && words.length === 0 && (

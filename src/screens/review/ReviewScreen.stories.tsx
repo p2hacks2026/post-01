@@ -75,7 +75,12 @@ function argsFor(exclamationCounts: readonly number[]) {
     slides,
     timeOrigin: TIME_ORIGIN,
     exclamationCounts: countByKind(slides),
-    wordCloud: <WordCloud words={countWords(slides.flatMap((slide) => slide.exclamations))} />,
+    wordCloud: (
+      <WordCloud
+        words={countWords(slides.flatMap((slide) => slide.exclamations))}
+        variant="review"
+      />
+    ),
     exportHtmlStatus: "idle" as const,
     onExportHtml: fn(),
   };
