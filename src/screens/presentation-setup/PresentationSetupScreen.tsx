@@ -2,7 +2,7 @@ import { IconPresentation } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
-import { openDisplayWindow } from "../../features/presentation-links/open-display-window";
+import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { SlideList } from "./SlideList";

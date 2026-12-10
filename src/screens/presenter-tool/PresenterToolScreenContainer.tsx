@@ -4,6 +4,8 @@ import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
+import { openDisplayWindow } from "../../features/display-window/open-display-window";
+import { useSlideKeyListener } from "../../features/display-window/slide-keys";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
@@ -17,13 +19,19 @@ import { TimerSync } from "./timer-sync";
 
 const FAILURE_DISPLAY_MS = 5000;
 
-export function PresenterToolScreenContainer({ presenterToken }: { presenterToken: string }) {
+type PresenterToolScreenContainerProps = {
+  presenterToken: string;
+  // 開始の確認で進んだときに、発表画面のウィンドウを開けなかったかどうか
+  displayOpenFailed: boolean;
+  // メニューの「発表画面を開く」で発表画面のウィンドウを開けたときに呼ぶ
+  onDisplayOpen: () => void;
+};
+
+export function PresenterToolScreenContainer(props: PresenterToolScreenContainerProps) {
   // 切り替える部分が引いた発表は準備中のときのものかもしれないので、台本を引き直す
-  const lookup = usePresenterPresentation(presenterToken);
+  const lookup = usePresenterPresentation(props.presenterToken);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
-  return (
-    <ConnectedPresenterTool presenterToken={presenterToken} presentation={lookup.presentation} />
-  );
+  return <ConnectedPresenterTool {...props} presentation={lookup.presentation} />;
 }
 
 // 経過時間が動いている間、秒の表示が変わる時点ごとに今の時刻を返し直す
@@ -46,10 +54,9 @@ function useNow(timerStartedAt: number | null): number {
 function ConnectedPresenterTool({
   presenterToken,
   presentation,
-}: {
-  presenterToken: string;
-  presentation: PresenterPresentation;
-}) {
+  displayOpenFailed,
+  onDisplayOpen,
+}: PresenterToolScreenContainerProps & { presentation: PresenterPresentation }) {
   const param = { presenterToken };
   const presenter = client.api.presenter[":presenterToken"];
 
@@ -133,10 +140,22 @@ function ConnectedPresenterTool({
     );
   }
 
-  // 取得の失敗は次につなぎ直すまで出し続けるので、その間に起きた操作の失敗を先に出す
+  // 発表画面のウィンドウで押したキーでも、この画面のキーと同じように切り替える
+  useSlideKeyListener(presentation.joinCode, (direction) => {
+    void switchSlide(direction === "previous" ? -1 : 1);
+  });
+
+  function openDisplay() {
+    if (openDisplayWindow(location.origin + screenPath(presentation.joinCode))) onDisplayOpen();
+  }
+
+  // 取得の失敗と発表画面を開けなかったことは消えるまで出し続けるので、その間に起きた操作の失敗を先に出す
   const notice =
     failure ??
-    (loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null);
+    (loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null) ??
+    (displayOpenFailed
+      ? "発表画面を開けませんでした。メニューの「発表画面を開く」から開いてください"
+      : null);
 
   return (
     <>
@@ -152,9 +171,9 @@ function ConnectedPresenterTool({
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
         wordCloud={<WordCloud words={cloudWords} />}
         joinUrl={location.origin + joinPath(presentation.joinCode)}
-        displayUrl={location.origin + screenPath(presentation.joinCode)}
         onPreviousSlide={() => switchSlide(-1)}
         onNextSlide={() => switchSlide(1)}
+        onOpenDisplay={openDisplay}
         onStartTimer={() =>
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }

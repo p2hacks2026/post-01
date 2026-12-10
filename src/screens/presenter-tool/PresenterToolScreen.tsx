@@ -13,10 +13,10 @@ export type PresenterToolScreenProps = {
   // 開始前は null、計測中は「00:12」の形。経過時間の状態がまだ届いていない間は undefined で、場所だけを空けておく
   elapsedTime: string | null | undefined;
   joinUrl: string;
-  displayUrl: string;
   wordCloud: ReactNode;
   onPreviousSlide: () => void;
   onNextSlide: () => void;
+  onOpenDisplay: () => void;
   onStartTimer: () => void;
   onResetTimer: () => void;
   onEnd: () => void;
@@ -28,10 +28,10 @@ export function PresenterToolScreen({
   exclamations,
   elapsedTime,
   joinUrl,
-  displayUrl,
   wordCloud,
   onPreviousSlide,
   onNextSlide,
+  onOpenDisplay,
   onStartTimer,
   onResetTimer,
   onEnd,
@@ -159,7 +159,7 @@ export function PresenterToolScreen({
           )}
           <PresenterActions
             joinUrl={joinUrl}
-            displayUrl={displayUrl}
+            onOpenDisplay={onOpenDisplay}
             onResetTimer={onResetTimer}
             onEnd={onEnd}
             onOverlayChange={setOverlayOpen}

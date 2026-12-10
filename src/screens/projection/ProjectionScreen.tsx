@@ -3,6 +3,7 @@ import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
 import { formatJoinCode, normalizeJoinCode } from "@shared/join-code";
 import { joinPath } from "@shared/paths";
 import { useEffect, useEffectEvent, useState } from "react";
+import type { SlideDirection } from "../../features/display-window/slide-keys";
 import { DISPLAY_DURATION_MS } from "./projection-state";
 import "./projection.css";
 
@@ -20,7 +21,12 @@ function enterFullscreen() {
   });
 }
 
-export function ProjectionScreen(props: ProjectionScreenProps) {
+// この画面は自分ではスライドを切り替えず、→、←、Space を onSlideKey で発表者ツール画面に伝える
+export function ProjectionScreen({
+  onSlideKey,
+  ...props
+}: ProjectionScreenProps & { onSlideKey: (direction: SlideDirection) => void }) {
+  const sendSlideKey = useEffectEvent(onSlideKey);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
@@ -36,6 +42,8 @@ export function ProjectionScreen(props: ProjectionScreenProps) {
         case "arrowleft":
         case "arrowright":
           // Space によるボタンの作動と、埋め込み先のスライド操作を防ぐ。
+          // 発表者ツール画面と同じく、Shift を押しているときは切り替えない。
+          if (!event.shiftKey) sendSlideKey(event.key === "ArrowLeft" ? "previous" : "next");
           break;
         default:
           return;
