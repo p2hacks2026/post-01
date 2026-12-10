@@ -1,7 +1,7 @@
 import type { Exclamation } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useEffectEvent, useState } from "react";
-import { type SlideDirection, slideDirectionOf } from "../../features/display-window/slide-keys";
+import { type SlideDirection, slideStepOf } from "../../features/display-window/slide-keys";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import {
   CHARACTER_SIZE,
@@ -37,10 +37,10 @@ export function ProjectionScreen({
   const sendSlideKey = useEffectEvent(onSlideKey);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      const direction = slideDirectionOf(event);
+      const direction = slideStepOf(event, "projection");
       if (direction !== null) {
         sendSlideKey(direction);
-        // Space によるボタンの作動と、埋め込み先のスライド操作を防ぐ
+        // Space と Enter によるボタンの作動と、埋め込み先のスライド操作を防ぐ
         event.preventDefault();
         event.stopPropagation();
         return;

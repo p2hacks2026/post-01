@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { CommentInput } from "../../components/CommentInput";
 import { SlideSwitcher } from "../../components/SlideSwitcher";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import type { SlideDirection } from "../../features/display-window/slide-keys";
 import { useSlideKeys } from "../../features/display-window/useSlideKeys";
 import { Anchored } from "./Anchored";
 import { AnchoredBubble } from "./AnchoredBubble";
@@ -48,8 +49,7 @@ type ReadOnlyCommentProps = {
   nextSlideImageUrl: string | null;
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: Exclamation[];
-  onPreviousSlide: () => void;
-  onNextSlide: () => void;
+  onSwitchSlide: (direction: SlideDirection) => void;
 };
 
 // 発表中は「！」を置く表示、発表が終了したあとは見返すだけの閲覧専用の表示にする
@@ -181,17 +181,10 @@ function ReadOnlyComment({
   slideImageUrl,
   nextSlideImageUrl,
   exclamations,
-  onPreviousSlide,
-  onNextSlide,
+  onSwitchSlide,
 }: ReadOnlyCommentProps) {
   const bubbles = useExclamationBubbles(slideNumber);
-  useSlideKeys({
-    slideNumber,
-    lastSlideNumber,
-    onPrevious: onPreviousSlide,
-    onNext: onNextSlide,
-    paused: false,
-  });
+  useSlideKeys({ keys: "comment", onSwitchSlide, paused: false });
 
   return (
     <CommentSlideStage
@@ -207,8 +200,8 @@ function ReadOnlyComment({
         <SlideSwitcher
           slideNumber={slideNumber}
           lastSlideNumber={lastSlideNumber}
-          onPrevious={onPreviousSlide}
-          onNext={onNextSlide}
+          onPrevious={() => onSwitchSlide("previous")}
+          onNext={() => onSwitchSlide("next")}
         />
       }
       footerGap={SLIDE_SWITCHER_GAP}
