@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { CreatedPresentation } from "@shared/presentation";
+import { presentationNameFromFilename } from "@shared/presentation-name";
 import { createDb } from "../db";
 import { createPresentation, newPresentationId } from "../db/presentations";
 import { pdfUpload } from "../validators";
@@ -16,7 +17,7 @@ export const presentations = new Hono<{ Bindings: Env }>().post("/", pdfUpload, 
   // 発表の行を作れなかったら PDF だけを残さない
   const created = await createPresentation(createDb(c.env.DB), {
     id,
-    presentationName: withoutPdfExtension(filename),
+    presentationName: presentationNameFromFilename(filename),
     pageCount,
   }).catch(async (error: unknown) => {
     await c.env.BUCKET.delete(key).catch((deleteError: unknown) => console.error(deleteError));
@@ -29,8 +30,3 @@ export const presentations = new Hono<{ Bindings: Env }>().post("/", pdfUpload, 
   };
   return c.json(body, 201);
 });
-
-// 拡張子だけのファイル名は、発表名が空にならないようにそのまま使う
-function withoutPdfExtension(filename: string) {
-  return filename.replace(/(?<=.)\.pdf$/i, "");
-}

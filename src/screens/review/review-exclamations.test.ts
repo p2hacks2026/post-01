@@ -1,0 +1,66 @@
+import type { Exclamation } from "@shared/exclamation";
+import type { ExclamationKindId } from "@shared/exclamation-kinds";
+import { describe, expect, test } from "vitest";
+import { countByKind, groupBySlide } from "./review-exclamations";
+
+let nextId = 0;
+function exclamation(slideNumber: number, kind: ExclamationKindId = "wa"): Exclamation {
+  nextId += 1;
+  return {
+    id: String(nextId),
+    slideNumber,
+    position: { x: 0.5, y: 0.5 },
+    kind,
+    text: null,
+    username: null,
+    sentAt: nextId,
+  };
+}
+
+function slide(n: number) {
+  return { thumbnailUrl: `thumbnail-${n}.webp`, imageUrl: `image-${n}.webp` };
+}
+
+describe("groupBySlide", () => {
+  test("「！」をスライド番号ごとに、渡された順のまま分ける", () => {
+    const first = exclamation(2);
+    const second = exclamation(1);
+    const third = exclamation(2);
+
+    const grouped = groupBySlide([slide(1), slide(2)], [first, second, third]);
+
+    expect(grouped.map((s) => s.exclamations)).toEqual([[second], [first, third]]);
+  });
+
+  test("「！」が1件もないスライドにも空の一覧を作る", () => {
+    const grouped = groupBySlide([slide(1), slide(2), slide(3)], [exclamation(2)]);
+
+    expect(grouped.map((s) => s.exclamations.length)).toEqual([0, 1, 0]);
+  });
+
+  test("スライドの画像の URL だけを残し、台本は渡さない", () => {
+    const presenterSlide = { ...slide(1), script: "台本" };
+    const [grouped] = groupBySlide([presenterSlide], []);
+
+    expect(grouped).toEqual({ ...slide(1), exclamations: [] });
+  });
+});
+
+describe("countByKind", () => {
+  test("種類ごとに数え、1件もない種類は0にする", () => {
+    const counts = countByKind([
+      exclamation(1, "wa"),
+      exclamation(2, "atsui"),
+      exclamation(1, "wa"),
+    ]);
+
+    expect(counts).toEqual({
+      wa: 2,
+      atsui: 1,
+      naichau: 0,
+      naruhodo: 0,
+      omoshiroi: 0,
+      kininaru: 0,
+    });
+  });
+});
