@@ -52,6 +52,8 @@ Preview は、本番と同じ Worker の下に作られる PR ごとの環境で
 
 Durable Objects は同期に使い、発表の途中で変わる値も保存する（[020](adr/020-sync-with-one-durable-object-per-presentation.md)、[067](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）。D1 には、準備で決まる値と「！」を保存する（[067](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）。D1 のデータベースは、本番用が `prex`、Preview 用が `prex-preview` である。R2 には元の PDF とスライドの画像を保存する（[036](adr/036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md)）。R2 のバケットも、本番用が `prex`、Preview 用が `prex-preview` である。
 
+Workers AI は、本番も Preview も同じアカウントのものを呼ぶ。バインディングは最上位と `previews` の両方に `ai` として書く。Workers AI は手元で動かないので、手元の開発サーバーも `wrangler login` したアカウントの Workers AI を呼ぶ。テストでは呼ばず、呼び出しをモックにする（`vitest.config.ts` の `remoteBindings: false`）。
+
 Preview 用の D1 のデータベースと R2 のバケットには、動作の確認で作られたデータが入る。PR が閉じられても残るので、要らなくなったら消す。
 
 Preview 用のシークレットを入れ直しても、すでにある Preview には反映されない。反映されるのは、そのあとに作られた Preview だけである。

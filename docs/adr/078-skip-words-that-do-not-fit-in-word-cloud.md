@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[088-shrink-all-words-before-truncating-words-wider-than-card.md](088-shrink-all-words-before-truncating-words-wider-than-card.md) を参照）
 
 ## 背景
 
