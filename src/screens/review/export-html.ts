@@ -1,0 +1,41 @@
+import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
+import { EXCLAMATION_KIND_ICON_DATA_URLS } from "../../features/exclamation/kind-icon-data-urls";
+import { countWords, sizeWords } from "../../features/exclamation/word-cloud";
+import { buildHtmlExport, type HtmlExportSlide } from "../../features/html-export/buildHtmlExport";
+import { downloadHtml } from "../../features/html-export/download";
+import { htmlFileName } from "../../features/html-export/file-name";
+import { slideImageToDataUrl } from "../../features/html-export/slide-image";
+import type { ReviewScreenProps } from "./ReviewScreen";
+
+export type HtmlExportSource = Pick<
+  ReviewScreenProps,
+  "presentationName" | "presenterName" | "startedAt" | "endedAt" | "slides" | "timeOrigin"
+>;
+
+// 振り返り画面が取ってある発表と「！」から HTML ファイルを作り、ダウンロードさせる
+export async function exportHtml(source: HtmlExportSource): Promise<void> {
+  // TODO: 画像を1枚でも取れなければ全体を失敗にする。md に書かれていないので決まるまでの実装
+  const slides: HtmlExportSlide[] = [];
+  // 縮める途中の画像を同時に何枚もメモリに持たないよう、1枚ずつ処理する
+  for (const slide of source.slides) {
+    slides.push({
+      imageDataUrl: await slideImageToDataUrl(slide.imageUrl),
+      exclamations: slide.exclamations.map((exclamation) => ({
+        ...exclamation,
+        time: formatExclamationTime(exclamation.sentAt, source.timeOrigin),
+      })),
+    });
+  }
+  const words = sizeWords(countWords(source.slides.flatMap((slide) => slide.exclamations)));
+  const html = buildHtmlExport({
+    title: source.presentationName,
+    presentationName: source.presentationName,
+    presenterName: source.presenterName,
+    startedAt: source.startedAt,
+    endedAt: source.endedAt,
+    slides,
+    words: words.map(({ label, fontSize, color }) => ({ label, fontSize, color })),
+    kindIconDataUrls: EXCLAMATION_KIND_ICON_DATA_URLS,
+  });
+  downloadHtml(html, htmlFileName(source.presentationName));
+}
