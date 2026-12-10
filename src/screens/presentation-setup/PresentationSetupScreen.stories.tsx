@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, screen, within } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import {
   PresentationSetupScreen,
   type PresentationSetupScreenProps,
@@ -78,6 +78,8 @@ const beforeImportArgs = {
 
 export const BeforeImport: Story = { args: beforeImportArgs };
 
+export const Restorable: Story = { args: { ...beforeImportArgs, onRestore: fn() } };
+
 export const Importing: Story = { args: { ...beforeImportArgs, importing: true } };
 
 export const NotPdf: Story = { args: { ...beforeImportArgs, importError: "not-pdf" } };
@@ -110,6 +112,10 @@ const preparedArgs = {
   onOpenDisplay: fn(),
   onCopyJoinLinkFailed: fn(),
   onStart: fn(),
+  replacing: false,
+  reloadFailed: false,
+  onPdfReplace: fn(),
+  onPdfReject: fn(),
 };
 
 export const Prepared: Story = { args: preparedArgs };
@@ -127,6 +133,38 @@ export const ScriptSaveFailed: Story = {
 };
 
 export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
+
+export const Replacing: Story = { args: { ...preparedArgs, replacing: true } };
+
+export const ReloadFailedAfterReplace: Story = { args: { ...preparedArgs, reloadFailed: true } };
+
+export const ReplaceConfirmation: Story = {
+  args: preparedArgs,
+  play: async ({ canvasElement, userEvent }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("file input not found");
+    await userEvent.upload(
+      input,
+      new File(["%PDF-1.4"], "slides.pdf", { type: "application/pdf" }),
+    );
+    await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "PDFを差し替えますか？",
+    });
+  },
+};
+
+export const ReplaceRejectedNotPdf: Story = {
+  args: preparedArgs,
+  play: async ({ canvasElement, userEvent }) => {
+    const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error("file input not found");
+    await userEvent.upload(input, new File(["hello"], "notes.pdf", { type: "application/pdf" }));
+    await waitFor(() => expect(preparedArgs.onPdfReject).toHaveBeenCalledWith("not-pdf"));
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole("alertdialog"),
+    ).not.toBeInTheDocument();
+  },
+};
 
 export const StartConfirmation: Story = {
   args: preparedArgs,
