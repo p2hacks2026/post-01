@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { apiError } from "@shared/api-error";
 import { blankToNull, newExclamationSchema, type Exclamation } from "@shared/exclamation";
 import type { AudiencePresentation } from "@shared/presentation";
-import { withConnectionKind } from "../durable-objects/presentation";
+import { presentationStub, withConnectionKind } from "../durable-objects/presentation";
 import { exclamationList } from "../exclamation-list";
 import { createDb } from "../db";
 import { insertExclamation, newExclamationId } from "../db/exclamations";
@@ -14,7 +14,8 @@ export const join = new Hono<{ Bindings: Env }>()
   .get("/:joinCode", async (c) => {
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const { state, currentSlide, maxShownSlide } = await c.env.PRESENTATION.getByName(
+    const { state, currentSlide, maxShownSlide } = await presentationStub(
+      c.env,
       found.id,
     ).getProgress();
     const body: AudiencePresentation = {
@@ -35,7 +36,7 @@ export const join = new Hono<{ Bindings: Env }>()
     const db = createDb(c.env.DB);
     const found = await findPresentationByJoinCode(db, c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = c.env.PRESENTATION.getByName(found.id);
+    const presentation = presentationStub(c.env, found.id);
     const { state, maxShownSlide } = await presentation.getProgress();
     if (state !== "presenting") return c.json(apiError("invalid_state"), 409);
     const { slideNumber, position, kind, text, username } = c.req.valid("json");
@@ -66,5 +67,5 @@ export const join = new Hono<{ Bindings: Env }>()
     }
     const found = await findPresentationByJoinCode(createDb(c.env.DB), c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    return c.env.PRESENTATION.getByName(found.id).fetch(withConnectionKind(c.req.raw, "join"));
+    return presentationStub(c.env, found.id).fetch(withConnectionKind(c.req.raw, "join"));
   });

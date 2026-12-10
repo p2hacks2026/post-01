@@ -34,6 +34,11 @@ const PREPARING: Progress = {
   endedAt: null,
 };
 
+// 最初の呼び出しが海外から来ても北東アジアに作る
+export function presentationStub(env: Env, presentationId: string) {
+  return env.PRESENTATION.getByName(presentationId, { locationHint: "apac-ne" });
+}
+
 // 画面が送ってきた同じ名前のヘッダーは上書きする
 export function withConnectionKind(request: Request, kind: ConnectionKind): Request {
   const headers = new Headers(request.headers);
