@@ -19,7 +19,7 @@ import "./projection.css";
 type ProjectedExclamation = Pick<Exclamation, "id" | "kind" | "position"> & { expiresAt?: number };
 
 type ProjectionScreenProps =
-  | { state: "preparing"; joinOrigin: string; joinCode: string }
+  | { state: "preparing"; joinUrl: string; joinCode: string }
   | { state: "presenting"; imageUrl: string; exclamations: readonly ProjectedExclamation[] }
   | { state: "ended"; imageUrl: string };
 
@@ -130,7 +130,7 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
         }}
       >
         {layer.state === "preparing" ? (
-          <JoinInvitation joinOrigin={layer.joinOrigin} joinCode={layer.joinCode} />
+          <JoinInvitation joinUrl={layer.joinUrl} joinCode={layer.joinCode} />
         ) : (
           <ProjectedSlide
             imageUrl={layer.imageUrl}

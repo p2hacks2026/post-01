@@ -1,10 +1,10 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { scaleLinear } from "d3-scale";
 
-// 「みんなの注目！」のワードクラウドに出す言葉。範囲と色は #138、数え方は #176 で決めた
+// 「みんなの注目！」のワードクラウドに出す言葉
 export type CloudWord = {
-  // 同じ言葉のうち、最初に届いた語。全角と半角は揃えてあり、英字の大文字と小文字は届いたまま
+  // サーバーが保存した言葉の表記で、発表の中で重ならない
   text: string;
   count: number;
   // 言葉に付いた種類のうち一番多い種類。同数なら新しく届いた種類
@@ -20,20 +20,12 @@ type Tally = {
   kinds: Map<ExclamationKindId, { count: number; lastOrder: number }>;
 };
 
-// 全角空白・全角ASCII・半角カナと句読点の幅を揃える。濁点・半濁点はカタカナと一緒に変換する。
-const WIDTH_VARIANTS = /[\u3099-\u309aァ-ヺ\u3000\uff01-\uff5e\uff61-\uff9f]+/gu;
-
-function unifyWidth(text: string): string {
-  return text.replace(WIDTH_VARIANTS, (part) => part.normalize("NFKC"));
-}
-
-const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
-
-// 文章を語に分ける。記号と空白、1文字の語は返さない
-function splitWords(text: string): string[] {
-  return [...segmenter.segment(unifyWidth(text))]
-    .filter(({ segment, isWordLike }) => isWordLike && [...segment].length > 1)
-    .map(({ segment }) => segment);
+// 一覧で取った言葉と WebSocket で届いた言葉には、同じ「！」のものが入ることがある
+export function addExclamationWords(
+  current: readonly ExclamationWords[],
+  incoming: readonly ExclamationWords[],
+): ExclamationWords[] {
+  return [...new Map([...current, ...incoming].map((item) => [item.exclamationId, item])).values()];
 }
 
 function topKind(kinds: Tally["kinds"]): ExclamationKindId {
@@ -53,19 +45,23 @@ function colorOf(kind: ExclamationKindId): string {
   return found.color;
 }
 
-// 発表のすべての「！」を数える。スライドでは絞らない
-export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
+// スライドでは絞らず、1つのコメントの中の同じ言葉は1件と数え、言葉を取り出す前の「！」は数えない
+export function countWords(
+  exclamations: readonly Exclamation[],
+  exclamationWords: readonly ExclamationWords[],
+): CloudWord[] {
+  const wordsOf = new Map(exclamationWords.map((item) => [item.exclamationId, item.words]));
   // 届いた順に並べる。sort は安定なので、時刻が同じなら配列の順を保つ
   const arrived = exclamations.toSorted((a, b) => a.sentAt - b.sentAt);
   const tallies = new Map<string, Tally>();
 
   arrived.forEach((exclamation, order) => {
-    for (const text of splitWords(exclamation.text ?? "")) {
-      const key = text.toLowerCase();
-      let tally = tallies.get(key);
+    const words = new Map((wordsOf.get(exclamation.id) ?? []).map((word) => [word.id, word]));
+    for (const { id, text } of words.values()) {
+      let tally = tallies.get(id);
       if (!tally) {
         tally = { text, count: 0, lastOrder: order, kinds: new Map() };
-        tallies.set(key, tally);
+        tallies.set(id, tally);
       }
       tally.count += 1;
       tally.lastOrder = order;
@@ -128,14 +124,11 @@ const SHRINK_STEP_PX = 4;
 // 一番大きい文字は、一番小さい文字の2倍までしか小さくしない
 const MIN_SHRUNK_RATIO = 2;
 
-// カードに入る大きさで言葉を置く。words は countWords が返す並び。
-// place は渡された順に言葉を置き、置けない言葉は飛ばして、置けた言葉を返す。
-// 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ一番小さい文字の2倍まで小さくし、全部の言葉を同じ割合で縮める。
-// それでも入りきらないときは、2倍の大きさで置けた言葉だけを残し、残った言葉で大きさを決め直す。
-// どちらの場合も大きさは件数で決まるので、件数の多い言葉が少ない言葉より小さくなることはない。
+// place は渡された順に置けた言葉を返し、canTruncate が false の言葉は1行でカードの幅に収まらなければ置かない
+// 全部が入るまで一番大きい文字を 4px ずつ一番小さい文字の2倍まで下げ、それでも入らなければ置けた言葉だけで大きさを決め直す
 export function fitWords<P extends { word: CloudWord }>(
   words: readonly CloudWord[],
-  place: (sized: readonly SizedWord[]) => P[],
+  place: (sized: readonly SizedWord[], canTruncate: (word: SizedWord) => boolean) => P[],
   minFontSize: number,
 ): P[] {
   const minShrunkMax = minFontSize * MIN_SHRUNK_RATIO;
@@ -143,7 +136,11 @@ export function fitWords<P extends { word: CloudWord }>(
   for (;;) {
     let placed: P[] = [];
     for (let max = MAX_FONT_SIZE_PX; max >= minShrunkMax; max -= SHRINK_STEP_PX) {
-      placed = place(sizeWords(shown, { minFontSize, maxFontSize: max }));
+      const smallest = max - SHRINK_STEP_PX < minShrunkMax;
+      placed = place(
+        sizeWords(shown, { minFontSize, maxFontSize: max }),
+        (word) => smallest || word.fontSize <= minFontSize,
+      );
       if (placed.length === shown.length) return placed;
     }
     shown = placed.map((p) => p.word);

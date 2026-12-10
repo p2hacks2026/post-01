@@ -14,14 +14,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Preparing: Story = {
-  args: { state: "preparing", joinOrigin: "https://example.com", joinCode: "abcdef" },
+  args: { state: "preparing", joinUrl: "https://example.com/join/ABC-DEF", joinCode: "abcdef" },
 };
 
 // 幅を取る文字の参加コードと、長い URL でも、画面からはみ出さない
 export const PreparingWithWideCode: Story = {
   args: {
     state: "preparing",
-    joinOrigin: "https://pr-206-prex.fnova.workers.dev",
+    joinUrl: "https://pr-206-prex.fnova.workers.dev/join/WWW-MMM",
     joinCode: "WWWMMM",
   },
 };

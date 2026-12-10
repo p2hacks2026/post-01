@@ -1,10 +1,10 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { presentationNameFromFilename } from "@shared/presentation-name";
-import { joinPath } from "@shared/paths";
 import { useEffect, useRef, useState } from "react";
 import { client } from "../../api";
 import { Notice, useNoticeMessage } from "../../components/Notice";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
+import { joinUrl } from "../../features/presentation-links/join-url";
 import type { SlideUpload } from "./import-pdf";
 import { readLastPresenterToken, saveLastPresenterToken } from "./last-presentation";
 import { IMPORT_ERROR_MESSAGES, type ImportError } from "./PdfDropZone";
@@ -256,7 +256,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
           return saved;
         }}
         slides={slides}
-        joinUrl={new URL(joinPath(presentation.joinCode), location.origin).href}
+        joinUrl={joinUrl(presentation.joinCode)}
         onOpenDisplay={openDisplay}
         onCopyJoinLinkFailed={() => setNotice("参加リンクをコピーできませんでした")}
         scriptSaveFailed={scriptSaveFailed}

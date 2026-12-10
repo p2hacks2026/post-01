@@ -12,8 +12,21 @@ export type Exclamation = {
   sentAt: number;
 };
 
+// 同じ反応の言葉は、発表の中で同じ ID になる
+export type Word = {
+  id: string;
+  text: string;
+};
+
+export type ExclamationWords = {
+  exclamationId: string;
+  words: Word[];
+};
+
 export type ExclamationList = {
   exclamations: Exclamation[];
+  // 言葉を取り出し終えた「！」だけが入る
+  exclamationWords: ExclamationWords[];
   timeOrigin: number | null;
 };
 
