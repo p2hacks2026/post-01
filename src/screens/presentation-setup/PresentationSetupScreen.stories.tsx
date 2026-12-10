@@ -106,6 +106,7 @@ const preparedArgs = {
   scriptSaveFailed: false,
   onScriptChange: fn(),
   onOpenDisplay: fn(),
+  onCopyJoinLinkFailed: fn(),
   onStart: fn(),
 };
 
