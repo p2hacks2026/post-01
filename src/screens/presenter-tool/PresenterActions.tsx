@@ -3,7 +3,6 @@ import { Menu } from "@base-ui/react/menu";
 import { IconMenu2, IconPower, IconPresentation, IconRotateClockwise } from "@tabler/icons-react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
-import { openDisplayWindow } from "../../features/presentation-links/open-display-window";
 import { presenterButtonClass } from "./presenter-button";
 
 const menuItemClass =
@@ -11,7 +10,7 @@ const menuItemClass =
 
 type PresenterActionsProps = {
   joinUrl: string;
-  displayUrl: string;
+  onOpenDisplay: () => void;
   onResetTimer: () => void;
   onEnd: () => void;
   onOverlayChange: (open: boolean) => void;
@@ -19,7 +18,7 @@ type PresenterActionsProps = {
 
 export function PresenterActions({
   joinUrl,
-  displayUrl,
+  onOpenDisplay,
   onResetTimer,
   onEnd,
   onOverlayChange,
@@ -50,7 +49,7 @@ export function PresenterActions({
                 aria-label="発表メニュー"
                 className="flex flex-col gap-2 rounded-[11px] border border-dark-border bg-dark-surface p-1.5 antialiased outline-none"
               >
-                <Menu.Item className={menuItemClass} onClick={() => openDisplayWindow(displayUrl)}>
+                <Menu.Item className={menuItemClass} onClick={onOpenDisplay}>
                   <IconPresentation aria-hidden="true" className="size-5.5" />
                   発表画面を開く
                 </Menu.Item>

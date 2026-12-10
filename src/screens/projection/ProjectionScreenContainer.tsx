@@ -1,5 +1,6 @@
 import type { ScreenPresentation } from "@shared/presentation";
 import { useEffect, useState } from "react";
+import { useSlideKeySender } from "../../features/display-window/slide-keys";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -48,16 +49,28 @@ function ConnectedProjection({
     return () => window.clearTimeout(timer);
   }, [nextExpiry]);
 
+  const sendSlideKey = useSlideKeySender(joinCode);
+
   const { state, currentSlide, exclamations } = projection;
   const imageUrl =
     currentSlide === null ? undefined : presentation.slides[currentSlide - 1]?.imageUrl;
   return (
     <>
       {state === "preparing" ? (
-        <ProjectionScreen state="preparing" joinOrigin={location.origin} joinCode={joinCode} />
+        <ProjectionScreen
+          state="preparing"
+          joinOrigin={location.origin}
+          joinCode={joinCode}
+          onSlideKey={sendSlideKey}
+        />
       ) : (
         imageUrl && (
-          <ProjectionScreen state={state} imageUrl={imageUrl} exclamations={exclamations} />
+          <ProjectionScreen
+            state={state}
+            imageUrl={imageUrl}
+            exclamations={exclamations}
+            onSlideKey={sendSlideKey}
+          />
         )
       )}
       <ConnectionLostNotice status={status} />

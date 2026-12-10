@@ -22,6 +22,7 @@ const slides = Array.from({ length: 16 }, (_, index) => ({
 const recent: RecentExclamation[] = [
   {
     id: "3",
+    slideNumber: 4,
     kind: "wa",
     username: "びっくりくん",
     presentationTime: "0:12",
@@ -29,6 +30,7 @@ const recent: RecentExclamation[] = [
   },
   {
     id: "2",
+    slideNumber: 4,
     kind: "wa",
     username: "お兄さん",
     presentationTime: "0:12",
@@ -36,6 +38,7 @@ const recent: RecentExclamation[] = [
   },
   {
     id: "1",
+    slideNumber: 3,
     kind: "naruhodo",
     username: "おじさん",
     presentationTime: "0:10",
@@ -74,7 +77,6 @@ function InteractiveScreen(props: PresenterToolScreenProps) {
       {...props}
       currentSlide={currentSlide}
       elapsedTime={elapsedTime}
-      exclamations={currentSlide === props.currentSlide ? props.exclamations : []}
       onPreviousSlide={() => {
         props.onPreviousSlide();
         setCurrentSlide(currentSlide - 1);
@@ -104,10 +106,10 @@ const meta = {
     exclamations: recent,
     elapsedTime: "0:12",
     joinUrl: "https://example.com/join/123456",
-    displayUrl: "https://example.com/screen/123456",
     wordCloud: <WordCloud words={cloudWords} />,
     onPreviousSlide: fn(),
     onNextSlide: fn(),
+    onOpenDisplay: fn(),
     onStartTimer: fn(),
     onResetTimer: fn(),
     onEnd: fn(),
@@ -161,6 +163,7 @@ export const ManyExclamations: Story = {
   args: {
     exclamations: Array.from({ length: 24 }, (_, i) => ({
       id: String(i),
+      slideNumber: Math.max(1, 4 - Math.floor(i / 6)),
       kind: EXCLAMATION_KINDS[i % EXCLAMATION_KINDS.length]!.id,
       username: i % 3 === 0 ? null : "聴取者",
       presentationTime: i < 13 ? `0:${String(12 - i).padStart(2, "0")}` : "開始前",
