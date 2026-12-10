@@ -1,9 +1,18 @@
 import type { Exclamation } from "@shared/exclamation";
-import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
-import { formatJoinCode, normalizeJoinCode } from "@shared/join-code";
-import { joinPath } from "@shared/paths";
+import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useEffectEvent, useState } from "react";
 import { type SlideDirection, slideDirectionOf } from "../../features/display-window/slide-keys";
+import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import {
+  CHARACTER_SIZE,
+  DOT_SIZE,
+  GAP,
+  NAME_FONT_SIZE,
+  NAME_LINE_HEIGHT,
+  inSlide,
+  placeExclamation,
+} from "./exclamation-placement";
+import { JoinInvitation } from "./JoinInvitation";
 import { DISPLAY_DURATION_MS } from "./projection-state";
 import "./projection.css";
 
@@ -133,26 +142,9 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
   });
 }
 
-function JoinInvitation({ joinOrigin, joinCode }: { joinOrigin: string; joinCode: string }) {
-  // TODO: 準備中の参加リンクの見た目が決まったら合わせる。
-  const code = formatJoinCode(normalizeJoinCode(joinCode) ?? joinCode);
-  const url = new URL(joinPath(code), joinOrigin);
-  return (
-    <div className="w-full px-[5vw] text-center">
-      <h1 className="mb-[3vmin] text-[clamp(1rem,3vmin,3rem)]">参加リンク</h1>
-      <p className="text-[clamp(1.25rem,5vmin,5rem)] leading-tight font-bold wrap-anywhere">
-        {url.origin}
-        <wbr />
-        <span className="whitespace-nowrap">{url.pathname}</span>
-      </p>
-    </div>
-  );
-}
-
-// ラベルを指定位置の中央に置き、端に近いときだけ画像内に収める。
-// % はラベルの寸法、cqw と cqh は画像に重ねたコンテナーの寸法を指す。
-function labelOffset(percent: number, unit: "cqw" | "cqh") {
-  return `clamp(${-percent}${unit}, -50%, calc(${100 - percent}${unit} - 100%))`;
+// 端に近いときだけ、キャラクターと名前を画像の内側に寄せる（% はキャラクターと名前の列、cqw は画像に重ねたコンテナーの幅）
+function shiftIntoSlide(percent: number) {
+  return `clamp(${-percent}cqw, -50%, calc(${100 - percent}cqw - 100%))`;
 }
 
 function ProjectedSlide({
@@ -179,7 +171,7 @@ function ProjectedSlide({
       {ratio !== null && (
         <div className="[container-type:size] absolute inset-0">
           {exclamations.map((item) => (
-            <ExclamationLabel key={item.id} item={item} />
+            <ExclamationMark key={item.id} item={item} slideRatio={ratio} />
           ))}
         </div>
       )}
@@ -187,8 +179,7 @@ function ProjectedSlide({
   );
 }
 
-// TODO: スライド上の「！」の見た目が決まったら合わせる。
-function ExclamationLabel({ item }: { item: ProjectedExclamation }) {
+function ExclamationMark({ item, slideRatio }: { item: ProjectedExclamation; slideRatio: number }) {
   const { kind, position, expiresAt } = item;
   // 画像の読み込みを待った場合も、受信時刻から数えて3秒で消える。
   const [delay] = useState(() =>
@@ -196,25 +187,49 @@ function ExclamationLabel({ item }: { item: ProjectedExclamation }) {
       ? undefined
       : Math.min(0, expiresAt - DISPLAY_DURATION_MS - performance.now()),
   );
-  const definition = EXCLAMATION_KINDS.find((entry) => entry.id === kind);
-  if (!definition) return null;
-  const x = position.x * 100;
-  const y = position.y * 100;
+  const { name, color } = getExclamationKind(kind);
+  const { dot, below } = placeExclamation(position, slideRatio);
   return (
-    <span
-      className="absolute w-max max-w-full rounded-full px-[0.6em] py-[0.15em] text-[clamp(0.8rem,2.4cqw,2rem)] leading-tight font-bold text-black"
+    <div
+      className="absolute size-0"
       style={{
-        left: `${x}%`,
-        top: `${y}%`,
-        translate: `${labelOffset(x, "cqw")} ${labelOffset(y, "cqh")}`,
-        backgroundColor: definition.color,
+        ...dot,
         animation:
           delay === undefined
             ? undefined
             : `projection-reaction ${DISPLAY_DURATION_MS}ms linear ${delay}ms both`,
       }}
     >
-      {definition.name}
-    </span>
+      <span
+        aria-hidden="true"
+        className="absolute -translate-1/2 rounded-full"
+        style={{ width: inSlide(DOT_SIZE), height: inSlide(DOT_SIZE), backgroundColor: color }}
+      />
+      <div
+        className={`absolute flex w-max items-center ${below ? "flex-col-reverse" : "flex-col"}`}
+        style={{
+          gap: inSlide(GAP),
+          [below ? "top" : "bottom"]: inSlide(DOT_SIZE / 2 + GAP),
+          left: 0,
+          translate: shiftIntoSlide(position.x * 100),
+        }}
+      >
+        <span
+          className="font-bold whitespace-nowrap"
+          style={{
+            color,
+            fontSize: inSlide(NAME_FONT_SIZE),
+            lineHeight: inSlide(NAME_LINE_HEIGHT),
+          }}
+        >
+          {name}
+        </span>
+        <img
+          src={EXCLAMATION_KIND_ICONS[kind]}
+          alt=""
+          style={{ width: inSlide(CHARACTER_SIZE), height: inSlide(CHARACTER_SIZE) }}
+        />
+      </div>
+    </div>
   );
 }

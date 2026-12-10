@@ -3,6 +3,7 @@
 /* Figma のデザインで使っているウェイトだけを読み込む */
 @import "@fontsource/line-seed-jp/400.css";
 @import "@fontsource/line-seed-jp/700.css";
+@import "@fontsource/line-seed-jp/800.css";
 
 @theme {
   --font-sans: "LINE Seed JP", sans-serif;
@@ -15,7 +16,7 @@
   /* Figma での名前は「base」（--color-base だと text-base が文字サイズではなく色を出すので -bg を付ける） */
   --color-base-bg: #3e3d45;
 
-  /* light は発表準備画面・スタート画面のカード、dark は発表ツール画面・コメント画面・振り返り画面で使う */
+  /* light はスタート画面のカード、dark は発表準備画面・発表ツール画面・コメント画面・振り返り画面で使う */
   --color-light-bg: #ffffff;
   --color-light-text: #1a1a1a;
   /* Figma での名前は、light-border が「line」、light-text-muted が「text/help」 */
@@ -28,12 +29,12 @@
   --color-dark-surface: #2c2c2c;
   --color-dark-border: #404040;
   --color-dark-text: #eeeeee;
+  --color-dark-text-muted: #7f7f7f;
   /* Figma での名前は「text/error」 */
   --color-error: #f4222d;
   /* コメント画面で、スライドの上に覗く前のスライドの色 */
   --color-dark-peek: #626269;
-  /* 次の 2 色は Figma の変数にない。振り返り画面の発表者名と、スライドの画像の枠に使う */
-  --color-dark-text-muted: #5c5c5c;
+  /* Figma の変数にない。振り返り画面のスライドの画像の枠に使う */
   --color-dark-slide-border: #777777;
 }
 
