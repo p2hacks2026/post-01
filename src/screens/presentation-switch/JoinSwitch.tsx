@@ -1,22 +1,14 @@
 import type { AudiencePresentation } from "@shared/presentation";
-import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
+import { CommentScreenContainer } from "../comment/CommentScreenContainer";
 import { StartScreenContainer } from "../start/StartScreenContainer";
 import { LookupFallback } from "./LookupFallback";
-import { Placeholder } from "./Placeholder";
 import { joinScreenFor } from "./screen-for-state";
-import { usePresentationLookup } from "./usePresentationLookup";
+import { useAudiencePresentation } from "./useAudiencePresentation";
 import { usePresentationState } from "./usePresentationState";
 
-async function loadPresentation(joinCode: string): Promise<AudiencePresentation | null> {
-  const res = await client.api.join[":joinCode"].$get({ param: { joinCode } });
-  if (res.status === 404) return null;
-  if (res.status !== 200) throw new Error(`GET join failed: ${res.status}`);
-  return res.json();
-}
-
 export function JoinSwitch({ joinCode }: { joinCode: string }) {
-  const lookup = usePresentationLookup(joinCode, loadPresentation);
+  const lookup = useAudiencePresentation(joinCode);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   return <ByState joinCode={joinCode} presentation={lookup.presentation} />;
 }
@@ -44,8 +36,8 @@ function ByState({
       return (
         <>
           <ConnectionLostNotice status={status} />
-          {/* TODO: #110 で閲覧専用のコメント画面に差し替える */}
-          <Placeholder name="閲覧専用のコメント画面" />
+          {/* 発表中のコメント画面とは描く位置が違うので、終了すると入力の枠ごと外れ、閲覧専用の画面を新しく出す */}
+          <CommentScreenContainer view="read-only" joinCode={joinCode} />
         </>
       );
   }

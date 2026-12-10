@@ -1,8 +1,8 @@
 import "@fontsource/noto-sans-jp/700.css";
 import type { PresenterSlide } from "@shared/presentation";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
-import { slideDirectionOf } from "../../features/display-window/slide-keys";
+import { type ReactNode, useState } from "react";
+import { SlideSwitcher } from "../../components/SlideSwitcher";
+import { useSlideKeys } from "../../features/display-window/useSlideKeys";
 import { PresenterActions } from "./PresenterActions";
 import { presenterButtonBaseClass } from "./presenter-button";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
@@ -39,31 +39,16 @@ export function PresenterToolScreen({
 }: PresenterToolScreenProps) {
   const current = slides[currentSlide - 1];
   const next = slides[currentSlide];
-  const previousSlide = currentSlide > 1 ? onPreviousSlide : undefined;
-  const nextSlide = next ? onNextSlide : undefined;
   const [overlayOpen, setOverlayOpen] = useState(false);
 
-  const handleSlideKey = useEffectEvent((event: KeyboardEvent) => {
-    const direction = slideDirectionOf(event);
-    if (direction === null) return;
-    // フォーカス中のボタンに Space が届く前に止める。メニュー・確認中は止めず、背後のスライドも動かさない。
-    if (overlayOpen) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.type === "keydown") {
-      if (direction === "previous") previousSlide?.();
-      else nextSlide?.();
-    }
+  // メニュー・確認中はキーを止めず、背後のスライドも動かさない
+  useSlideKeys({
+    slideNumber: currentSlide,
+    lastSlideNumber: slides.length,
+    onPrevious: onPreviousSlide,
+    onNext: onNextSlide,
+    paused: overlayOpen,
   });
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => handleSlideKey(event);
-    window.addEventListener("keydown", handleKey, true);
-    window.addEventListener("keyup", handleKey, true);
-    return () => {
-      window.removeEventListener("keydown", handleKey, true);
-      window.removeEventListener("keyup", handleKey, true);
-    };
-  }, []);
 
   return (
     <main
@@ -81,33 +66,12 @@ export function PresenterToolScreen({
             />
           )}
         </div>
-        <nav
-          aria-label="スライドの切り替え"
-          className="flex h-8 shrink-0 items-center gap-2 rounded-[9px] border border-dark-border bg-dark-surface px-2"
-        >
-          <button
-            type="button"
-            aria-label="前のスライド"
-            disabled={!previousSlide}
-            onClick={previousSlide}
-            className="cursor-pointer disabled:cursor-default disabled:opacity-40"
-          >
-            <IconChevronLeft aria-hidden="true" className="size-6" />
-          </button>
-          <span className="text-center tabular-nums">
-            <span className="tracking-[0.27em]">{currentSlide}/</span>
-            <span className="tracking-[0.04em]">{slides.length}</span>
-          </span>
-          <button
-            type="button"
-            aria-label="次のスライド"
-            disabled={!nextSlide}
-            onClick={nextSlide}
-            className="cursor-pointer disabled:cursor-default disabled:opacity-40"
-          >
-            <IconChevronRight aria-hidden="true" className="size-6" />
-          </button>
-        </nav>
+        <SlideSwitcher
+          slideNumber={currentSlide}
+          lastSlideNumber={slides.length}
+          onPrevious={onPreviousSlide}
+          onNext={onNextSlide}
+        />
         <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
           <RecentExclamations items={exclamations} />
           <div className="min-h-0 min-w-0">{wordCloud}</div>
