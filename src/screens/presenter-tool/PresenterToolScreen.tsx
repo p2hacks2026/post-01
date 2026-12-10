@@ -2,6 +2,7 @@ import "@fontsource/noto-sans-jp/700.css";
 import type { PresenterSlide } from "@shared/presentation";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { slideDirectionOf } from "../../features/display-window/slide-keys";
 import { PresenterActions } from "./PresenterActions";
 import { presenterButtonBaseClass } from "./presenter-button";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
@@ -13,10 +14,10 @@ export type PresenterToolScreenProps = {
   // 開始前は null、計測中は「00:12」の形。経過時間の状態がまだ届いていない間は undefined で、場所だけを空けておく
   elapsedTime: string | null | undefined;
   joinUrl: string;
-  displayUrl: string;
   wordCloud: ReactNode;
   onPreviousSlide: () => void;
   onNextSlide: () => void;
+  onOpenDisplay: () => void;
   onStartTimer: () => void;
   onResetTimer: () => void;
   onEnd: () => void;
@@ -28,10 +29,10 @@ export function PresenterToolScreen({
   exclamations,
   elapsedTime,
   joinUrl,
-  displayUrl,
   wordCloud,
   onPreviousSlide,
   onNextSlide,
+  onOpenDisplay,
   onStartTimer,
   onResetTimer,
   onEnd,
@@ -43,15 +44,14 @@ export function PresenterToolScreen({
   const [overlayOpen, setOverlayOpen] = useState(false);
 
   const handleSlideKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing)
-      return;
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== " ") return;
+    const direction = slideDirectionOf(event);
+    if (direction === null) return;
     // フォーカス中のボタンに Space が届く前に止める。メニュー・確認中は止めず、背後のスライドも動かさない。
     if (overlayOpen) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.type === "keydown") {
-      if (event.key === "ArrowLeft") previousSlide?.();
+      if (direction === "previous") previousSlide?.();
       else nextSlide?.();
     }
   });
@@ -159,7 +159,7 @@ export function PresenterToolScreen({
           )}
           <PresenterActions
             joinUrl={joinUrl}
-            displayUrl={displayUrl}
+            onOpenDisplay={onOpenDisplay}
             onResetTimer={onResetTimer}
             onEnd={onEnd}
             onOverlayChange={setOverlayOpen}
