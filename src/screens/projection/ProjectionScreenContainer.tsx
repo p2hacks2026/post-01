@@ -1,6 +1,7 @@
 import type { ScreenPresentation } from "@shared/presentation";
 import { useEffect, useState } from "react";
 import { useSlideKeySender } from "../../features/display-window/slide-keys";
+import { joinUrl } from "../../features/presentation-links/join-url";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -59,7 +60,7 @@ function ConnectedProjection({
       {state === "preparing" ? (
         <ProjectionScreen
           state="preparing"
-          joinOrigin={location.origin}
+          joinUrl={joinUrl(joinCode)}
           joinCode={joinCode}
           onSlideKey={sendSlideKey}
         />
