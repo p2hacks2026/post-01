@@ -13,7 +13,6 @@ export { Presentation } from "./durable-objects/presentation";
 
 const app = new Hono<{ Bindings: Env }>()
   .basePath("/api")
-  .get("/hello", (c) => c.json({ message: "Hello World" }, 200))
   .route("/health", health)
   .route("/presentations", presentations)
   .route("/presenter", presenter)
