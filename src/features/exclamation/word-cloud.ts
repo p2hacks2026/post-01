@@ -87,8 +87,6 @@ export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
 // ワードクラウドに出す言葉の数。countWords の並びの先頭から選ぶ
 export const MAX_CLOUD_WORDS = 30;
 
-// 発表者ツール画面と HTML 出力の一番小さい文字で、振り返り画面は WordCloud から別の大きさを渡す
-export const MIN_FONT_SIZE_PX = 20;
 const MAX_FONT_SIZE_PX = 64;
 // 一番小さい文字で1行がカードの幅に収まる文字数。超えた分は省略記号にする
 const MAX_LABEL_LENGTH = 20;
@@ -111,10 +109,7 @@ export function truncate(text: string, length: number): string {
 // 件数がすべて同じときは d3-scale の決まりどおり、範囲の中央の大きさにする。
 export function sizeWords(
   words: readonly CloudWord[],
-  {
-    minFontSize = MIN_FONT_SIZE_PX,
-    maxFontSize = MAX_FONT_SIZE_PX,
-  }: { minFontSize?: number; maxFontSize?: number } = {},
+  { minFontSize, maxFontSize = MAX_FONT_SIZE_PX }: { minFontSize: number; maxFontSize?: number },
 ): SizedWord[] {
   const shown = words.slice(0, MAX_CLOUD_WORDS);
   const counts = shown.map((word) => word.count);
@@ -141,7 +136,7 @@ const MIN_SHRUNK_RATIO = 2;
 export function fitWords<P extends { word: CloudWord }>(
   words: readonly CloudWord[],
   place: (sized: readonly SizedWord[]) => P[],
-  minFontSize: number = MIN_FONT_SIZE_PX,
+  minFontSize: number,
 ): P[] {
   const minShrunkMax = minFontSize * MIN_SHRUNK_RATIO;
   let shown: readonly CloudWord[] = words.slice(0, MAX_CLOUD_WORDS);
