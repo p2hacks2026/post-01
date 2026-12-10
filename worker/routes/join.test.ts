@@ -24,15 +24,34 @@ function send(joinCode: string, body: unknown) {
 
 const exclamation = { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" };
 
+type Answer = { text: string; same_as: string | null };
+
+// まとめて渡したコメントの記号 A、B、C… の順に答えを並べた、Workers AI の応答
+function aiReply(...answers: Answer[][]) {
+  const comments = answers.map((words, i) => ({ comment: String.fromCharCode(65 + i), words }));
+  return { choices: [{ message: { content: JSON.stringify({ comments }) } }] };
+}
+
 // Workers AI は手元で動かないので、言葉を取り出す呼び出しの応答を決めておく
-function replyWords(words: { text: string; same: number | null }[]) {
-  return vi.spyOn(env.AI, "run").mockResolvedValue({
-    choices: [{ message: { content: JSON.stringify({ words }) } }],
-  } as never);
+function replyWords(...answers: Answer[][]) {
+  return vi.spyOn(env.AI, "run").mockResolvedValue(aiReply(...answers) as never);
+}
+
+// 呼び出しごとに、AI に渡した user のプロンプトを記録し、reply の応答を返す
+function recordAiCalls(reply: (call: number) => Promise<unknown>) {
+  const prompts: string[] = [];
+  vi.spyOn(env.AI, "run").mockImplementation(((
+    _model: string,
+    input: { messages: { content: string }[] },
+  ) => {
+    prompts.push(input.messages[1]?.content ?? "");
+    return reply(prompts.length);
+  }) as never);
+  return prompts;
 }
 
 beforeEach(() => {
-  replyWords([]);
+  replyWords();
 });
 const presenting: Partial<Progress> = { state: "presenting", currentSlide: 1, maxShownSlide: 1 };
 
@@ -179,8 +198,8 @@ test("文章付きの「！」を送ったとき「！」を配ったあとで�
   const db = createDb(env.DB);
   await saveExclamationWords(db, id, "earlier", [{ text: "おじかわいい" }]);
   replyWords([
-    { text: "おじ可愛い", same: 1 },
-    { text: "完成度は高くない", same: null },
+    { text: "おじ可愛い", same_as: "おじかわいい" },
+    { text: "完成度は高くない", same_as: null },
   ]);
   const presenter = await connect(`presenter/${presenterToken}`);
   const audience = await connect(`join/${joinCode}`);
@@ -213,8 +232,69 @@ test("言葉を取り出す呼び出しが失敗したとき、文章をその�
     .toEqual([{ exclamationId: body.id, words: [{ id: expect.any(String), text: "デモ見たい" }] }]);
 });
 
+test("AI が答えている間に届いた表記違いの同じ反応は、次の呼び出しでまとめて渡し、前の呼び出しで足した言葉にまとめる", async () => {
+  let answerFirst = () => {};
+  const firstAnswered = new Promise<void>((resolve) => {
+    answerFirst = resolve;
+  });
+  const prompts = recordAiCalls(async (call) => {
+    if (call > 1) {
+      return aiReply(
+        [{ text: "おじ可愛い", same_as: "おじかわいい" }],
+        [{ text: "かわいいおじ", same_as: "おじかわいい" }],
+      );
+    }
+    await firstAnswered;
+    return aiReply([{ text: "おじかわいい", same_as: null }]);
+  });
+  const { id, joinCode } = await createPresenting();
+  const db = createDb(env.DB);
+
+  await send(joinCode, { ...exclamation, text: "おじかわいい" });
+  await expect.poll(() => prompts.length).toBe(1);
+  await send(joinCode, { ...exclamation, text: "おじ可愛い" });
+  await send(joinCode, { ...exclamation, text: "かわいいおじ" });
+  answerFirst();
+
+  await expect.poll(async () => (await listExclamationWords(db, id)).length).toBe(3);
+  expect(prompts).toHaveLength(2);
+  expect(prompts[1]).toBe(
+    "既出の言葉:\n- おじかわいい\n\nコメント:\nA. おじ可愛い\nB. かわいいおじ",
+  );
+  const ids = (await listExclamationWords(db, id)).flatMap((item) => item.words.map((w) => w.id));
+  expect(new Set(ids).size).toBe(1);
+});
+
+test("まとめて渡した呼び出しが失敗したとき、まとめたコメントをそれぞれ文章のまま1つの言葉にする", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  let answerFirst = () => {};
+  const firstAnswered = new Promise<void>((resolve) => {
+    answerFirst = resolve;
+  });
+  const prompts = recordAiCalls(async (call) => {
+    if (call > 1) throw new Error("capacity exceeded");
+    await firstAnswered;
+    return aiReply([{ text: "おじかわいい", same_as: null }]);
+  });
+  const { id, joinCode } = await createPresenting();
+  const db = createDb(env.DB);
+
+  await send(joinCode, { ...exclamation, text: "おじかわいい" });
+  await expect.poll(() => prompts.length).toBe(1);
+  await send(joinCode, { ...exclamation, text: "おじ可愛い" });
+  await send(joinCode, { ...exclamation, text: "かわいいおじ" });
+  answerFirst();
+
+  await expect.poll(async () => (await listExclamationWords(db, id)).length).toBe(3);
+  expect(prompts).toHaveLength(2);
+  const texts = (await listExclamationWords(db, id)).flatMap((item) =>
+    item.words.map((w) => w.text),
+  );
+  expect(texts.toSorted()).toEqual(["おじかわいい", "おじ可愛い", "かわいいおじ"].toSorted());
+});
+
 test("文章のない「！」を送ったとき言葉を取り出さない", async () => {
-  const run = replyWords([]);
+  const run = replyWords();
   const { id, joinCode } = await createPresenting();
 
   await send(joinCode, exclamation);

@@ -1,21 +1,27 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { ExclamationWords } from "@shared/exclamation";
 import { createDb } from "./db";
-import { listWords, saveExclamationWords } from "./db/words";
-import { extractWords } from "./word-extraction";
+import { listFrequentWords, saveExclamationWords } from "./db/words";
+import { type Comment, extractWords } from "./word-extraction";
 
-// 文章付きの「！」から言葉を取り出して保存し、発表者ツール画面に配る。
-// 「！」を配ったあとに、応答を待たせずに行う
+// AI に渡す既出の言葉の上限。件数の多い順に選ぶ
+export const MAX_KNOWN_WORDS = 100;
+
+// まとめて届いた文章付きの「！」から、1回の AI の呼び出しで言葉を取り出して保存する。
+// 戻り値は comments と同じ順に並ぶ
 export async function addExclamationWords(
   env: Env,
   presentationId: string,
-  exclamation: Exclamation & { text: string },
-): Promise<void> {
+  comments: readonly Comment[],
+): Promise<ExclamationWords[]> {
   const db = createDb(env.DB);
-  const known = await listWords(db, presentationId);
-  const choices = await extractWords(env.AI, exclamation.text, known);
-  const saved = await saveExclamationWords(db, presentationId, exclamation.id, choices);
-  await env.PRESENTATION.getByName(presentationId).broadcast(
-    { type: "exclamation_words_added", ...saved },
-    ["presenter"],
-  );
+  const known = await listFrequentWords(db, presentationId, MAX_KNOWN_WORDS);
+  const choices = await extractWords(env.AI, comments, known);
+  const saved: ExclamationWords[] = [];
+  // 同じ呼び出しで足した新しい言葉を、後ろのコメントが同じ表記で指せるように、順に保存する
+  for (const [i, comment] of comments.entries()) {
+    saved.push(
+      await saveExclamationWords(db, presentationId, comment.exclamationId, choices[i] ?? []),
+    );
+  }
+  return saved;
 }

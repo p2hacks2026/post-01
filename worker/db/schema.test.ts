@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { createDb } from "./index";
 import { exclamations, presentations } from "./schema";
 import { createTestPresentation } from "../test-helpers";
-import { listExclamationWords, listWords } from "./words";
+import { listExclamationWords, listFrequentWords } from "./words";
 
 const REQUIRED_MIGRATION = "require_pdf_filename_and_page_count";
 
@@ -119,7 +119,10 @@ test("言葉の表を足すマイグレーションを「！」がある発表�
     { exclamationId: "b", words: sugoi },
     { exclamationId: "d", words: [{ id: expect.any(String), text: "草" }] },
   ]);
-  expect((await listWords(db, "P1")).map((word) => word.text).toSorted()).toEqual(["すごい", "草"]);
+  expect((await listFrequentWords(db, "P1", 100)).map((word) => word.text).toSorted()).toEqual([
+    "すごい",
+    "草",
+  ]);
   const p2 = await listExclamationWords(db, "P2");
   expect(p2[0]?.words[0]?.id).not.toBe(sugoi?.[0]?.id);
 });

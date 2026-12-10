@@ -2,11 +2,11 @@ import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import { createTestPresentation } from "../test-helpers";
 import { createDb } from "./index";
-import { listExclamationWords, listWords, saveExclamationWords } from "./words";
+import { listExclamationWords, listFrequentWords, saveExclamationWords } from "./words";
 
 const db = createDb(env.DB);
 
-test("新しい言葉を足して「！」に付け、発表の言葉の一覧に出た順で入れる", async () => {
+test("新しい言葉を足して「！」に付ける", async () => {
   const { id } = await createTestPresentation(db);
 
   const first = await saveExclamationWords(db, id, "e1", [
@@ -21,7 +21,7 @@ test("新しい言葉を足して「！」に付け、発表の言葉の一覧�
       { id: expect.any(String), text: "重そう" },
     ],
   });
-  expect(await listWords(db, id)).toEqual(first.words);
+  expect(await listExclamationWords(db, id)).toEqual([first]);
 });
 
 test("既出の言葉の ID と、同じ表記の新しい言葉は、どちらも既出の言葉に付ける", async () => {
@@ -34,7 +34,7 @@ test("既出の言葉の ID と、同じ表記の新しい言葉は、どちら�
 
   expect(byId.words).toEqual([oji]);
   expect(byText.words).toEqual([oji]);
-  expect(await listWords(db, id)).toEqual([oji]);
+  expect(await listFrequentWords(db, id, 100)).toEqual([oji]);
 });
 
 test("1つの「！」に同じ言葉を2回選んだときは1つだけ付ける", async () => {
@@ -67,5 +67,19 @@ test("言葉の一覧と「！」ごとの言葉を、発表で絞って返す",
   await saveExclamationWords(db, other.id, "c", [{ text: "すごい" }]);
 
   expect(await listExclamationWords(db, id)).toEqual([a, b]);
-  expect((await listWords(db, id)).map((word) => word.text)).toEqual(["すごい", "草"]);
+  expect((await listFrequentWords(db, id, 100)).map((word) => word.text)).toEqual(["草", "すごい"]);
+});
+
+test("言葉の一覧を、言葉を含むコメントの件数が多い順に、同数なら新しく足した順に、上限の数まで返す", async () => {
+  const { id } = await createTestPresentation(db);
+  await saveExclamationWords(db, id, "a", [{ text: "古い1件" }]);
+  await saveExclamationWords(db, id, "b", [{ text: "2件" }]);
+  await saveExclamationWords(db, id, "c", [{ text: "2件" }, { text: "新しい1件" }]);
+  await saveExclamationWords(db, id, "d", [{ text: "いちばん新しい1件" }]);
+
+  expect((await listFrequentWords(db, id, 3)).map((word) => word.text)).toEqual([
+    "2件",
+    "いちばん新しい1件",
+    "新しい1件",
+  ]);
 });

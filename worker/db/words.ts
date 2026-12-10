@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { ExclamationWords, Word } from "@shared/exclamation";
 import type { Db } from "./index";
 import { randomToken } from "./presentations";
@@ -10,13 +10,21 @@ const addedOrder = sql`${words}.rowid`;
 // 「！」に付ける言葉。既出の言葉は ID で、新しい言葉は表記で指す
 export type WordChoice = { id: string } | { text: string };
 
-// 発表で出た言葉を、足した順に返す
-export async function listWords(db: Db, presentationId: string): Promise<Word[]> {
+// 発表で出た言葉のうち、その言葉を含むコメントの件数が多い順に limit 個までを返す。
+// 件数が同じ言葉は、新しく足した言葉を先にする
+export async function listFrequentWords(
+  db: Db,
+  presentationId: string,
+  limit: number,
+): Promise<Word[]> {
   return db
     .select({ id: words.id, text: words.text })
     .from(words)
+    .leftJoin(exclamationWords, eq(exclamationWords.wordId, words.id))
     .where(eq(words.presentationId, presentationId))
-    .orderBy(addedOrder);
+    .groupBy(words.id)
+    .orderBy(desc(count(exclamationWords.exclamationId)), desc(addedOrder))
+    .limit(limit);
 }
 
 // 新しい言葉を足してから、「！」と言葉の対応を保存する。

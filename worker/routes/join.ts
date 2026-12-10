@@ -4,7 +4,6 @@ import { blankToNull, newExclamationSchema, type Exclamation } from "@shared/exc
 import type { AudiencePresentation } from "@shared/presentation";
 import { withConnectionKind } from "../durable-objects/presentation";
 import { exclamationList } from "../exclamation-list";
-import { addExclamationWords } from "../exclamation-words";
 import { createDb } from "../db";
 import { insertExclamation, newExclamationId } from "../db/exclamations";
 import { findPresentationByJoinCode } from "../db/presentations";
@@ -54,10 +53,10 @@ export const join = new Hono<{ Bindings: Env }>()
     await insertExclamation(db, found.id, exclamation);
     await presentation.broadcast({ type: "exclamation_added", exclamation });
     // 言葉の取り出しは AI を呼ぶので、「！」の配信と応答を待たせない
-    const { text: comment } = exclamation;
+    const { id: exclamationId, text: comment } = exclamation;
     if (comment !== null) {
       c.executionCtx.waitUntil(
-        addExclamationWords(c.env, found.id, { ...exclamation, text: comment }),
+        presentation.addExclamationWords(found.id, { exclamationId, text: comment }),
       );
     }
     return c.json(exclamation, 201);

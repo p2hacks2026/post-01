@@ -2,11 +2,19 @@ import { DurableObject } from "cloudflare:workers";
 import type { ApiErrorCode } from "@shared/api-error";
 import type { ServerMessage } from "@shared/messages";
 import type { PresentationProgress } from "@shared/presentation";
+import { addExclamationWords } from "../exclamation-words";
+import type { Comment } from "../word-extraction";
 
 const CONNECTION_KINDS = ["presenter", "screen", "join"] as const;
 export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
 
 const CONNECTION_KIND_HEADER = "X-Connection-Kind";
+
+// 1回の AI の呼び出しでまとめて渡すコメントの上限。超えた分は次の呼び出しに回す
+const MAX_COMMENTS_PER_CALL = 10;
+
+// 言葉を取り出すのを待っているコメント。言葉を保存して配ったら resolve を呼ぶ
+type PendingComment = Comment & { resolve: () => void; reject: (error: unknown) => void };
 
 export type Progress = PresentationProgress & {
   maxShownSlide: number;
@@ -36,6 +44,11 @@ export function withConnectionKind(request: Request, kind: ConnectionKind): Requ
 }
 
 export class Presentation extends DurableObject<Env> {
+  // 待っているコメントはメモリに置く。どのコメントも、ルートからの呼び出しが終わらずに待っているので、
+  // その間 Durable Object は止まらない
+  private pendingComments: PendingComment[] = [];
+  private extracting = false;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.storage.sql.exec(
@@ -105,6 +118,36 @@ export class Presentation extends DurableObject<Env> {
     const progress = this.getProgress();
     if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
     return this.changeTimer({ ...progress, timerStartedAt: null });
+  }
+
+  // 文章付きの「！」の言葉を取り出して保存し、発表者用の接続に配る。発表ごとに AI の呼び出しを1本の列にし、
+  // 呼び出している間に届いたコメントは、次の呼び出しでまとめて渡す。前の呼び出しで足した言葉は、次の呼び出しの一覧に入る
+  addExclamationWords(presentationId: string, comment: Comment): Promise<void> {
+    const done = new Promise<void>((resolve, reject) => {
+      this.pendingComments.push({ ...comment, resolve, reject });
+    });
+    if (!this.extracting) void this.extractPendingWords(presentationId);
+    return done;
+  }
+
+  private async extractPendingWords(presentationId: string): Promise<void> {
+    this.extracting = true;
+    try {
+      while (this.pendingComments.length > 0) {
+        const batch = this.pendingComments.splice(0, MAX_COMMENTS_PER_CALL);
+        try {
+          const saved = await addExclamationWords(this.env, presentationId, batch);
+          for (const words of saved) {
+            this.broadcast({ type: "exclamation_words_added", ...words }, ["presenter"]);
+          }
+          for (const { resolve } of batch) resolve();
+        } catch (error) {
+          for (const { reject } of batch) reject(error);
+        }
+      }
+    } finally {
+      this.extracting = false;
+    }
   }
 
   broadcast(message: ServerMessage, kinds: readonly ConnectionKind[] = CONNECTION_KINDS): void {
