@@ -1,9 +1,17 @@
 import type { Exclamation } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useEffectEvent, useState } from "react";
-import { COMMENT_MARKER_WIDTH, CommentMarker } from "../../components/CommentMarker";
 import { type SlideDirection, slideDirectionOf } from "../../features/display-window/slide-keys";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import {
+  CHARACTER_SIZE,
+  DOT_SIZE,
+  GAP,
+  NAME_FONT_SIZE,
+  NAME_LINE_HEIGHT,
+  inSlide,
+  placeExclamation,
+} from "./exclamation-placement";
 import { JoinInvitation } from "./JoinInvitation";
 import { DISPLAY_DURATION_MS } from "./projection-state";
 import "./projection.css";
@@ -134,9 +142,9 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
   });
 }
 
-// 点の中心を指定位置に合わせ、端に近いときだけ「！」の全体を画像内に収める（% は「！」、cqw と cqh は画像に重ねたコンテナーの寸法）
-function offsetInSlide(percent: number, unit: "cqw" | "cqh", anchor: string) {
-  return `clamp(${-percent}${unit}, ${anchor}, calc(${100 - percent}${unit} - 100%))`;
+// 端に近いときだけ、キャラクターと名前を画像の内側に寄せる（% はキャラクターと名前の列、cqw は画像に重ねたコンテナーの幅）
+function shiftIntoSlide(percent: number) {
+  return `clamp(${-percent}cqw, -50%, calc(${100 - percent}cqw - 100%))`;
 }
 
 function ProjectedSlide({
@@ -163,7 +171,7 @@ function ProjectedSlide({
       {ratio !== null && (
         <div className="[container-type:size] absolute inset-0">
           {exclamations.map((item) => (
-            <ExclamationMark key={item.id} item={item} />
+            <ExclamationMark key={item.id} item={item} slideRatio={ratio} />
           ))}
         </div>
       )}
@@ -171,13 +179,7 @@ function ProjectedSlide({
   );
 }
 
-// 寸法は Figma のフレームの px を、フレームのスライドの短い辺（808px）と画像の短い辺の比で縮めた値
-const MARKER_WIDTH = 84;
-const MARKER_SCALE = MARKER_WIDTH / COMMENT_MARKER_WIDTH;
-// CommentMarker の点は下の端にあり、半径は 8px
-const DOT_RADIUS = 8 * MARKER_SCALE;
-
-function ExclamationMark({ item }: { item: ProjectedExclamation }) {
+function ExclamationMark({ item, slideRatio }: { item: ProjectedExclamation; slideRatio: number }) {
   const { kind, position, expiresAt } = item;
   // 画像の読み込みを待った場合も、受信時刻から数えて3秒で消える。
   const [delay] = useState(() =>
@@ -186,15 +188,12 @@ function ExclamationMark({ item }: { item: ProjectedExclamation }) {
       : Math.min(0, expiresAt - DISPLAY_DURATION_MS - performance.now()),
   );
   const { name, color } = getExclamationKind(kind);
-  const x = position.x * 100;
-  const y = position.y * 100;
+  const { dot, below } = placeExclamation(position, slideRatio);
   return (
     <div
-      className="absolute flex w-max flex-col items-center gap-[calc(14*var(--u))] [--u:calc(100cqmin/808)]"
+      className="absolute size-0"
       style={{
-        left: `${x}%`,
-        top: `${y}%`,
-        translate: `${offsetInSlide(x, "cqw", "-50%")} ${offsetInSlide(y, "cqh", `calc(${DOT_RADIUS} * var(--u) - 100%)`)}`,
+        ...dot,
         animation:
           delay === undefined
             ? undefined
@@ -202,16 +201,35 @@ function ExclamationMark({ item }: { item: ProjectedExclamation }) {
       }}
     >
       <span
-        className="text-[calc(26*var(--u))] leading-[calc(29/26)] font-bold whitespace-nowrap"
-        style={{ color }}
-      >
-        {name}
-      </span>
-      <CommentMarker
-        iconSrc={EXCLAMATION_KIND_ICONS[kind]}
-        color={color}
-        width={`calc(${MARKER_WIDTH} * var(--u))`}
+        aria-hidden="true"
+        className="absolute -translate-1/2 rounded-full"
+        style={{ width: inSlide(DOT_SIZE), height: inSlide(DOT_SIZE), backgroundColor: color }}
       />
+      <div
+        className={`absolute flex w-max items-center ${below ? "flex-col-reverse" : "flex-col"}`}
+        style={{
+          gap: inSlide(GAP),
+          [below ? "top" : "bottom"]: inSlide(DOT_SIZE / 2 + GAP),
+          left: 0,
+          translate: shiftIntoSlide(position.x * 100),
+        }}
+      >
+        <span
+          className="font-bold whitespace-nowrap"
+          style={{
+            color,
+            fontSize: inSlide(NAME_FONT_SIZE),
+            lineHeight: inSlide(NAME_LINE_HEIGHT),
+          }}
+        >
+          {name}
+        </span>
+        <img
+          src={EXCLAMATION_KIND_ICONS[kind]}
+          alt=""
+          style={{ width: inSlide(CHARACTER_SIZE), height: inSlide(CHARACTER_SIZE) }}
+        />
+      </div>
     </div>
   );
 }

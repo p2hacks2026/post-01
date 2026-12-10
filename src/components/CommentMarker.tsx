@@ -2,26 +2,15 @@
 export const COMMENT_MARKER_WIDTH = 60;
 export const COMMENT_MARKER_DOT_CENTER_Y = 78;
 
-type CommentMarkerProps = {
-  iconSrc: string;
-  color: string;
-  // 点とアイコンの大きさと間隔は幅に比例する
-  width?: number | string;
-};
-
-export function CommentMarker({
-  iconSrc,
-  color,
-  width = COMMENT_MARKER_WIDTH,
-}: CommentMarkerProps) {
+export function CommentMarker({ iconSrc, color }: { iconSrc: string; color: string }) {
   return (
-    <div className="relative aspect-[60/86] shrink-0" style={{ width }}>
+    <div className="relative h-[86px] w-[60px] shrink-0">
       <span
         aria-hidden="true"
-        className="absolute top-[calc(70/86*100%)] left-[calc(22/60*100%)] aspect-square w-[calc(16/60*100%)] rounded-full"
+        className="absolute top-[70px] left-[22px] size-4 rounded-full"
         style={{ backgroundColor: color }}
       />
-      <img src={iconSrc} alt="" className="absolute top-0 left-0 aspect-square w-full" />
+      <img src={iconSrc} alt="" className="absolute top-0 left-0 size-[60px]" />
     </div>
   );
 }

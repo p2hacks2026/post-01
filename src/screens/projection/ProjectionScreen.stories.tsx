@@ -43,7 +43,7 @@ export const WithExclamations: Story = {
   },
 };
 
-// 端の近くに置かれた「！」は、全体が画像の中に収まるようにずらす
+// 端の近くに置かれた「！」も点は置かれた位置に出し、キャラクターと名前だけを画像の内側に寄せる
 export const ExclamationsNearEdges: Story = {
   args: {
     state: "presenting",
