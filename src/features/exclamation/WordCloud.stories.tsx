@@ -3,8 +3,8 @@ import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamatio
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
 import { wholeTextWords } from "./stories/whole-text-words";
-import { countWords } from "./word-cloud";
-import { WordCloud } from "./WordCloud";
+import { type CloudWord, countWords } from "./word-cloud";
+import { WORD_CLOUD_VARIANTS, WordCloud, type WordCloudVariant } from "./WordCloud";
 
 // 文章と、その文章の「！」の件数
 const SAMPLE_TEXTS: [string, number][] = [
@@ -76,19 +76,26 @@ function sampleExclamations(texts: [string, number, ExclamationKindId?][]): Excl
   );
 }
 
-// 発表者ツール画面のカードと同じ大きさの枠
-function Frame({ children }: { children: ReactNode }) {
-  return <div className="h-66 w-full max-w-118 bg-dark-bg">{children}</div>;
+// 振り返り画面の枠の幅は、横幅 1440px の画面から一覧と余白を除いた幅
+const FRAME_CLASS_NAMES = {
+  presenterTool: "h-66 max-w-118",
+  review: "h-99.5 max-w-272",
+} as const satisfies Record<WordCloudVariant, string>;
+
+function Frame({ variant, children }: { variant: WordCloudVariant; children: ReactNode }) {
+  return <div className={`w-full bg-dark-bg ${FRAME_CLASS_NAMES[variant]}`}>{children}</div>;
 }
 
 const meta = {
   component: WordCloud,
+  args: { variant: "presenterTool" },
+  argTypes: { variant: { options: WORD_CLOUD_VARIANTS, control: { type: "radio" } } },
   decorators: [
-    (Story, { parameters }) =>
+    (Story, { args, parameters }) =>
       parameters.frame === false ? (
         <Story />
       ) : (
-        <Frame>
+        <Frame variant={args.variant}>
           <Story />
         </Frame>
       ),
@@ -123,6 +130,37 @@ export const AllSameCount: Story = {
 };
 
 export const Many: Story = { args: { words: countSample(sampleExclamations(SAMPLE_TEXTS)) } };
+
+export const ReviewFew: Story = { args: { ...Few.args, variant: "review" } };
+
+export const ReviewAllSameCount: Story = {
+  args: { ...AllSameCount.args, variant: "review" },
+};
+
+export const ReviewMany: Story = { args: { ...Many.args, variant: "review" } };
+
+// 件数が1件ずつ違う30語を2つの画面のカードに並べ、どちらも件数の多い言葉ほど大きく出ることを確かめる
+function SizeOrderByVariant({ words }: { words: readonly CloudWord[] }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {WORD_CLOUD_VARIANTS.map((variant) => (
+        <Frame key={variant} variant={variant}>
+          <WordCloud words={words} variant={variant} />
+        </Frame>
+      ))}
+    </div>
+  );
+}
+
+export const SizeOrderByScreen: Story = {
+  args: {
+    words: countSample(
+      sampleExclamations(Array.from({ length: 30 }, (_, i) => [`No${30 - i}`, 30 - i])),
+    ),
+  },
+  parameters: { frame: false },
+  render: ({ words }) => <SizeOrderByVariant words={words} />,
+};
 
 export const LongText: Story = {
   args: {
@@ -207,7 +245,13 @@ function pickText(): string {
 
 // 0.2秒ごとに「！」が届き続けるようすを再現する。表示の更新は1秒に1回までにまとまる。
 // nextText は届いた件数から次の文章を返す
-function LiveWordCloud({ nextText }: { nextText: (arrived: number) => string }) {
+function LiveWordCloud({
+  nextText,
+  variant,
+}: {
+  nextText: (arrived: number) => string;
+  variant: WordCloudVariant;
+}) {
   const [exclamations, setExclamations] = useState<Exclamation[]>([]);
   const [running, setRunning] = useState(true);
 
@@ -234,8 +278,8 @@ function LiveWordCloud({ nextText }: { nextText: (arrived: number) => string }) 
 
   return (
     <div className="flex flex-col gap-2">
-      <Frame>
-        <WordCloud words={words} />
+      <Frame variant={variant}>
+        <WordCloud words={words} variant={variant} />
       </Frame>
       <p className="text-sm">
         届いた「！」{exclamations.length}件、言葉{words.length}語
@@ -254,7 +298,7 @@ function LiveWordCloud({ nextText }: { nextText: (arrived: number) => string }) 
 export const LiveUpdates: Story = {
   args: { words: [] },
   parameters: { frame: false },
-  render: () => <LiveWordCloud nextText={pickText} />,
+  render: ({ variant }) => <LiveWordCloud nextText={pickText} variant={variant} />,
 };
 
 // 届いた件数を入れて、どれも違う言葉にする
@@ -266,5 +310,5 @@ function nextDifferentText(arrived: number): string {
 export const LiveAllDifferent: Story = {
   args: { words: [] },
   parameters: { frame: false },
-  render: () => <LiveWordCloud nextText={nextDifferentText} />,
+  render: ({ variant }) => <LiveWordCloud nextText={nextDifferentText} variant={variant} />,
 };

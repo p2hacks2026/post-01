@@ -106,7 +106,7 @@ const meta = {
     exclamations: recent,
     elapsedTime: "0:12",
     joinUrl: "https://example.com/join/123456",
-    wordCloud: <WordCloud words={cloudWords} />,
+    wordCloud: <WordCloud words={cloudWords} variant="presenterTool" />,
     onPreviousSlide: fn(),
     onNextSlide: fn(),
     onOpenDisplay: fn(),
@@ -152,7 +152,9 @@ export const LastSlide: Story = {
 export const NoExclamations: Story = {
   args: {
     exclamations: [],
-    wordCloud: <WordCloud words={[]} emptyText="コメントはまだありません" />,
+    wordCloud: (
+      <WordCloud words={[]} variant="presenterTool" emptyText="コメントはまだありません" />
+    ),
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("「！」はまだありません")).toBeVisible();

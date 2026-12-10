@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[094-shrink-all-words-before-truncating-words-wider-than-card.md](094-shrink-all-words-before-truncating-words-wider-than-card.md) を参照）
+置き換え済み（[092-change-smallest-word-size-in-word-cloud-per-screen.md](092-change-smallest-word-size-in-word-cloud-per-screen.md) を参照）
 
 ## 背景
 

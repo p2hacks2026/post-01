@@ -166,7 +166,13 @@ function ConnectedPresenterTool({
           timer?.timerStartedAt ?? null,
         )}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
-        wordCloud={<WordCloud words={cloudWords} emptyText="コメントはまだありません" />}
+        wordCloud={
+          <WordCloud
+            words={cloudWords}
+            variant="presenterTool"
+            emptyText="コメントはまだありません"
+          />
+        }
         joinUrl={location.origin + joinPath(presentation.joinCode)}
         onPreviousSlide={() => switchSlide("previous")}
         onNextSlide={() => switchSlide("next")}

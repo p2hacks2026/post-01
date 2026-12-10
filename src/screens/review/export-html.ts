@@ -29,11 +29,13 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
       })),
     });
   }
+  // TODO: HTML 出力の言葉の大きさが決まるまで 20px から 64px にする（#213）
   const words = sizeWords(
     countWords(
       source.slides.flatMap((slide) => slide.exclamations),
       source.exclamationWords,
     ),
+    { minFontSize: 20 },
   );
   const html = buildHtmlExport({
     title: source.presentationName,

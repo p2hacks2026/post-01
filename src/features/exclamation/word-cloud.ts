@@ -83,7 +83,6 @@ export function countWords(
 // ワードクラウドに出す言葉の数。countWords の並びの先頭から選ぶ
 export const MAX_CLOUD_WORDS = 30;
 
-export const MIN_FONT_SIZE_PX = 20;
 const MAX_FONT_SIZE_PX = 64;
 // 一番小さい文字で1行がカードの幅に収まる文字数。超えた分は省略記号にする
 const MAX_LABEL_LENGTH = 20;
@@ -106,13 +105,13 @@ export function truncate(text: string, length: number): string {
 // 件数がすべて同じときは d3-scale の決まりどおり、範囲の中央の大きさにする。
 export function sizeWords(
   words: readonly CloudWord[],
-  maxFontSize: number = MAX_FONT_SIZE_PX,
+  { minFontSize, maxFontSize = MAX_FONT_SIZE_PX }: { minFontSize: number; maxFontSize?: number },
 ): SizedWord[] {
   const shown = words.slice(0, MAX_CLOUD_WORDS);
   const counts = shown.map((word) => word.count);
   const fontSize = scaleLinear()
     .domain([Math.min(...counts), Math.max(...counts)])
-    .range([MIN_FONT_SIZE_PX, maxFontSize]);
+    .range([minFontSize, maxFontSize]);
   return shown.map((word) => ({
     ...word,
     label: truncate(word.text, MAX_LABEL_LENGTH),
@@ -122,23 +121,25 @@ export function sizeWords(
 
 // 全部の言葉が入りきらないときに、一番大きい文字を小さくしていく幅
 const SHRINK_STEP_PX = 4;
-// 一番大きい文字は、一番小さい文字の2倍までしか小さくしない。件数の差が大きさで見えるようにするため
-const MIN_SHRUNK_MAX_FONT_SIZE_PX = MIN_FONT_SIZE_PX * 2;
+// 一番大きい文字は、一番小さい文字の2倍までしか小さくしない
+const MIN_SHRUNK_RATIO = 2;
 
 // place は渡された順に置けた言葉を返し、canTruncate が false の言葉は1行でカードの幅に収まらなければ置かない
-// 全部が入るまで一番大きい文字を 4px ずつ 40px まで下げ、40px でも入らなければ置けた言葉だけで大きさを決め直す
+// 全部が入るまで一番大きい文字を 4px ずつ一番小さい文字の2倍まで下げ、それでも入らなければ置けた言葉だけで大きさを決め直す
 export function fitWords<P extends { word: CloudWord }>(
   words: readonly CloudWord[],
   place: (sized: readonly SizedWord[], canTruncate: (word: SizedWord) => boolean) => P[],
+  minFontSize: number,
 ): P[] {
+  const minShrunkMax = minFontSize * MIN_SHRUNK_RATIO;
   let shown: readonly CloudWord[] = words.slice(0, MAX_CLOUD_WORDS);
   for (;;) {
     let placed: P[] = [];
-    for (let max = MAX_FONT_SIZE_PX; max >= MIN_SHRUNK_MAX_FONT_SIZE_PX; max -= SHRINK_STEP_PX) {
-      const smallest = max - SHRINK_STEP_PX < MIN_SHRUNK_MAX_FONT_SIZE_PX;
+    for (let max = MAX_FONT_SIZE_PX; max >= minShrunkMax; max -= SHRINK_STEP_PX) {
+      const smallest = max - SHRINK_STEP_PX < minShrunkMax;
       placed = place(
-        sizeWords(shown, max),
-        (word) => smallest || word.fontSize <= MIN_FONT_SIZE_PX,
+        sizeWords(shown, { minFontSize, maxFontSize: max }),
+        (word) => smallest || word.fontSize <= minFontSize,
       );
       if (placed.length === shown.length) return placed;
     }

@@ -98,7 +98,7 @@ export function ReviewScreenContainer({ presenterToken }: { presenterToken: stri
   return (
     <ReviewScreen
       {...review}
-      wordCloud={<WordCloud words={words} />}
+      wordCloud={<WordCloud words={words} variant="review" />}
       exportHtmlStatus={htmlExport.status}
       onExportHtml={() => htmlExport.run(lookup.presentation)}
     />

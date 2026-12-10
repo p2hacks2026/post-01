@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[092-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](092-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) を参照）
+置き換え済み（[093-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](093-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) を参照）
 
 ## 背景
 
