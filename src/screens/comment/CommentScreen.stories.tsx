@@ -145,13 +145,14 @@ const readOnlyArgs = {
 } as const;
 
 export const ReadOnlyFirst: Story = {
-  args: { ...readOnlyArgs, slideNumber: 1 },
+  args: { ...readOnlyArgs, slideNumber: 1, nextSlideImageUrl: slideImageUrl },
 };
 
 export const ReadOnlyWithBubble: Story = {
   args: {
     ...readOnlyArgs,
     slideNumber: 4,
+    nextSlideImageUrl: slideImageUrl,
     exclamations: readOnlyExclamations.map((item) => ({ ...item, slideNumber: 4 })),
   },
   play: async ({ canvasElement }) => {
@@ -165,6 +166,7 @@ export const ReadOnlyLast: Story = {
   args: {
     ...readOnlyArgs,
     slideNumber: 12,
+    nextSlideImageUrl: null,
     exclamations: readOnlyExclamations.map((item) => ({ ...item, slideNumber: 12 })),
   },
 };

@@ -44,6 +44,8 @@ type ReadOnlyCommentProps = {
   // 切り替えられる中で最も後ろのスライドの番号
   lastSlideNumber: number;
   slideImageUrl: string;
+  // 最後のスライドでは null
+  nextSlideImageUrl: string | null;
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: Exclamation[];
   onPreviousSlide: () => void;
@@ -139,6 +141,7 @@ function PresentingComment({
     <CommentSlideStage
       slideNumber={slideNumber}
       slideImageUrl={slideImageUrl}
+      nextSlideImageUrl={null}
       exclamations={exclamations}
       bubbles={bubbles}
       onBackgroundPress={handleBackgroundPress}
@@ -176,6 +179,7 @@ function ReadOnlyComment({
   slideNumber,
   lastSlideNumber,
   slideImageUrl,
+  nextSlideImageUrl,
   exclamations,
   onPreviousSlide,
   onNextSlide,
@@ -193,6 +197,7 @@ function ReadOnlyComment({
     <CommentSlideStage
       slideNumber={slideNumber}
       slideImageUrl={slideImageUrl}
+      nextSlideImageUrl={nextSlideImageUrl}
       exclamations={exclamations}
       bubbles={bubbles}
       onBackgroundPress={bubbles.unpin}

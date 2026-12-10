@@ -133,6 +133,9 @@ function LoadedReadOnlyComment({
       slideNumber={slideNumber}
       lastSlideNumber={lastSlideNumber}
       slideImageUrl={imageUrl}
+      nextSlideImageUrl={
+        slideNumber < lastSlideNumber ? (presentation.slides[slideNumber]?.imageUrl ?? null) : null
+      }
       exclamations={exclamationsOnSlide(exclamations, slideNumber)}
       onPreviousSlide={() => setSlideNumber((current) => Math.max(1, current - 1))}
       onNextSlide={() => setSlideNumber((current) => Math.min(lastSlideNumber, current + 1))}

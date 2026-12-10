@@ -9,6 +9,8 @@ const VERTICAL_PADDING = 117 + 96;
 type CommentSlideStageProps = {
   slideNumber: number;
   slideImageUrl: string;
+  // スライドの下に少し見せる次のスライド。発表中は、発表者がまだ出していないスライドを出さないので null
+  nextSlideImageUrl: string | null;
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: Exclamation[];
   bubbles: ExclamationBubbles;
@@ -28,6 +30,7 @@ type CommentSlideStageProps = {
 export function CommentSlideStage({
   slideNumber,
   slideImageUrl,
+  nextSlideImageUrl,
   exclamations,
   bubbles,
   onBackgroundPress,
@@ -66,6 +69,15 @@ export function CommentSlideStage({
           aria-hidden="true"
           className="pointer-events-none absolute bottom-full left-0 mb-20 h-[562px] w-full bg-linear-to-b from-dark-peek/0 from-[80.769%] to-dark-peek"
         />
+        {nextSlideImageUrl !== null && (
+          <img
+            src={nextSlideImageUrl}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="pointer-events-none absolute top-full left-0 mt-[100px] aspect-video w-full object-cover select-none"
+          />
+        )}
         {showCurrentSlideMarker && (
           // 現在のスライドを示す印。動きは付けない
           <div
