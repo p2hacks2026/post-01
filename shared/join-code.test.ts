@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  displayJoinCode,
   formatJoinCode,
   generateJoinCode,
   JOIN_CODE_ALPHABET,
@@ -80,5 +81,21 @@ describe("formatJoinCode", () => {
   test("区切った文字列を正規化したとき元の文字列に戻る", () => {
     const code = generateJoinCode();
     expect(normalizeJoinCode(formatJoinCode(code))).toBe(code);
+  });
+});
+
+describe("displayJoinCode", () => {
+  test("正規化した参加コードを渡したとき3文字ずつハイフンで区切る", () => {
+    expect(displayJoinCode("ABC123")).toBe("ABC-123");
+  });
+
+  test("小文字やハイフン入りで渡したとき正規化してから区切る", () => {
+    expect(displayJoinCode("abc123")).toBe("ABC-123");
+    expect(displayJoinCode("abc-123")).toBe("ABC-123");
+  });
+
+  test("5文字や7文字のように正規化できないとき渡した文字列をそのまま返す", () => {
+    expect(displayJoinCode("abc12")).toBe("abc12");
+    expect(displayJoinCode("abc1234")).toBe("abc1234");
   });
 });

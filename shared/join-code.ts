@@ -29,3 +29,8 @@ export function formatJoinCode(joinCode: string): string {
   }
   return groups.join("-");
 }
+
+export function displayJoinCode(input: string): string {
+  const joinCode = normalizeJoinCode(input);
+  return joinCode === null ? input : formatJoinCode(joinCode);
+}

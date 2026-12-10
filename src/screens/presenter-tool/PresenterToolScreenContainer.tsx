@@ -1,5 +1,4 @@
 import type { Exclamation, ExclamationWords } from "@shared/exclamation";
-import { joinPath } from "@shared/paths";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { useEffect, useMemo, useState } from "react";
@@ -8,6 +7,7 @@ import { openDisplayWindow } from "../../features/display-window/open-display-wi
 import { type SlideDirection, useSlideKeyListener } from "../../features/display-window/slide-keys";
 import { addExclamationWords, countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
+import { joinUrl } from "../../features/presentation-links/join-url";
 import { Notice, useNoticeMessage } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
@@ -173,7 +173,7 @@ function ConnectedPresenterTool({
             emptyText="コメントはまだありません"
           />
         }
-        joinUrl={location.origin + joinPath(presentation.joinCode)}
+        joinUrl={joinUrl(presentation.joinCode)}
         onPreviousSlide={() => switchSlide("previous")}
         onNextSlide={() => switchSlide("next")}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
