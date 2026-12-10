@@ -47,8 +47,8 @@ export function CommentInput({
     >
       <CommentMarker iconSrc={iconSrc} color={color} />
       <div
-        // TODO: 送信の結果を待っている間の見た目は Figma で決まっていないので、仮に薄く出している
-        className={`flex w-72 flex-col gap-1.5 rounded-[5px] bg-dark-surface pt-3.5 pr-4 pb-[11px] pl-6 ${sending ? "opacity-70" : ""}`}
+        // 送信中に見た目を変えると、成功してすぐ閉じる枠がちらついて見えるので変えない
+        className="flex w-72 flex-col gap-1.5 rounded-[5px] bg-dark-surface pt-3.5 pr-4 pb-[11px] pl-6"
       >
         <div className="flex items-end gap-1">
           {/* 裏の div と textarea を同じマスに重ねる。div が文章に合わせて高さを決め、textarea はそれに合わせて伸びる */}
@@ -87,8 +87,8 @@ export function CommentInput({
             aria-label="送信"
             disabled={blocked}
             onClick={submit}
-            className={`flex size-8 shrink-0 items-center justify-center rounded-full ${blocked ? "bg-base-bg text-dark-surface" : "text-white"}`}
-            style={blocked ? undefined : { backgroundColor: color }}
+            className={`flex size-8 shrink-0 items-center justify-center rounded-full ${over ? "bg-base-bg text-dark-surface" : "text-white"}`}
+            style={over ? undefined : { backgroundColor: color }}
           >
             <IconArrowUp className="size-6" stroke={2} />
           </button>
