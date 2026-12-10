@@ -1,4 +1,5 @@
 import { USERNAME_MAX_LENGTH } from "@shared/limits";
+import { PremoteLogo } from "../../components/PremoteLogo";
 import { useState, type ReactNode } from "react";
 
 type StartScreenProps = { view: "form"; onJoin: (username: string) => void } | { view: "waiting" };
@@ -42,8 +43,9 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
 
   return (
     <Card className="gap-12 rounded-[20px]">
-      {/* TODO: サービス名が決まったら、仮の見出しを差し替える */}
-      <h1 className="text-[40px] font-bold text-black">Service Title</h1>
+      <h1 className="text-[28px] text-black">
+        <PremoteLogo />
+      </h1>
       {/* Enter での送信は form に任せる（日本語の変換を確定する Enter では送信されない） */}
       <form
         className="flex w-full flex-col items-center gap-12"
