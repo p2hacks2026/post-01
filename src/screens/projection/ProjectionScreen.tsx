@@ -48,7 +48,7 @@ export function ProjectionScreen(props: ProjectionScreenProps) {
   }, []);
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-dark-bg text-white">
+    <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
       <SlideTransition view={props} />
       <button
         type="button"
@@ -106,7 +106,7 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
       <div
         key={viewKey(layer)}
         aria-hidden={layer !== front}
-        className={`absolute inset-0 grid place-items-center bg-dark-bg ${fadingIn ? "projection-crossfade" : ""}`}
+        className={`absolute inset-0 grid place-items-center bg-black ${fadingIn ? "projection-crossfade" : ""}`}
         style={fadingIn ? { animationDuration: endingOnSameSlide ? "300ms" : "200ms" } : undefined}
         onAnimationEnd={(event) => {
           if (fadingIn && event.target === event.currentTarget) setBack(null);
