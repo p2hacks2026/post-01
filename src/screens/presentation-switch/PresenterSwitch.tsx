@@ -2,8 +2,8 @@ import type { PresenterPresentation } from "@shared/presentation";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { PresentationSetupScreenContainer } from "../presentation-setup/PresentationSetupScreenContainer";
 import { PresenterToolScreenContainer } from "../presenter-tool/PresenterToolScreenContainer";
+import { ReviewScreenContainer } from "../review/ReviewScreenContainer";
 import { LookupFallback } from "./LookupFallback";
-import { Placeholder } from "./Placeholder";
 import { presenterScreenFor } from "./screen-for-state";
 import { usePresentationState } from "./usePresentationState";
 import { usePresenterPresentation } from "./usePresenterPresentation";
@@ -33,7 +33,7 @@ function ByState({
           <ConnectionLostNotice status={status} />
           <PresentationSetupScreenContainer
             presenterToken={presenterToken}
-            slides={presentation.slides}
+            presentation={presentation}
           />
         </>
       );
@@ -43,8 +43,7 @@ function ByState({
       return (
         <>
           <ConnectionLostNotice status={status} />
-          {/* TODO: #103 で ReviewScreenContainer に差し替える */}
-          <Placeholder name="振り返り画面" />
+          <ReviewScreenContainer presenterToken={presenterToken} />
         </>
       );
   }

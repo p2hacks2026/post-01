@@ -20,9 +20,12 @@ export type ReviewScreenProps = {
   slides: readonly ReviewSlide[];
   timeOrigin: number;
   exclamationCounts: Record<ExclamationKindId, number>;
-  exportHtmlDisabled: boolean;
+  exportHtmlStatus: ExportHtmlStatus;
   onExportHtml: () => void;
 };
+
+// HTML ファイルを作っている間は exporting、作れなかったら failed
+export type ExportHtmlStatus = "idle" | "exporting" | "failed";
 
 function formatClock(date: Date) {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -41,7 +44,7 @@ export function ReviewScreen({
   slides,
   timeOrigin,
   exclamationCounts,
-  exportHtmlDisabled,
+  exportHtmlStatus,
   onExportHtml,
 }: ReviewScreenProps) {
   const sectionIdPrefix = useId();
@@ -74,14 +77,20 @@ export function ReviewScreen({
           <p className="flex-1 text-[32px] font-bold tracking-[0.04em]">
             {formatPresentationTime(startedAt, endedAt)}
           </p>
+          {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
+          {exportHtmlStatus === "failed" && (
+            <p role="alert" className="shrink-0 text-sm font-bold text-error">
+              HTMLファイルを作れませんでした
+            </p>
+          )}
           <button
             type="button"
-            disabled={exportHtmlDisabled}
+            disabled={exportHtmlStatus === "exporting"}
             className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold disabled:opacity-50"
             onClick={onExportHtml}
           >
             <IconFileExport aria-hidden className="size-6" />
-            HTML出力
+            {exportHtmlStatus === "exporting" ? "作成中…" : "HTML出力"}
           </button>
         </div>
         <ExclamationCounts counts={exclamationCounts} />

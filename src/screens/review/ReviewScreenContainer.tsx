@@ -1,0 +1,51 @@
+import { client } from "../../api";
+import { LookupFallback } from "../presentation-switch/LookupFallback";
+import { usePresentationLookup } from "../presentation-switch/usePresentationLookup";
+import { countByKind, groupBySlide } from "./review-exclamations";
+import { ReviewScreen, type ReviewScreenProps } from "./ReviewScreen";
+import { useHtmlExport } from "./useHtmlExport";
+
+type ReviewData = Omit<ReviewScreenProps, "exportHtmlStatus" | "onExportHtml">;
+
+// 発表者用 URL を開いたあとで終了した発表は、切り替える部分が持つ応答に終了の時刻がないので、ここで引き直す
+async function loadReview(presenterToken: string): Promise<ReviewData | null> {
+  const param = { presenterToken };
+  const [presentationRes, listRes] = await Promise.all([
+    client.api.presenter[":presenterToken"].$get({ param }),
+    client.api.presenter[":presenterToken"].exclamations.$get({ param }),
+  ]);
+  if (presentationRes.status === 404 || listRes.status === 404) return null;
+  if (presentationRes.status !== 200)
+    throw new Error(`GET presenter failed: ${presentationRes.status}`);
+  if (listRes.status !== 200) throw new Error(`GET exclamations failed: ${listRes.status}`);
+  const presentation = await presentationRes.json();
+  const { exclamations, timeOrigin } = await listRes.json();
+  const { startedAt, endedAt } = presentation;
+  // 終了した発表ではどれも入っている
+  if (startedAt === null || endedAt === null || timeOrigin === null) {
+    throw new Error("Ended presentation has no times");
+  }
+  return {
+    presentationName: presentation.presentationName,
+    presenterName: presentation.presenterName,
+    startedAt,
+    endedAt,
+    slides: groupBySlide(presentation.slides, exclamations),
+    timeOrigin,
+    exclamationCounts: countByKind(exclamations),
+  };
+}
+
+// TODO: #144 で、「！」を取っている間はスライドを先に出し、取れなかったら失敗とやり直すボタンを出す。いまは切り替える部分と同じ出し方
+export function ReviewScreenContainer({ presenterToken }: { presenterToken: string }) {
+  const lookup = usePresentationLookup(presenterToken, loadReview);
+  const htmlExport = useHtmlExport();
+  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
+  return (
+    <ReviewScreen
+      {...lookup.presentation}
+      exportHtmlStatus={htmlExport.status}
+      onExportHtml={() => htmlExport.run(lookup.presentation)}
+    />
+  );
+}
