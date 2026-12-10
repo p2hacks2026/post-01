@@ -1,6 +1,7 @@
 import { IconArrowUp } from "@tabler/icons-react";
 import { useEffect, useRef } from "react";
 import { CommentMarker } from "./CommentMarker";
+import { replaceLineBreaks } from "./single-line";
 import { isSubmitKey } from "./submit-key";
 
 type CommentInputProps = {
@@ -61,7 +62,7 @@ export function CommentInput({
               ref={inputRef}
               rows={1}
               value={value}
-              onChange={(event) => onChange(event.target.value)}
+              onChange={(event) => onChange(replaceLineBreaks(event.target.value))}
               onKeyDown={(event) => {
                 if (
                   isSubmitKey({
