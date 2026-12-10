@@ -1,8 +1,9 @@
 import type { Exclamation } from "@shared/exclamation";
-import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
-import { formatJoinCode, normalizeJoinCode } from "@shared/join-code";
-import { joinPath } from "@shared/paths";
+import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useEffectEvent, useState } from "react";
+import { COMMENT_MARKER_WIDTH, CommentMarker } from "../../components/CommentMarker";
+import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import { JoinInvitation } from "./JoinInvitation";
 import { DISPLAY_DURATION_MS } from "./projection-state";
 import "./projection.css";
 
@@ -48,7 +49,7 @@ export function ProjectionScreen(props: ProjectionScreenProps) {
   }, []);
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-dark-bg text-white">
+    <main className="relative h-dvh w-full overflow-hidden bg-black text-white">
       <SlideTransition view={props} />
       <button
         type="button"
@@ -106,7 +107,7 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
       <div
         key={viewKey(layer)}
         aria-hidden={layer !== front}
-        className={`absolute inset-0 grid place-items-center bg-dark-bg ${fadingIn ? "projection-crossfade" : ""}`}
+        className={`absolute inset-0 grid place-items-center bg-black ${fadingIn ? "projection-crossfade" : ""}`}
         style={fadingIn ? { animationDuration: endingOnSameSlide ? "300ms" : "200ms" } : undefined}
         onAnimationEnd={(event) => {
           if (fadingIn && event.target === event.currentTarget) setBack(null);
@@ -125,26 +126,10 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
   });
 }
 
-function JoinInvitation({ joinOrigin, joinCode }: { joinOrigin: string; joinCode: string }) {
-  // TODO: 準備中の参加リンクの見た目が決まったら合わせる。
-  const code = formatJoinCode(normalizeJoinCode(joinCode) ?? joinCode);
-  const url = new URL(joinPath(code), joinOrigin);
-  return (
-    <div className="w-full px-[5vw] text-center">
-      <h1 className="mb-[3vmin] text-[clamp(1rem,3vmin,3rem)]">参加リンク</h1>
-      <p className="text-[clamp(1.25rem,5vmin,5rem)] leading-tight font-bold wrap-anywhere">
-        {url.origin}
-        <wbr />
-        <span className="whitespace-nowrap">{url.pathname}</span>
-      </p>
-    </div>
-  );
-}
-
-// ラベルを指定位置の中央に置き、端に近いときだけ画像内に収める。
-// % はラベルの寸法、cqw と cqh は画像に重ねたコンテナーの寸法を指す。
-function labelOffset(percent: number, unit: "cqw" | "cqh") {
-  return `clamp(${-percent}${unit}, -50%, calc(${100 - percent}${unit} - 100%))`;
+// 「！」の点の中心を指定位置に合わせ、端に近いときだけ「！」の全体を画像内に収める。
+// % は「！」の寸法、cqw と cqh は画像に重ねたコンテナーの寸法を指す。
+function offsetInSlide(percent: number, unit: "cqw" | "cqh", anchor: string) {
+  return `clamp(${-percent}${unit}, ${anchor}, calc(${100 - percent}${unit} - 100%))`;
 }
 
 function ProjectedSlide({
@@ -171,7 +156,7 @@ function ProjectedSlide({
       {ratio !== null && (
         <div className="[container-type:size] absolute inset-0">
           {exclamations.map((item) => (
-            <ExclamationLabel key={item.id} item={item} />
+            <ExclamationMark key={item.id} item={item} />
           ))}
         </div>
       )}
@@ -179,8 +164,14 @@ function ProjectedSlide({
   );
 }
 
-// TODO: スライド上の「！」の見た目が決まったら合わせる。
-function ExclamationLabel({ item }: { item: ProjectedExclamation }) {
+// 寸法は Figma のフレームの px を、フレームのスライドの短い辺（808px）との比のまま、画像の短い辺に合わせる。
+// 点とキャラクターの並びは、コメント画面の CommentMarker を 1.4 倍にしたものである
+const MARKER_WIDTH = 84;
+const MARKER_SCALE = MARKER_WIDTH / COMMENT_MARKER_WIDTH;
+// CommentMarker の点は下の端にあり、半径は 8px である
+const DOT_RADIUS = 8 * MARKER_SCALE;
+
+function ExclamationMark({ item }: { item: ProjectedExclamation }) {
   const { kind, position, expiresAt } = item;
   // 画像の読み込みを待った場合も、受信時刻から数えて3秒で消える。
   const [delay] = useState(() =>
@@ -188,25 +179,33 @@ function ExclamationLabel({ item }: { item: ProjectedExclamation }) {
       ? undefined
       : Math.min(0, expiresAt - DISPLAY_DURATION_MS - performance.now()),
   );
-  const definition = EXCLAMATION_KINDS.find((entry) => entry.id === kind);
-  if (!definition) return null;
+  const { name, color } = getExclamationKind(kind);
   const x = position.x * 100;
   const y = position.y * 100;
   return (
-    <span
-      className="absolute w-max max-w-full rounded-full px-[0.6em] py-[0.15em] text-[clamp(0.8rem,2.4cqw,2rem)] leading-tight font-bold text-black"
+    <div
+      className="absolute flex w-max flex-col items-center gap-[calc(14*var(--u))] [--u:calc(100cqmin/808)]"
       style={{
         left: `${x}%`,
         top: `${y}%`,
-        translate: `${labelOffset(x, "cqw")} ${labelOffset(y, "cqh")}`,
-        backgroundColor: definition.color,
+        translate: `${offsetInSlide(x, "cqw", "-50%")} ${offsetInSlide(y, "cqh", `calc(${DOT_RADIUS} * var(--u) - 100%)`)}`,
         animation:
           delay === undefined
             ? undefined
             : `projection-reaction ${DISPLAY_DURATION_MS}ms linear ${delay}ms both`,
       }}
     >
-      {definition.name}
-    </span>
+      <span
+        className="text-[calc(26*var(--u))] leading-[calc(29/26)] font-bold whitespace-nowrap"
+        style={{ color }}
+      >
+        {name}
+      </span>
+      <CommentMarker
+        iconSrc={EXCLAMATION_KIND_ICONS[kind]}
+        color={color}
+        width={`calc(${MARKER_WIDTH} * var(--u))`}
+      />
+    </div>
   );
 }
