@@ -2,9 +2,9 @@ import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { scaleLinear } from "d3-scale";
 
-// 「みんなの注目！」のワードクラウドに出す言葉。数え方、範囲、色は #138 で決めた
+// 「みんなの注目！」のワードクラウドに出す言葉。範囲と色は #138、数え方は #176 で決めた
 export type CloudWord = {
-  // 同じ言葉のうち、最初に届いた「！」の文章から前後の空白を取ったもの
+  // 同じ言葉のうち、最初に届いた語。全角と半角は揃えてあり、英字の大文字と小文字は届いたまま
   text: string;
   count: number;
   // 言葉に付いた種類のうち一番多い種類。同数なら新しく届いた種類
@@ -23,10 +23,17 @@ type Tally = {
 // 全角空白・全角ASCII・半角カナと句読点の幅を揃える。濁点・半濁点はカタカナと一緒に変換する。
 const WIDTH_VARIANTS = /[\u3099-\u309aァ-ヺ\u3000\uff01-\uff5e\uff61-\uff9f]+/gu;
 
-function normalize(text: string): string {
-  return text
-    .replace(WIDTH_VARIANTS, (part) => part.normalize("NFKC"))
-    .replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+function unifyWidth(text: string): string {
+  return text.replace(WIDTH_VARIANTS, (part) => part.normalize("NFKC"));
+}
+
+const segmenter = new Intl.Segmenter("ja", { granularity: "word" });
+
+// 文章を語に分ける。記号と空白、1文字の語は返さない
+function splitWords(text: string): string[] {
+  return [...segmenter.segment(unifyWidth(text))]
+    .filter(({ segment, isWordLike }) => isWordLike && [...segment].length > 1)
+    .map(({ segment }) => segment);
 }
 
 function topKind(kinds: Tally["kinds"]): ExclamationKindId {
@@ -53,18 +60,18 @@ export function countWords(exclamations: readonly Exclamation[]): CloudWord[] {
   const tallies = new Map<string, Tally>();
 
   arrived.forEach((exclamation, order) => {
-    const text = exclamation.text?.trim();
-    if (!text) return;
-    const key = normalize(text);
-    let tally = tallies.get(key);
-    if (!tally) {
-      tally = { text, count: 0, lastOrder: order, kinds: new Map() };
-      tallies.set(key, tally);
+    for (const text of splitWords(exclamation.text ?? "")) {
+      const key = text.toLowerCase();
+      let tally = tallies.get(key);
+      if (!tally) {
+        tally = { text, count: 0, lastOrder: order, kinds: new Map() };
+        tallies.set(key, tally);
+      }
+      tally.count += 1;
+      tally.lastOrder = order;
+      const kind = tally.kinds.get(exclamation.kind) ?? { count: 0, lastOrder: order };
+      tally.kinds.set(exclamation.kind, { count: kind.count + 1, lastOrder: order });
     }
-    tally.count += 1;
-    tally.lastOrder = order;
-    const kind = tally.kinds.get(exclamation.kind) ?? { count: 0, lastOrder: order };
-    tally.kinds.set(exclamation.kind, { count: kind.count + 1, lastOrder: order });
   });
 
   // 件数が同じ言葉は、最後の「！」が新しく届いた順に並べる。
@@ -123,21 +130,21 @@ const SHRINK_STEP_PX = 4;
 const MIN_SHRUNK_MAX_FONT_SIZE_PX = MIN_FONT_SIZE_PX * 2;
 
 // カードに入る大きさで言葉を置く。words は countWords が返す並び。
-// place は渡された順に言葉を置き、置けない言葉が出たらそこで止めて、置けた言葉を返す。
+// place は渡された順に言葉を置き、置けない言葉は飛ばして、置けた言葉を返す。
 // 全部の言葉が入りきらないときは、一番大きい文字を 4px ずつ 40px まで小さくし、全部の言葉を同じ割合で縮める。
-// それでも入りきらないときは、words の後ろの言葉から出さないことにし、残った言葉で大きさを決め直す。
+// それでも入りきらないときは、40px で置けた言葉だけを残し、残った言葉で大きさを決め直す。
 // どちらの場合も大きさは件数で決まるので、件数の多い言葉が少ない言葉より小さくなることはない。
-export function fitWords<P>(
+export function fitWords<P extends { word: CloudWord }>(
   words: readonly CloudWord[],
   place: (sized: readonly SizedWord[]) => P[],
 ): P[] {
-  let shown = words.slice(0, MAX_CLOUD_WORDS);
+  let shown: readonly CloudWord[] = words.slice(0, MAX_CLOUD_WORDS);
   for (;;) {
     let placed: P[] = [];
     for (let max = MAX_FONT_SIZE_PX; max >= MIN_SHRUNK_MAX_FONT_SIZE_PX; max -= SHRINK_STEP_PX) {
       placed = place(sizeWords(shown, max));
       if (placed.length === shown.length) return placed;
     }
-    shown = shown.slice(0, Math.min(placed.length, shown.length - 1));
+    shown = placed.map((p) => p.word);
   }
 }

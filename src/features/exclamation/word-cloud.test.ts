@@ -44,13 +44,24 @@ describe("countWords", () => {
     expect(countWords([exclamation(" 　 ")])).toEqual([]);
   });
 
-  test("前後の空白が違うだけの文章を1つの言葉として数える", () => {
-    const words = countWords([exclamation("すごい"), exclamation("  すごい　")]);
-    expect(words).toHaveLength(1);
-    expect(words[0]?.count).toBe(2);
+  test("文章を語に分け、同じ語を1つの言葉として数える", () => {
+    const words = countWords([exclamation("  すごい　発表"), exclamation("発表がすごい！")]);
+    expect(words.map((word) => [word.text, word.count])).toEqual([
+      ["すごい", 2],
+      ["発表", 2],
+    ]);
   });
 
-  test("全角と半角が違うだけの文章を1つの言葉として数える", () => {
+  test("1文字の語と記号は数えない", () => {
+    const words = countWords([exclamation("草！"), exclamation("AI が 草")]);
+    expect(words.map((word) => word.text)).toEqual(["AI"]);
+  });
+
+  test("ゼロ幅空白だけの文章の「！」は数えない", () => {
+    expect(countWords([exclamation("\u200b")])).toEqual([]);
+  });
+
+  test("全角と半角が違うだけの語を1つの言葉として数える", () => {
     const words = countWords([
       exclamation("ＡＩ　１２３！"),
       exclamation("ai 123!"),
@@ -59,36 +70,32 @@ describe("countWords", () => {
       exclamation("ナルホトﾞ"),
     ]);
     expect(words.map((word) => [word.text, word.count])).toEqual([
-      ["ﾅﾙﾎﾄﾞ", 3],
-      ["ＡＩ　１２３！", 2],
+      ["ナルホド", 3],
+      ["AI", 2],
+      ["123", 2],
     ]);
   });
 
-  test("上付き数字と通常の数字を含む文章は別々の言葉として数える", () => {
-    const words = countWords([exclamation("10²で合ってる"), exclamation("102で合ってる")]);
+  test("上付き数字を通常の数字に揃えない", () => {
+    const words = countWords([exclamation("10²"), exclamation("102")]);
     expect(words.map((word) => [word.text, word.count])).toEqual([
-      ["102で合ってる", 1],
-      ["10²で合ってる", 1],
+      ["102", 1],
+      ["10", 1],
     ]);
   });
 
-  test("英字の大文字と小文字が違うだけの文章を1つの言葉として数える", () => {
+  test("英字の大文字と小文字が違うだけの語を1つの言葉として数える", () => {
     const words = countWords([exclamation("Good"), exclamation("GOOD"), exclamation("good")]);
     expect(words).toHaveLength(1);
     expect(words[0]?.count).toBe(3);
   });
 
-  test("文章を語に分けない", () => {
-    const words = countWords([exclamation("すごい 発表"), exclamation("すごい")]);
-    expect(words.map((word) => word.count)).toEqual([1, 1]);
-  });
-
   test("意味の近い言葉はまとめない", () => {
-    const words = countWords([exclamation("すごい"), exclamation("すごっ")]);
+    const words = countWords([exclamation("天才"), exclamation("秀才")]);
     expect(words).toHaveLength(2);
   });
 
-  test("言葉の文章は最初に届いた「！」の文章から前後の空白を取ったものにする", () => {
+  test("言葉の表記は最初に届いた語の表記にする", () => {
     const words = countWords([
       exclamation(" Good ", "wa", { sentAt: 2 }),
       exclamation("GOOD", "wa", { sentAt: 1 }),
@@ -96,7 +103,7 @@ describe("countWords", () => {
     expect(words[0]?.text).toBe("GOOD");
   });
 
-  test("違うスライドに届いた同じ文章を1つの言葉として数える", () => {
+  test("違うスライドに届いた同じ語を1つの言葉として数える", () => {
     const words = countWords([
       exclamation("すごい", "wa", { slideNumber: 1 }),
       exclamation("すごい", "wa", { slideNumber: 3 }),
@@ -107,7 +114,7 @@ describe("countWords", () => {
 
   test("件数の多い順に並べる", () => {
     const words = countWords([
-      exclamation("いいね"),
+      exclamation("天才"),
       exclamation("すごい"),
       exclamation("すごい"),
       exclamation("たしかに"),
@@ -117,17 +124,13 @@ describe("countWords", () => {
     expect(words.map((word) => [word.text, word.count])).toEqual([
       ["すごい", 3],
       ["たしかに", 2],
-      ["いいね", 1],
+      ["天才", 1],
     ]);
   });
 
   test("件数が同じ言葉は、新しく届いた順に並べる", () => {
-    const words = countWords([
-      exclamation("いいね"),
-      exclamation("すごい"),
-      exclamation("たしかに"),
-    ]);
-    expect(words.map((word) => word.text)).toEqual(["たしかに", "すごい", "いいね"]);
+    const words = countWords([exclamation("天才"), exclamation("すごい"), exclamation("たしかに")]);
+    expect(words.map((word) => word.text)).toEqual(["たしかに", "すごい", "天才"]);
   });
 
   test("件数が同じ言葉の新しさを、最初の「！」ではなく最後の「！」で比べる", () => {
@@ -151,13 +154,13 @@ describe("countWords", () => {
     expect(words.map((word) => word.text)).toEqual(["すごい", "たしかに"]);
   });
 
-  test("どれも違う文章が30件を超えて届いたとき、新しい30件が出す言葉に入る", () => {
+  test("どれも違う語が30件を超えて届いたとき、新しい30件が出す言葉に入る", () => {
     const words = countWords(
-      Array.from({ length: MAX_CLOUD_WORDS + 10 }, (_, i) => exclamation(`コメント${i}`)),
+      Array.from({ length: MAX_CLOUD_WORDS + 10 }, (_, i) => exclamation(`word${i}`)),
     );
     const shown = sizeWords(words).map((word) => word.text);
-    expect(shown[0]).toBe("コメント39");
-    expect(shown.at(-1)).toBe("コメント10");
+    expect(shown[0]).toBe("word39");
+    expect(shown.at(-1)).toBe("word10");
   });
 
   test("言葉の色を、付いた種類のうち一番多い種類の定義の色にする", () => {
@@ -227,18 +230,23 @@ describe("sizeWords", () => {
   });
 });
 
-// 文字の大きさ × 文字数の合計が capacity までの言葉を、渡された順に置く。置けない言葉が出たらそこで止める
+// 文字の大きさ × 文字数の合計が capacity までの言葉を、渡された順に置く。入らない言葉は飛ばす
 function placeWithin(capacity: number) {
   return (sized: readonly SizedWord[]) => {
     let used = 0;
-    const placed: SizedWord[] = [];
+    const placed: { word: SizedWord }[] = [];
     for (const sizedWord of sized) {
-      used += sizedWord.fontSize * [...sizedWord.label].length;
-      if (used > capacity) break;
-      placed.push(sizedWord);
+      const area = sizedWord.fontSize * [...sizedWord.label].length;
+      if (used + area > capacity) continue;
+      used += area;
+      placed.push({ word: sizedWord });
     }
     return placed;
   };
+}
+
+function fit(words: readonly CloudWord[], capacity: number): SizedWord[] {
+  return fitWords(words, placeWithin(capacity)).map((placed) => placed.word);
 }
 
 describe("fitWords", () => {
@@ -252,32 +260,47 @@ describe("fitWords", () => {
   ];
 
   test("全部の言葉が入るときは、件数どおりの大きさで出す", () => {
-    const placed = fitWords(words, placeWithin(Number.POSITIVE_INFINITY));
+    const placed = fit(words, Number.POSITIVE_INFINITY);
     expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(words).map((w) => w.fontSize));
   });
 
   test("入りきらないときは、件数の比を保ったまま全部の言葉を縮める", () => {
-    const placed = fitWords(words, placeWithin(1300));
+    const placed = fit(words, 1300);
     expect(placed.map((w) => w.text)).toEqual(words.map((w) => w.text));
     expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(words, 40).map((w) => w.fontSize));
   });
 
-  test("一番大きい文字を40pxにしても入りきらないときは、件数の少ない言葉から出さない", () => {
-    const placed = fitWords(words, placeWithin(1200));
+  test("一番大きい文字を40pxにしても入りきらないときは、入らない言葉を出さず、残った言葉で大きさを決め直す", () => {
+    const placed = fit(words, 1200);
     const shown = words.slice(0, 4);
     expect(placed.map((w) => w.text)).toEqual(shown.map((w) => w.text));
     expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(shown, 40).map((w) => w.fontSize));
   });
 
+  test("置けない言葉を飛ばして、次の順の言葉を出す", () => {
+    const unplaceable = [word("置けない", 3), word("すごい", 2), word("拍手", 1)];
+    const placed = fitWords(unplaceable, (sized) =>
+      sized.filter((w) => w.text !== "置けない").map((w) => ({ word: w })),
+    ).map((p) => p.word);
+    const shown = unplaceable.slice(1);
+    expect(placed.map((w) => w.text)).toEqual(shown.map((w) => w.text));
+    expect(placed.map((w) => w.fontSize)).toEqual(sizeWords(shown).map((w) => w.fontSize));
+  });
+
+  test("長くて入らない言葉を飛ばして、それより後ろの短い言葉を出す", () => {
+    const placed = fit([word("あ".repeat(20), 1), word("すごい", 1), word("拍手", 1)], 300);
+    expect(placed.map((w) => w.text)).toEqual(["すごい", "拍手"]);
+  });
+
   test("件数が同じ言葉が入りきらないときは、words の後ろの言葉から出さない", () => {
     const same = [word("あたらしい", 1), word("まんなか", 1), word("ふるい", 1)];
-    const placed = fitWords(same, placeWithin(300));
+    const placed = fit(same, 300);
     expect(placed.map((w) => w.text)).toEqual(["あたらしい", "まんなか"]);
   });
 
   test("件数の多い言葉を、件数の少ない言葉より小さくしない", () => {
     for (let capacity = 100; capacity <= 3000; capacity += 50) {
-      const sizes = fitWords(words, placeWithin(capacity)).map((w) => w.fontSize);
+      const sizes = fit(words, capacity).map((w) => w.fontSize);
       expect(sizes).toEqual(sizes.toSorted((a, b) => b - a));
     }
   });

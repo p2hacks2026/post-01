@@ -198,13 +198,12 @@ export const LiveUpdates: Story = {
   render: () => <LiveWordCloud nextText={pickText} />,
 };
 
-// LIVE_TEXTS を繰り返し、2周目からは番号を付けて、どれも違う文章にする
+// 日本語の文章は語に分かれて同じ語が重なるので、英数字だけの1語にして、どれも違う言葉にする
 function nextDifferentText(arrived: number): string {
-  const round = Math.floor(arrived / LIVE_TEXTS.length);
-  return `${LIVE_TEXTS[arrived % LIVE_TEXTS.length] ?? ""}${round || ""}`;
+  return `comment${arrived}`;
 }
 
-// どれも違うコメントが届き続ける。件数がすべて1件でも、新しく届いた言葉に入れ替わる
+// どれも違う言葉が届き続ける。件数がすべて1件でも、新しく届いた言葉に入れ替わる
 export const LiveAllDifferent: Story = {
   args: { words: [] },
   parameters: { frame: false },
