@@ -4,7 +4,7 @@ import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { slideDirectionOf } from "../../features/display-window/slide-keys";
 import { PresenterActions } from "./PresenterActions";
-import { PresenterTimer, type PresenterTimerProps } from "./PresenterTimer";
+import { PresenterTimer, type PresenterTimerProps } from "../../components/PresenterTimer";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
 export type PresenterToolScreenProps = {
