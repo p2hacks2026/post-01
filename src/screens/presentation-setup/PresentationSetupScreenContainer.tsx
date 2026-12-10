@@ -100,11 +100,11 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
         setError(uploaded.reason);
         return;
       }
+      saveLastPresenterToken(pending.current.presenterToken);
       if (!(await saveNamesEnteredBeforeImport(pending.current))) {
         if (!controller.signal.aborted) setError("names-save-failed");
         return;
       }
-      saveLastPresenterToken(pending.current.presenterToken);
       await onCreated(pending.current.presenterToken);
     } catch {
       if (!controller.signal.aborted) setError(pending.current ? "upload-failed" : "failed");
@@ -158,6 +158,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   const [starting, setStarting] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
   const [replacing, setReplacing] = useState(false);
+  const [reloadFailed, setReloadFailed] = useState(false);
   const [notice, setNotice] = useNoticeMessage();
   const replaceRequest = useRef<AbortController | null>(null);
   useEffect(() => () => replaceRequest.current?.abort(), []);
@@ -233,7 +234,8 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     return saved;
   }
 
-  // サーバーでは差し替えが終わっているので、引き直せなくても差し替えの失敗とは出さない
+  // サーバーでは差し替えが終わっているので、引き直せなくても差し替えの失敗とは出さない。
+  // 画面には前のスライドが残り、新しいページ数を超える台本は保存できないので、引き直せるまで台本の入力と開始を止める
   async function reloadSlides(signal: AbortSignal) {
     try {
       const response = await client.api.presenter[":presenterToken"].$get(
@@ -242,8 +244,9 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
       );
       if (response.status !== 200) throw new Error("Presentation reload failed");
       setSlides((await response.json()).slides);
+      setReloadFailed(false);
     } catch {
-      if (!signal.aborted) setNotice("PDFを差し替えました。ページを再読み込みしてください");
+      if (!signal.aborted) setReloadFailed(true);
     }
   }
 
@@ -265,6 +268,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
         starting={starting}
         startFailed={startFailed}
         replacing={replacing}
+        reloadFailed={reloadFailed}
         onScriptChange={(index, script) => {
           setSlides((current) =>
             current.map((slide, i) => (i === index ? { ...slide, script } : slide)),

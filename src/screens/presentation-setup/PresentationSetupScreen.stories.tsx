@@ -113,6 +113,7 @@ const preparedArgs = {
   onCopyJoinLinkFailed: fn(),
   onStart: fn(),
   replacing: false,
+  reloadFailed: false,
   onPdfReplace: fn(),
   onPdfReject: fn(),
 };
@@ -134,6 +135,8 @@ export const ScriptSaveFailed: Story = {
 export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
 
 export const Replacing: Story = { args: { ...preparedArgs, replacing: true } };
+
+export const ReloadFailedAfterReplace: Story = { args: { ...preparedArgs, reloadFailed: true } };
 
 export const ReplaceConfirmation: Story = {
   args: preparedArgs,

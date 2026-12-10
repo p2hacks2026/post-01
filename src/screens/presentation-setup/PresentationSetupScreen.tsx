@@ -30,6 +30,7 @@ type PreparedProps = {
   starting?: boolean;
   startFailed?: boolean;
   replacing: boolean;
+  reloadFailed: boolean;
   onScriptChange: (slideIndex: number, script: string) => void;
   onOpenDisplay: () => void;
   onCopyJoinLinkFailed: () => void;
@@ -103,7 +104,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   // PDF を差し替えてページ数が減ったら、選んでいた番号のスライドがないので最後のスライドを選ぶ
   const selectedIndex = Math.min(chosenIndex, slides.length - 1);
   const selectedSlide = slides[selectedIndex];
-  const busy = (props.starting ?? false) || props.replacing;
+  const busy = (props.starting ?? false) || props.replacing || props.reloadFailed;
   return (
     <SidebarLayout
       tone="dark"
@@ -153,6 +154,11 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
             {props.scriptSaveFailed && (
               <p role="alert" className="text-sm font-bold text-primary">
                 台本を保存できませんでした
+              </p>
+            )}
+            {props.reloadFailed && (
+              <p role="alert" className="text-sm font-bold text-primary">
+                PDFを差し替えました。ページを再読み込みしてください
               </p>
             )}
             {props.startFailed && (

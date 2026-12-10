@@ -47,10 +47,13 @@ export function PdfReplaceButton({
           // 値を空にしないと、キャンセルしたあとに同じファイルを選び直したとき change が起きない
           event.currentTarget.value = "";
           if (!file) return;
-          void validatePdfFile(file).then((rejection) => {
-            if (rejection) onReject(rejection);
-            else setSelectedFile(file);
-          });
+          // 読めないファイルはここでは弾かず、差し替えの中で読めなかったことを出す
+          void validatePdfFile(file)
+            .catch(() => null)
+            .then((rejection) => {
+              if (rejection) onReject(rejection);
+              else setSelectedFile(file);
+            });
         }}
       />
       <AlertDialog.Root
