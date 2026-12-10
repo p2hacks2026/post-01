@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Exclamation, ExclamationList } from "@shared/exclamation";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
-import { exclamations } from "../db/schema";
+import { exclamations, presentations } from "../db/schema";
 import { listExclamationWords, saveExclamationWords } from "../db/words";
 import type { Progress } from "../durable-objects/presentation";
 import {
@@ -110,6 +110,10 @@ test("準備中の発表をハイフンで区切った小文字の文字列で�
   expect(await res.json()).toEqual({
     state: "preparing",
     currentSlide: null,
+    startedAt: null,
+    endedAt: null,
+    presentationName: "slides",
+    presenterName: "",
     slides: [
       {
         thumbnailUrl: `/api/slide-images/${joinCode}/${slidesVersion}/1/thumbnail.webp`,
@@ -132,6 +136,39 @@ test("発表中の値が保存されている発表を引いたとき200で出�
     currentSlide: 2,
     maxShownSlide: 3,
   });
+});
+
+test.each([
+  ["発表中", { state: "presenting", currentSlide: 2, maxShownSlide: 3, startedAt: 1 }, 1, null],
+  ["終了", { state: "ended", currentSlide: 2, maxShownSlide: 3, startedAt: 1, endedAt: 2 }, 1, 2],
+] as const)(
+  "%sの発表を参加リンクの文字列で引いたとき200で開始と終了の時刻を返す",
+  async (_, progress, startedAt, endedAt) => {
+    const { id, joinCode } = await create();
+    await saveTestProgress(id, progress);
+
+    const res = await exports.default.fetch(url(joinCode));
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ startedAt, endedAt });
+  },
+);
+
+test("発表名と発表者名を保存した発表を参加リンクの文字列で引いたとき200で保存した値を返し、台本は返さない", async () => {
+  const db = createDb(env.DB);
+  const { id, joinCode } = await create();
+  await db
+    .update(presentations)
+    .set({ presentationName: "発表名", presenterName: "名前", scripts: { "1": "1枚目の台本" } })
+    .where(eq(presentations.id, id));
+  await saveTestProgress(id, { state: "ended", currentSlide: 1, maxShownSlide: 1 });
+
+  const res = await exports.default.fetch(url(joinCode));
+
+  expect(res.status).toBe(200);
+  const body = await res.text();
+  expect(JSON.parse(body)).toMatchObject({ presentationName: "発表名", presenterName: "名前" });
+  expect(body).not.toContain("台本");
 });
 
 test("位置が1を超える「！」を送ったとき400で invalid_input を返す", async () => {

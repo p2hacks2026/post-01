@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[100-return-start-and-end-times-in-presenter-and-audience-presentation.md](100-return-start-and-end-times-in-presenter-and-audience-presentation.md) を参照）
 
 ## 背景
 

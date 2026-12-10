@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[099-keep-presentation-and-presenter-names-in-presentations.md](099-keep-presentation-and-presenter-names-in-presentations.md) を参照）
 
 ## 背景
 
