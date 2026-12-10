@@ -16,7 +16,8 @@ export default defineConfig(({ command, mode }) => {
       }),
       react(),
       tailwindcss(),
-      cloudflare(),
+      // 手元では Workers AI につながず、AI を呼ぶと失敗して文章がそのまま言葉になる
+      cloudflare({ remoteBindings: false }),
       // PDF.js が実行時に読むファイル。loadPdf.ts の PDFJS_ASSETS と同じ場所に置く
       viteStaticCopy({
         targets: ["cmaps", "iccs", "standard_fonts", "wasm"].map((dir) => ({
