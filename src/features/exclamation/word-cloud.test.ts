@@ -240,14 +240,22 @@ describe("sizeWords", () => {
   });
 });
 
-// 文字の大きさ × 文字数の合計が capacity までの言葉を、渡された順に置く。入らない言葉は飛ばす
+// 文字の大きさ × 文字数の合計が capacity までの言葉を、渡された順に置く。
+// 入らない言葉は飛ばし、stopAtSkip が true ならそこで止める
 function placeWithin(capacity: number) {
-  return (sized: readonly SizedWord[]) => {
+  return (
+    sized: readonly SizedWord[],
+    _canTruncate: (word: SizedWord) => boolean,
+    stopAtSkip: boolean,
+  ) => {
     let used = 0;
     const placed: { word: SizedWord }[] = [];
     for (const sizedWord of sized) {
       const area = sizedWord.fontSize * [...sizedWord.label].length;
-      if (used + area > capacity) continue;
+      if (used + area > capacity) {
+        if (stopAtSkip) break;
+        continue;
+      }
       used += area;
       placed.push({ word: sizedWord });
     }
@@ -304,6 +312,23 @@ describe("fitWords", () => {
       16,
     );
     expect(tried).toEqual([64, 60, 56, 52, 48, 44, 40, 36, 32, 64]);
+  });
+
+  test("一番大きい文字を下限まで下げた試しでだけ、置けない言葉で止めないように place に伝える", () => {
+    const tried: [number, boolean][] = [];
+    fitWords(
+      words,
+      (sized, _canTruncate, stopAtSkip) => {
+        tried.push([Math.max(...sized.map((w) => w.fontSize)), stopAtSkip]);
+        return sized.slice(0, 2).map((w) => ({ word: w }));
+      },
+      16,
+    );
+    expect(tried).toEqual([
+      ...[64, 60, 56, 52, 48, 44, 40, 36].map((max) => [max, true]),
+      [32, false],
+      [64, true],
+    ]);
   });
 
   test("置けない言葉を飛ばして、次の順の言葉を出す", () => {

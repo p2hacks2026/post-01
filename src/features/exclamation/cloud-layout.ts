@@ -44,21 +44,34 @@ function fittedSprite(layout: CloudLayout, word: SizedWord, width: number, canTr
   return sprite;
 }
 
+// 言葉の形を描く canvas。配置のたびに作り直すと時間がかかるので使い回す
+let spriteCanvas: HTMLCanvasElement | undefined;
+const sharedCanvas = () => (spriteCanvas ??= document.createElement("canvas"));
+
 // 言葉の位置を d3-cloud で決める。words の順に、中心から渦巻き状に重ならない場所を探す。
 // 前回も出ていた言葉は前回の位置から探すので、空いていれば同じ位置に残る。
 // 置けない言葉は飛ばし、置けた言葉を返す。大きさを変えて置き直すのは fitWords が行う。
+// stopAtSkip が true なら、置けない言葉が出たところで止める
 export function layoutWords(
   words: readonly SizedWord[],
   size: readonly [number, number],
   previous: ReadonlyMap<string, { x: number; y: number }>,
   canTruncate: (word: SizedWord) => boolean,
+  stopAtSkip: boolean,
 ): PlacedWord[] {
-  const layout = new CloudLayout().size(size).overflow(false).random(randomLcg(RANDOM_SEED));
+  const layout = new CloudLayout()
+    .canvas(sharedCanvas)
+    .size(size)
+    .overflow(false)
+    .random(randomLcg(RANDOM_SEED));
   const placed: PlacedWord[] = [];
   for (const word of words) {
     const sprite = fittedSprite(layout, word, size[0], canTruncate(word));
     const result = sprite && layout.place(sprite, previous.get(word.text) ?? CENTER);
-    if (!result) continue;
+    if (!result) {
+      if (stopAtSkip) break;
+      continue;
+    }
     placed.push({ word, label: result.text, x: result.x, y: result.y, fontSize: result.size });
   }
   return placed;
