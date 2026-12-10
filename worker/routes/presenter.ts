@@ -2,11 +2,7 @@ import { Hono } from "hono";
 import { validator } from "hono/validator";
 import * as z from "zod";
 import { apiError } from "@shared/api-error";
-import type {
-  PresentationProgress,
-  PresenterPresentation,
-  PresenterSlide,
-} from "@shared/presentation";
+import type { PresentationProgress, PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { withConnectionKind } from "../durable-objects/presentation";
 import { exclamationList } from "../exclamation-list";
@@ -16,11 +12,19 @@ import {
   findPresentationByPresenterToken,
   findPresentationForImportByPresenterToken,
   findPresentationWithScriptsByPresenterToken,
+  finishReplacingPdf,
+  newSlidesVersion,
   saveNames,
   saveScript,
+  startReplacingPdf,
 } from "../db/presentations";
-import { hasAllSlideImages, slideImageKey, slideImageUrls } from "../slides";
-import { stubPresentation, type StubPresentation } from "../stub";
+import {
+  hasAllSlideImages,
+  pdfKey,
+  slideImageKey,
+  type SlideImageFile,
+  slideImageUrls,
+} from "../slides";
 import { jsonInput, pdfUpload, SLIDE_IMAGES_BODY_MAX_BYTES, slideImagesForm } from "../validators";
 
 const slideParamSchema = z.object({
@@ -57,7 +61,7 @@ export const presenter = new Hono<{ Bindings: Env }>()
       c.req.param("presenterToken"),
     );
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const { joinCode, presentationName, presenterName, pageCount, scripts } = found;
+    const { joinCode, presentationName, presenterName, pageCount, slidesVersion, scripts } = found;
     const { state, currentSlide, startedAt, endedAt } = await c.env.PRESENTATION.getByName(
       found.id,
     ).getProgress();
@@ -69,7 +73,7 @@ export const presenter = new Hono<{ Bindings: Env }>()
       joinCode,
       presentationName,
       presenterName,
-      slides: slideImageUrls(joinCode, pageCount).map((slide, index) => ({
+      slides: slideImageUrls(joinCode, slidesVersion, pageCount).map((slide, index) => ({
         ...slide,
         script: scripts[index + 1] ?? "",
       })),
@@ -135,17 +139,16 @@ export const presenter = new Hono<{ Bindings: Env }>()
         presenterToken,
       );
       if (!found) return c.json(apiError("presentation_not_found"), 404);
-      if (found.slidesCompletedAt !== null) return c.json(apiError("invalid_state"), 409);
-      if (slideNumber > found.pageCount) return c.json(apiError("slide_not_found"), 404);
+      const target = importTarget(found);
+      if (!target) return c.json(apiError("invalid_state"), 409);
+      if (slideNumber > target.pageCount) return c.json(apiError("slide_not_found"), 404);
       const { thumbnail, image } = c.req.valid("form");
       const httpMetadata = { contentType: "image/webp" };
+      const key = (file: SlideImageFile) =>
+        slideImageKey(found.joinCode, target.slidesVersion, slideNumber, file);
       await Promise.all([
-        c.env.BUCKET.put(slideImageKey(found.joinCode, slideNumber, "thumbnail.webp"), thumbnail, {
-          httpMetadata,
-        }),
-        c.env.BUCKET.put(slideImageKey(found.joinCode, slideNumber, "image.webp"), image, {
-          httpMetadata,
-        }),
+        c.env.BUCKET.put(key("thumbnail.webp"), thumbnail, { httpMetadata }),
+        c.env.BUCKET.put(key("image.webp"), image, { httpMetadata }),
       ]);
       return c.body(null, 204);
     },
@@ -157,21 +160,37 @@ export const presenter = new Hono<{ Bindings: Env }>()
       c.req.param("presenterToken"),
     );
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    if (found.slidesCompletedAt === null) {
-      if (!(await hasAllSlideImages(c.env.BUCKET, found.joinCode, found.pageCount))) {
-        return c.json(apiError("invalid_state"), 409);
-      }
-      await completeSlides(db, found.id);
+    // 画像がそろったあとで入れ直していなければ、何もしない
+    const target = importTarget(found);
+    if (!target) return c.body(null, 204);
+    const { slidesVersion, pageCount } = target;
+    if (!(await hasAllSlideImages(c.env.BUCKET, found.joinCode, slidesVersion, pageCount))) {
+      return c.json(apiError("invalid_state"), 409);
     }
+    if (found.slidesCompletedAt === null) {
+      await completeSlides(db, found.id);
+      return c.body(null, 204);
+    }
+    // 確かめている間に別の PDF で入れ直していたら、切り替えない
+    if (!(await finishReplacingPdf(db, found.id, slidesVersion))) {
+      return c.json(apiError("invalid_state"), 409);
+    }
+    await c.env.PRESENTATION.getByName(found.id).broadcast({ type: "slides_changed" });
     return c.body(null, 204);
   })
   .put("/:presenterToken/pdf", pdfUpload, async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
-    const presentation = stubPresentation();
-    if (presentation.state !== "preparing") return c.json(apiError("invalid_state"), 409);
-    const body: { slides: PresenterSlide[] } = { slides: withScripts(presentation) };
-    return c.json(body, 200);
+    const { state } = await c.env.PRESENTATION.getByName(found.id).getProgress();
+    if (state !== "preparing") return c.json(apiError("invalid_state"), 409);
+    // 発表名は変えないので、ファイル名は使わない
+    const { pageCount } = c.req.valid("query");
+    const slidesVersion = newSlidesVersion();
+    await c.env.BUCKET.put(pdfKey(found.id, slidesVersion), c.req.raw.body, {
+      httpMetadata: { contentType: "application/pdf" },
+    });
+    await startReplacingPdf(createDb(c.env.DB), found.id, { slidesVersion, pageCount });
+    return c.body(null, 204);
   })
   .get("/:presenterToken/exclamations", async (c) => {
     const found = await find(c.env.DB, c.req.param("presenterToken"));
@@ -215,6 +234,15 @@ function find(d1: D1Database, presenterToken: string) {
   return findPresentationByPresenterToken(createDb(d1), presenterToken);
 }
 
-function withScripts({ slides, scripts }: StubPresentation): PresenterSlide[] {
-  return slides.map((slide, index) => ({ ...slide, script: scripts[index] ?? "" }));
+type ImportingPresentation = NonNullable<
+  Awaited<ReturnType<typeof findPresentationForImportByPresenterToken>>
+>;
+
+// 画像を置くバージョンとページ数。そろう前は今のバージョン、入れ直している間は入れ直しているバージョン
+function importTarget(found: ImportingPresentation) {
+  if (found.slidesCompletedAt === null) {
+    return { slidesVersion: found.slidesVersion, pageCount: found.pageCount };
+  }
+  if (found.pendingSlidesVersion === null || found.pendingPageCount === null) return undefined;
+  return { slidesVersion: found.pendingSlidesVersion, pageCount: found.pendingPageCount };
 }

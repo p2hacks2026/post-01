@@ -9,9 +9,9 @@ const get = (key: string) => exports.default.fetch(`http://example.com/api/slide
 test.each(["thumbnail.webp", "image.webp"])(
   "R2 に置いた %s を image/webp と長い期間の Cache-Control で返す",
   async (name) => {
-    await env.BUCKET.put(`slides/IMG001/1/${name}`, webp);
+    await env.BUCKET.put(`slides/IMG001/v_1-a/1/${name}`, webp);
 
-    const res = await get(`IMG001/1/${name}`);
+    const res = await get(`IMG001/v_1-a/1/${name}`);
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("image/webp");
@@ -21,53 +21,48 @@ test.each(["thumbnail.webp", "image.webp"])(
 );
 
 test("R2 にない画像は404で slide_image_not_found を返してキャッシュさせない", async () => {
-  const res = await get("NONE01/1/image.webp");
+  const res = await get("NONE01/v1/1/image.webp");
 
   expect(res.status).toBe(404);
   expect(res.headers.get("Cache-Control")).toBe("no-store");
   expect(await res.json()).toEqual({ error: "slide_image_not_found" });
 });
 
-test.each(["pdfs/PDF001.pdf", "..%2Fpdfs%2FPDF001.pdf", "%2E%2E/pdfs/PDF001.pdf"])(
+test.each(["pdfs/PDF001/v1.pdf", "..%2Fpdfs%2FPDF001/v1.pdf", "%2E%2E/pdfs/PDF001/v1.pdf"])(
   "%s では元の PDF を返さない",
   async (key) => {
-    await env.BUCKET.put("pdfs/PDF001.pdf", "%PDF-");
+    await env.BUCKET.put("pdfs/PDF001/v1.pdf", "%PDF-");
 
     const res = await get(key);
     expect(res.status).toBe(404);
   },
 );
 
+test("pdfs/ の下に同じ形のキーがあっても、slides/ の下だけを読んで404を返す", async () => {
+  await env.BUCKET.put("pdfs/PDF002/v1/1/image.webp", webp);
+
+  const res = await get("PDF002/v1/1/image.webp");
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "slide_image_not_found" });
+});
+
 test.each([
-  "IMG001/0/image.webp",
-  "IMG001/01/image.webp",
-  "IMG001/1/image.png",
-  "IMG-01/1/image.webp",
+  "IMG001/v1/0/image.webp",
+  "IMG001/v1/01/image.webp",
+  "IMG001/v1/1/image.png",
+  "IMG-01/v1/1/image.webp",
+  "IMG001/v.1/1/image.webp",
 ])("形の違う %s では R2 を読まずに404で slide_image_not_found を返す", async (key) => {
-  await env.BUCKET.put("slides/IMG001/0/image.webp", webp);
-  await env.BUCKET.put("slides/IMG001/01/image.webp", webp);
-  await env.BUCKET.put("slides/IMG001/1/image.png", webp);
-  await env.BUCKET.put("slides/IMG-01/1/image.webp", webp);
+  await env.BUCKET.put("slides/IMG001/v1/0/image.webp", webp);
+  await env.BUCKET.put("slides/IMG001/v1/01/image.webp", webp);
+  await env.BUCKET.put("slides/IMG001/v1/1/image.png", webp);
+  await env.BUCKET.put("slides/IMG-01/v1/1/image.webp", webp);
+  await env.BUCKET.put("slides/IMG001/v.1/1/image.webp", webp);
 
   const res = await get(key);
 
   expect(res.status).toBe(404);
   expect(res.headers.get("Cache-Control")).toBe("no-store");
-  expect(await res.json()).toEqual({ error: "slide_image_not_found" });
-});
-
-test("仮の URL には R2 を読まずに仮の画像を返す", async () => {
-  const res = await get("stub/5/image.webp");
-
-  expect(res.status).toBe(200);
-  expect(res.headers.get("Content-Type")).toBe("image/webp");
-  const body = new Uint8Array(await res.arrayBuffer());
-  expect(new TextDecoder().decode(body.slice(8, 12))).toBe("WEBP");
-});
-
-test("仮の画像にないスライド番号は404で slide_image_not_found を返す", async () => {
-  const res = await get("stub/6/image.webp");
-
-  expect(res.status).toBe(404);
   expect(await res.json()).toEqual({ error: "slide_image_not_found" });
 });

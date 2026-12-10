@@ -103,6 +103,7 @@ test("PDF を送ったとき送ったバイト列を application/pdf で R2 に�
       presenterName: presentations.presenterName,
       pageCount: presentations.pageCount,
       slidesCompletedAt: presentations.slidesCompletedAt,
+      slidesVersion: presentations.slidesVersion,
     })
     .from(presentations)
     .where(eq(presentations.joinCode, joinCode));
@@ -113,9 +114,10 @@ test("PDF を送ったとき送ったバイト列を application/pdf で R2 に�
       presenterName: "",
       pageCount: 12,
       slidesCompletedAt: null,
+      slidesVersion: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/),
     },
   ]);
-  const pdf = await env.BUCKET.get(`pdfs/${rows[0]?.id}.pdf`);
+  const pdf = await env.BUCKET.get(`pdfs/${rows[0]?.id}/${rows[0]?.slidesVersion}.pdf`);
   expect(pdf?.httpMetadata?.contentType).toBe("application/pdf");
   expect(new Uint8Array((await pdf?.arrayBuffer()) ?? new ArrayBuffer(0))).toEqual(body);
 });
@@ -129,7 +131,7 @@ test("D1 に発表の行を作れなかったとき500で internal_error を返�
   expect(res.status).toBe(500);
   expect(await res.json()).toEqual({ error: "internal_error" });
   expect(stored).toHaveLength(1);
-  expect(stored[0]).toMatch(/^pdfs\/[A-Za-z0-9_-]{22}\.pdf$/);
+  expect(stored[0]).toMatch(/^pdfs\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]{22}\.pdf$/);
   expect(await env.BUCKET.head(stored[0] ?? "")).toBeNull();
 });
 

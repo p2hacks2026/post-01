@@ -10,6 +10,7 @@ const found = {
   id: presentations.id,
   joinCode: presentations.joinCode,
   pageCount: presentations.pageCount,
+  slidesVersion: presentations.slidesVersion,
 };
 const foundWithScripts = {
   ...found,
@@ -17,18 +18,32 @@ const foundWithScripts = {
   presenterName: presentations.presenterName,
   scripts: presentations.scripts,
 };
-const foundForImport = { ...found, slidesCompletedAt: presentations.slidesCompletedAt };
+const foundForImport = {
+  ...found,
+  slidesCompletedAt: presentations.slidesCompletedAt,
+  pendingSlidesVersion: presentations.pendingSlidesVersion,
+  pendingPageCount: presentations.pendingPageCount,
+};
 const slidesCompleted = isNotNull(presentations.slidesCompletedAt);
 
-type NewPresentation = { id: string; presentationName: string; pageCount: number };
+type NewPresentation = {
+  id: string;
+  presentationName: string;
+  pageCount: number;
+  slidesVersion: string;
+};
 
 export function newPresentationId(): string {
   return randomToken();
 }
 
+export function newSlidesVersion(): string {
+  return randomToken();
+}
+
 export async function createPresentation(
   db: Db,
-  { id, presentationName, pageCount }: NewPresentation,
+  { id, presentationName, pageCount, slidesVersion }: NewPresentation,
   newJoinCode: () => string = generateJoinCode,
 ) {
   const presenterToken = randomToken();
@@ -40,7 +55,15 @@ export async function createPresentation(
     if (normalizeJoinCode(joinCode) !== joinCode) throw new Error("invalid join code");
     const rows = await db
       .insert(presentations)
-      .values({ id, joinCode, presenterTokenHash, createdAt, presentationName, pageCount })
+      .values({
+        id,
+        joinCode,
+        presenterTokenHash,
+        createdAt,
+        presentationName,
+        pageCount,
+        slidesVersion,
+      })
       .onConflictDoNothing({ target: presentations.joinCode })
       .returning({ id: presentations.id });
     if (rows.length > 0) return { id, joinCode, presenterToken };
@@ -91,6 +114,35 @@ export async function completeSlides(db: Db, id: string) {
     .update(presentations)
     .set({ slidesCompletedAt: new Date() })
     .where(and(eq(presentations.id, id), isNull(presentations.slidesCompletedAt)));
+}
+
+export async function startReplacingPdf(
+  db: Db,
+  id: string,
+  { slidesVersion, pageCount }: { slidesVersion: string; pageCount: number },
+) {
+  await db
+    .update(presentations)
+    .set({ pendingSlidesVersion: slidesVersion, pendingPageCount: pageCount })
+    .where(eq(presentations.id, id));
+}
+
+// バージョン、ページ数、台本を1文で替え、新しいページ数を超える番号の台本は消す
+export async function finishReplacingPdf(db: Db, id: string, pendingSlidesVersion: string) {
+  const rows = await db
+    .update(presentations)
+    .set({
+      slidesVersion: sql`${presentations.pendingSlidesVersion}`,
+      pageCount: sql`${presentations.pendingPageCount}`,
+      scripts: sql`(SELECT json_group_object(key, value) FROM json_each(${presentations.scripts}) WHERE CAST(key AS INTEGER) <= ${presentations.pendingPageCount})`,
+      pendingSlidesVersion: null,
+      pendingPageCount: null,
+    })
+    .where(
+      and(eq(presentations.id, id), eq(presentations.pendingSlidesVersion, pendingSlidesVersion)),
+    )
+    .returning({ id: presentations.id });
+  return rows.length > 0;
 }
 
 export async function saveScript(db: Db, id: string, slideNumber: number, script: string) {

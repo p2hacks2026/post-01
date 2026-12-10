@@ -20,19 +20,27 @@ function pagedBucket(pages: string[][]) {
 }
 
 const keys = (slideNumber: number) => [
-  `slides/ABCDEF/${slideNumber}/thumbnail.webp`,
-  `slides/ABCDEF/${slideNumber}/image.webp`,
+  `slides/ABCDEF/v1/${slideNumber}/thumbnail.webp`,
+  `slides/ABCDEF/v1/${slideNumber}/image.webp`,
 ];
 
 test("2回目の list で返った画像も数えて、全ページの2枚がそろっていれば true を返す", async () => {
   const { bucket, prefixes } = pagedBucket([keys(1), keys(2)]);
 
-  expect(await hasAllSlideImages(bucket, "ABCDEF", 2)).toBe(true);
-  expect(prefixes).toEqual(["slides/ABCDEF/", "slides/ABCDEF/"]);
+  expect(await hasAllSlideImages(bucket, "ABCDEF", "v1", 2)).toBe(true);
+  expect(prefixes).toEqual(["slides/ABCDEF/v1/", "slides/ABCDEF/v1/"]);
 });
 
 test("1ページでも表示用の画像がなければ false を返す", async () => {
-  const { bucket } = pagedBucket([keys(1), [`slides/ABCDEF/2/thumbnail.webp`]]);
+  const { bucket } = pagedBucket([keys(1), [`slides/ABCDEF/v1/2/thumbnail.webp`]]);
 
-  expect(await hasAllSlideImages(bucket, "ABCDEF", 2)).toBe(false);
+  expect(await hasAllSlideImages(bucket, "ABCDEF", "v1", 2)).toBe(false);
+});
+
+test("別のバージョンの画像はそろっていても数えず false を返す", async () => {
+  const { bucket } = pagedBucket([
+    ["slides/ABCDEF/v0/1/thumbnail.webp", "slides/ABCDEF/v0/1/image.webp"],
+  ]);
+
+  expect(await hasAllSlideImages(bucket, "ABCDEF", "v1", 1)).toBe(false);
 });

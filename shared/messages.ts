@@ -7,4 +7,5 @@ export type ServerMessage =
   | ({ type: "state_changed" } & PresentationProgress)
   | { type: "current_slide_changed"; currentSlide: number }
   | { type: "exclamation_added"; exclamation: Exclamation }
-  | ({ type: "timer_changed" } & PresenterTimer);
+  | ({ type: "timer_changed" } & PresenterTimer)
+  | { type: "slides_changed" };
