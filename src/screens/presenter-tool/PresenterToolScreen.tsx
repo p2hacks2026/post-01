@@ -3,14 +3,13 @@ import type { PresenterSlide } from "@shared/presentation";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { PresenterActions } from "./PresenterActions";
-import { presenterButtonBaseClass } from "./presenter-button";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
 export type PresenterToolScreenProps = {
   slides: readonly Pick<PresenterSlide, "imageUrl" | "script">[];
   currentSlide: number; // 1 始まり
   exclamations: readonly RecentExclamation[];
-  // 開始前は null、計測中は「00:12」の形。経過時間の状態がまだ届いていない間は undefined で、場所だけを空けておく
+  // 開始前は null、計測中は「0:12」の形。経過時間の状態がまだ届いていない間は undefined で、場所だけを空けておく
   elapsedTime: string | null | undefined;
   joinUrl: string;
   displayUrl: string;
@@ -114,18 +113,19 @@ export function PresenterToolScreen({
         </div>
       </div>
       <div className="flex min-h-0 min-w-0 flex-col gap-4">
-        <div className="flex aspect-video min-h-0 w-full items-center justify-center">
-          {next ? (
+        {next ? (
+          <div className="aspect-video min-h-0 w-full">
             <img
               src={next.imageUrl}
               alt={`次のスライド ${currentSlide + 1}`}
               className="size-full object-contain"
             />
-          ) : (
-            // TODO: 最終スライドのデザインが決まったら、次がないことの表示を合わせる。
-            <p>次のスライドはありません</p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex aspect-video min-h-0 w-full items-center justify-center rounded-xl border border-base-bg bg-dark-surface">
+            <p className="text-dark-text/60">最後のスライドです</p>
+          </div>
+        )}
         <section
           aria-label="現在のスライドの台本"
           className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-base-bg bg-dark-surface p-6 text-[22px] leading-[1.6] tracking-[0.04em] wrap-anywhere whitespace-pre-wrap [line-break:strict]"
@@ -135,11 +135,9 @@ export function PresenterToolScreen({
         </section>
         <div className="flex shrink-0 items-stretch gap-5">
           {elapsedTime === null ? (
-            // TODO: 開始前のボタンの見た目は Figma にないので、仮に経過時間の枠と同じ大きさで、
-            // 「参加リンク」「終了」ボタンと同じ見た目にしている。デザインが決まったら合わせる。
             <button
               type="button"
-              className={`${presenterButtonBaseClass} h-22 min-w-0 flex-1 font-noto`}
+              className="h-22 min-w-0 flex-1 cursor-pointer rounded-xl border border-base-bg bg-dark-surface font-noto text-[26px] font-bold text-dark-text hover:border-dark-text focus-visible:outline-2 focus-visible:outline-secondary"
               onClick={onStartTimer}
             >
               発表計測スタート

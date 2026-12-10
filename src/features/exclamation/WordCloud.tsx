@@ -16,7 +16,14 @@ type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
 // words は countWords が返す並び。届くたびに渡してよく、表示は1秒に1回までにまとめる。
 // 言葉の位置は d3-cloud で決め、出ている言葉はできるだけ同じ位置に残す。
-export function WordCloud({ words }: { words: readonly CloudWord[] }) {
+// emptyText を渡すと、言葉が0件のときに見出しの下に出す
+export function WordCloud({
+  words,
+  emptyText,
+}: {
+  words: readonly CloudWord[];
+  emptyText?: string;
+}) {
   const headingId = useId();
   const areaRef = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<[number, number] | null>(null);
@@ -81,6 +88,9 @@ export function WordCloud({ words }: { words: readonly CloudWord[] }) {
       <h2 id={headingId} className="text-xs leading-[1.18]">
         みんなの注目！
       </h2>
+      {emptyText !== undefined && words.length === 0 && (
+        <p className="font-sans text-sm font-normal text-dark-text/60">{emptyText}</p>
+      )}
       <div ref={areaRef} className="relative min-h-0 flex-1">
         {area && (
           <svg

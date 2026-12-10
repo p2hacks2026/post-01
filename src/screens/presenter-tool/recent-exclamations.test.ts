@@ -29,8 +29,8 @@ test("現在のスライドの「！」だけが、新しい順に並ぶ", () =>
 test("起点から送信時刻までを分と秒で出し、起点より前は「開始前」と出す", () => {
   const exclamations = [exclamation("a", 1, -1), exclamation("b", 1, 0), exclamation("c", 1, 75)];
   expect(recentExclamations(exclamations, 1, ORIGIN).map((item) => item.presentationTime)).toEqual([
-    "01:15",
-    "00:00",
+    "1:15",
+    "0:00",
     "開始前",
   ]);
 });

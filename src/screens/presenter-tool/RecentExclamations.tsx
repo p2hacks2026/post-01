@@ -14,8 +14,8 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
       className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-base-bg bg-dark-surface p-4"
     >
       <h2 className="font-noto text-xs leading-[1.18] font-bold">みんなの新着！</h2>
-      {/* TODO: 0件のときの見た目は Figma にないので、仮に見出しだけを出している。デザインが決まったら合わせる。 */}
-      {/* TODO: 領域に収まらない場合のデザインが決まったら、一覧内のスクロールを見直す。 */}
+      {items.length === 0 && <p className="text-sm text-dark-text/60">「！」はまだありません</p>}
+      {/* カードに収まらないときは、カードの中でスクロールする */}
       <ul className="flex min-h-0 flex-col gap-4 overflow-y-auto">
         {items.map((item) => {
           const kind = EXCLAMATION_KINDS.find((kind) => kind.id === item.kind)!;
