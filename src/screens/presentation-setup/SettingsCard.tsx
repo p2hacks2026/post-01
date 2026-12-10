@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { IconSettings } from "@tabler/icons-react";
+import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
+import { setupButtonClass } from "./setup-button";
 
 export type PresentationNames = { presentationName: string; presenterName: string };
 
@@ -54,17 +55,17 @@ export function SettingsCard({
         setError(undefined);
       }}
     >
-      <Dialog.Trigger aria-label="設定" className="shrink-0">
-        <IconSettings className="size-6" />
+      <Dialog.Trigger aria-label="設定" className={`${setupButtonClass} shrink-0`}>
+        <IconPencil aria-hidden="true" className="size-5.5" />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 bg-black/50" />
         <Dialog.Popup
           aria-label="設定"
-          className="fixed top-1/2 left-1/2 w-[520px] -translate-1/2 rounded-[20px] bg-light-bg p-12 text-light-text"
+          className="fixed top-1/2 left-1/2 w-130 max-w-[calc(100%-2rem)] -translate-1/2 rounded-xl border border-dark-border bg-dark-surface p-12 text-dark-text antialiased"
         >
           <form
-            className="flex flex-col items-center gap-12"
+            className="flex flex-col items-center gap-12 leading-[normal]"
             onSubmit={(event) => {
               event.preventDefault();
               void save(new FormData(event.currentTarget));
@@ -76,7 +77,7 @@ export function SettingsCard({
                 name="presentationName"
                 defaultValue={names.presentationName}
                 autoComplete="off"
-                className="rounded-lg border-2 border-light-border p-4 text-xl/[normal]"
+                className="rounded-lg border-2 border-dark-border bg-dark-bg p-4 text-xl/[normal]"
               />
             </label>
             <label className="flex w-full flex-col gap-2">
@@ -85,14 +86,14 @@ export function SettingsCard({
                 name="presenterName"
                 defaultValue={names.presenterName}
                 autoComplete="off"
-                className="rounded-lg border-2 border-light-border p-4 text-xl/[normal]"
+                className="rounded-lg border-2 border-dark-border bg-dark-bg p-4 text-xl/[normal]"
               />
             </label>
             <div className="flex flex-col items-center gap-2">
               <button
                 type="submit"
                 disabled={saving}
-                className="h-12 w-40 rounded-lg bg-primary text-xl font-bold text-white disabled:opacity-50"
+                className="h-12 w-40 cursor-pointer rounded-lg bg-primary text-xl font-bold text-dark-text hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary disabled:cursor-default disabled:opacity-50"
               >
                 設定
               </button>

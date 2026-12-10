@@ -19,7 +19,8 @@ const sidebarColumn = cva("relative flex shrink-0 flex-col border-primary", {
   variants: { tone: { light: "border-r", dark: "border-r-2" } },
 });
 
-const sidebarHeader = cva("flex h-16 shrink-0 items-center gap-1 border-primary px-6", {
+// 左右の余白と中の間は画面ごとに違うので、header に渡す中身の側で付ける
+const sidebarHeader = cva("flex h-16 shrink-0 items-center border-primary", {
   variants: { tone: { light: "border-b", dark: "border-b-2" } },
 });
 
