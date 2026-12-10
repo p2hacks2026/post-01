@@ -2,8 +2,10 @@ import type { Exclamation } from "@shared/exclamation";
 import { joinPath, screenPath } from "@shared/paths";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
+import { countWords } from "../../features/exclamation/word-cloud";
+import { WordCloud } from "../../features/exclamation/WordCloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -108,6 +110,9 @@ function ConnectedPresenterTool({
   }, [failure]);
 
   const now = useNow(timer?.timerStartedAt ?? null);
+  // 経過時間で毎秒描き直すので、「！」が届いたときだけ数え直し、ワードクラウドの配置を決め直させない。
+  // TODO: 0件のときの見た目は Figma にないので、ワードクラウドは仮に見出しだけを出している。
+  const cloudWords = useMemo(() => countWords(exclamations), [exclamations]);
 
   // 画面は WebSocket のメッセージで変わるので、応答は失敗を出すことにだけ使う
   async function operate(failureMessage: string, send: () => Promise<{ status: number }>) {
@@ -135,7 +140,6 @@ function ConnectedPresenterTool({
 
   return (
     <>
-      {/* TODO(#164): 「みんなの注目！」に、すべての「！」を集計したワードクラウドを渡す */}
       <PresenterToolScreen
         slides={presentation.slides}
         currentSlide={currentSlide}
@@ -146,6 +150,7 @@ function ConnectedPresenterTool({
           timer?.timerStartedAt ?? null,
         )}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
+        wordCloud={<WordCloud words={cloudWords} />}
         joinUrl={location.origin + joinPath(presentation.joinCode)}
         displayUrl={location.origin + screenPath(presentation.joinCode)}
         onPreviousSlide={() => switchSlide(-1)}

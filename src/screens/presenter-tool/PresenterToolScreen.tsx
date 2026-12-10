@@ -14,7 +14,7 @@ export type PresenterToolScreenProps = {
   elapsedTime: string | null | undefined;
   joinUrl: string;
   displayUrl: string;
-  wordCloud?: ReactNode;
+  wordCloud: ReactNode;
   onPreviousSlide: () => void;
   onNextSlide: () => void;
   onStartTimer: () => void;
@@ -110,18 +110,7 @@ export function PresenterToolScreen({
         </nav>
         <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
           <RecentExclamations key={currentSlide} items={exclamations} />
-          {/* TODO(#60): ワードクラウドを渡す。1440 × 900 のフレームでは 472 × 264。 */}
-          <div className="min-h-0 min-w-0">
-            {wordCloud ?? (
-              // TODO: 0件のときの見た目は Figma にないので、#60 のワードクラウドと同じく仮に見出しだけを出している。
-              <section
-                aria-label="みんなの注目！"
-                className="flex size-full flex-col rounded-xl border border-dark-border bg-dark-surface p-4"
-              >
-                <h2 className="font-noto text-xs leading-[1.18] font-bold">みんなの注目！</h2>
-              </section>
-            )}
-          </div>
+          <div className="min-h-0 min-w-0">{wordCloud}</div>
         </div>
       </div>
       <div className="flex min-h-0 min-w-0 flex-col gap-4">
