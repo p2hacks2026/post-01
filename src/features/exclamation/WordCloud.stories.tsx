@@ -1,7 +1,8 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type ReactNode, useEffect, useState } from "react";
+import { wholeTextWords } from "./stories/whole-text-words";
 import { type CloudWord, countWords } from "./word-cloud";
 import { WORD_CLOUD_VARIANTS, WordCloud, type WordCloudVariant } from "./WordCloud";
 
@@ -56,6 +57,10 @@ const EXTRA_TEXTS = [
 const LONG_TEXT =
   "発表の最初に見せてくれたデモの動きがなめらかで、どうやって作ったのかとても気になりました";
 
+function countSample(exclamations: readonly Exclamation[]) {
+  return countWords(exclamations, wholeTextWords(exclamations));
+}
+
 // 文章ごとに種類をずらして、言葉の色がばらけるようにする
 function sampleExclamations(texts: [string, number, ExclamationKindId?][]): Exclamation[] {
   return texts.flatMap(([text, count, kind], textIndex) =>
@@ -105,7 +110,7 @@ export const Empty: Story = { args: { words: [] } };
 
 export const Few: Story = {
   args: {
-    words: countWords(
+    words: countSample(
       sampleExclamations([
         ["おじかわいい", 12, "wa"],
         ["完成度高い", 5, "naruhodo"],
@@ -120,11 +125,11 @@ export const Few: Story = {
 // 発表の始めのように、どの言葉も1件のとき
 export const AllSameCount: Story = {
   args: {
-    words: countWords(sampleExclamations(SAMPLE_TEXTS.slice(0, 12).map(([text]) => [text, 1]))),
+    words: countSample(sampleExclamations(SAMPLE_TEXTS.slice(0, 12).map(([text]) => [text, 1]))),
   },
 };
 
-export const Many: Story = { args: { words: countWords(sampleExclamations(SAMPLE_TEXTS)) } };
+export const Many: Story = { args: { words: countSample(sampleExclamations(SAMPLE_TEXTS)) } };
 
 export const ReviewFew: Story = { args: { ...Few.args, variant: "review" } };
 
@@ -149,7 +154,7 @@ function SizeOrderByVariant({ words }: { words: readonly CloudWord[] }) {
 
 export const SizeOrderByScreen: Story = {
   args: {
-    words: countWords(
+    words: countSample(
       sampleExclamations(Array.from({ length: 30 }, (_, i) => [`No${30 - i}`, 30 - i])),
     ),
   },
@@ -159,7 +164,7 @@ export const SizeOrderByScreen: Story = {
 
 export const LongText: Story = {
   args: {
-    words: countWords(
+    words: countSample(
       sampleExclamations([
         [LONG_TEXT, 8],
         ["すごい", 6],
@@ -169,6 +174,60 @@ export const LongText: Story = {
       ]),
     ),
   },
+};
+
+// 長い言葉が1つだけ大きいときは、省略記号で切らずに全体を小さくして収める
+export const LongWordOnTop: Story = {
+  args: {
+    words: countSample(
+      sampleExclamations([
+        ["数理モデリング", 8, "naruhodo"],
+        ["すごい", 1, "wa"],
+        ["草", 1, "omoshiroi"],
+      ]),
+    ),
+  },
+};
+
+// カードが狭く、一番件数の少ない言葉が一番小さい文字でも幅に収まらないときは、全体を小さくせずにその言葉だけを切る
+export const LongWordAtBottom: Story = {
+  args: {
+    words: countSample(
+      sampleExclamations([
+        ["すごい", 8, "wa"],
+        ["なるほど", 4, "naruhodo"],
+        [EXTRA_TEXTS[12] ?? "", 1, "kininaru"],
+      ]),
+    ),
+  },
+  decorators: [
+    (Story) => (
+      <div className="h-full w-80">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+// 言い換えは同じ言葉に、1つのコメントの中の同じ言葉は1件に数え、1文字の言葉も数える
+const COUNTED: [string, ExclamationKindId, string[]][] = [
+  ["おじかわいい", "wa", ["おじかわいい"]],
+  ["おじ可愛い", "wa", ["おじかわいい"]],
+  ["かわいいおじ", "wa", ["おじかわいい"]],
+  ["いいねいいね", "atsui", ["いいね", "いいね"]],
+  ["いいね", "atsui", ["いいね"]],
+  ["草", "omoshiroi", ["草"]],
+  ["完成度高い", "naruhodo", ["完成度高い"]],
+  ["完成度は高くない", "kininaru", ["完成度は高くない"]],
+];
+const countedExclamations = sampleExclamations(COUNTED.map(([text, kind]) => [text, 1, kind]));
+const countedWords: ExclamationWords[] = countedExclamations.map((exclamation, i) => ({
+  exclamationId: exclamation.id,
+  words: (COUNTED[i]?.[2] ?? []).map((text) => ({ id: text, text })),
+}));
+
+export const CountedPerComment: Story = {
+  args: { words: countWords(countedExclamations, countedWords) },
 };
 
 const LIVE_TEXTS = [...SAMPLE_TEXTS.map(([text]) => text), ...EXTRA_TEXTS];
@@ -215,7 +274,7 @@ function LiveWordCloud({
     return () => clearInterval(timer);
   }, [running, nextText]);
 
-  const words = countWords(exclamations);
+  const words = countSample(exclamations);
 
   return (
     <div className="flex flex-col gap-2">
@@ -242,7 +301,7 @@ export const LiveUpdates: Story = {
   render: ({ variant }) => <LiveWordCloud nextText={pickText} variant={variant} />,
 };
 
-// 日本語の文章は語に分かれて同じ語が重なるので、英数字だけの1語にして、どれも違う言葉にする
+// 届いた件数を入れて、どれも違う言葉にする
 function nextDifferentText(arrived: number): string {
   return `comment${arrived}`;
 }

@@ -22,8 +22,8 @@ img { display: block; }
 .presenter-name { font-size: 24px; color: #b6b6b6; }
 .presentation-time { margin-top: 21px; font-size: 24px; letter-spacing: 0.04em; }
 
-.summary { display: flex; gap: 24px; }
-.box { flex: 1; min-width: 0; min-height: 320px; border: 1px solid #404040; border-radius: 12px; background: #2c2c2c; }
+.summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.box { min-height: 320px; border: 1px solid #404040; border-radius: 12px; background: #2c2c2c; }
 
 /* 列の幅は .count の幅（アイコン 60px + 間隔 12px + 文字 86px）。箱の幅が足りないときは列の数を減らす */
 .counts { padding: 16px 4px; display: grid; grid-template-columns: repeat(auto-fit, 158px); justify-content: center; align-content: center; column-gap: 48px; row-gap: 52px; }

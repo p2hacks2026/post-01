@@ -52,6 +52,12 @@ export const join = new Hono<{ Bindings: Env }>()
     };
     await insertExclamation(db, found.id, exclamation);
     await presentation.broadcast({ type: "exclamation_added", exclamation });
+    const { id: exclamationId, text: comment } = exclamation;
+    if (comment !== null) {
+      c.executionCtx.waitUntil(
+        presentation.addExclamationWords(found.id, { exclamationId, text: comment }),
+      );
+    }
     return c.json(exclamation, 201);
   })
   .get("/:joinCode/ws", async (c) => {
