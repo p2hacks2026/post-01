@@ -32,6 +32,27 @@ test("一覧を取っている間に届いた「！」は、一覧を足した�
   expect(ids(addExclamations(received, [exclamation("a")]))).toEqual(["late", "a"]);
 });
 
+test("開いたときとつないだあとに取った一覧は、重なる「！」を1つにし、間に送られた「！」を足す", () => {
+  const opened = addExclamations([], [exclamation("a"), exclamation("b")]);
+  const connected = addExclamations(opened, [exclamation("a"), exclamation("b"), exclamation("c")]);
+  expect(ids(connected)).toEqual(["a", "b", "c"]);
+});
+
+test("同じ一覧を2回足しても、すべてが重なるので増えない", () => {
+  const listed = [exclamation("a"), exclamation("b")];
+  expect(ids(addExclamations(addExclamations([], listed), listed))).toEqual(["a", "b"]);
+});
+
+test("1回で足す中に同じ ID が2つあっても、1つだけ入る", () => {
+  expect(ids(addExclamations([], [exclamation("a"), exclamation("a")]))).toEqual(["a"]);
+});
+
+test("開いたときの一覧が空なら、つないだあとの一覧の「！」がすべて入る", () => {
+  const opened = addExclamations([], []);
+  expect(opened).toEqual([]);
+  expect(ids(addExclamations(opened, [exclamation("a")]))).toEqual(["a"]);
+});
+
 test("表示する部分には、出しているスライドの「！」だけを渡す", () => {
   const all = [exclamation("a", 1), exclamation("b", 2), exclamation("c", 1)];
   expect(ids(exclamationsOnSlide(all, 1))).toEqual(["a", "c"]);
