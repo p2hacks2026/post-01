@@ -2,8 +2,11 @@ import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 
-// #63 が現在のスライドだけを新着順に選び、起点と送信時刻から「分:秒」か「開始前」を渡す。
-export type RecentExclamation = Pick<Exclamation, "id" | "kind" | "text" | "username"> & {
+// 発表のすべての「！」を新着順に並べ、起点と送信時刻から「分:秒」か「開始前」を渡す。
+export type RecentExclamation = Pick<
+  Exclamation,
+  "id" | "slideNumber" | "kind" | "text" | "username"
+> & {
   presentationTime: string;
 };
 
@@ -37,6 +40,8 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
                       {item.username?.trim() || "匿名"}
                     </span>
                     <span className="text-[8px] leading-none">{item.presentationTime}</span>
+                    {/* TODO(#197): スライド番号の見た目は未決なので、仮にプレゼン時間と同じ大きさで後ろに出している。デザインが決まったら合わせる。 */}
+                    <span className="text-[8px] leading-none">{item.slideNumber}枚目</span>
                   </div>
                   <p className="text-lg leading-5 font-bold tracking-widest wrap-anywhere">
                     {item.text}

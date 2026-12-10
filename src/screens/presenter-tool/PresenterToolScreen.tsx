@@ -109,7 +109,7 @@ export function PresenterToolScreen({
           </button>
         </nav>
         <div className="grid h-66 min-h-32 w-full grid-cols-2 gap-4 md:h-auto md:flex-1">
-          <RecentExclamations key={currentSlide} items={exclamations} />
+          <RecentExclamations items={exclamations} />
           <div className="min-h-0 min-w-0">{wordCloud}</div>
         </div>
       </div>
