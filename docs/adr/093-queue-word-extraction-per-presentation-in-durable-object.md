@@ -6,7 +6,7 @@
 
 ## 背景
 
-[088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) の最初の形では、「！」1件ごとに `waitUntil` の中で Workers AI を呼んでいた。ほぼ同時に届いた2件はどちらも相手の新しい言葉を知らないまま呼ばれる。そのため、「おじかわいい」と「おじ可愛い」のように表記の違う同じ反応が、別の言葉に分かれる。LT で全員が同時に送る場面で起きやすい。
+[090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) の最初の形では、「！」1件ごとに `waitUntil` の中で Workers AI を呼んでいた。ほぼ同時に届いた2件はどちらも相手の新しい言葉を知らないまま呼ばれる。そのため、「おじかわいい」と「おじ可愛い」のように表記の違う同じ反応が、別の言葉に分かれる。LT で全員が同時に送る場面で起きやすい。
 
 AI に渡す既出の言葉の一覧にも上限がなく、発表が長くなるほどプロンプトが長くなっていた。
 
@@ -16,7 +16,7 @@ AI に渡す既出の言葉の一覧にも上限がなく、発表が長くな�
 - Durable Object は AI の呼び出しを1つずつ行う。呼び出しの答えを待つ間に届いたコメントはメモリにためておき、次の呼び出しでまとめて1回で渡す。1回で渡すのは10件までで、残りはその次の呼び出しに回す
 - 呼び出しのたびに、既出の言葉の一覧を D1 から読み直す。前の呼び出しで足した言葉は次の呼び出しの一覧に入る
 - まとめて渡したコメントの言葉は渡した順に保存し、保存したものから発表者用の接続に配る
-- まとめた呼び出しが失敗したときと打ち切ったときは、そのとき渡したコメントを、それぞれ文章のまま1つの言葉にする（[088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)）
+- まとめた呼び出しが失敗したときと打ち切ったときは、そのとき渡したコメントを、それぞれ文章のまま1つの言葉にする（[090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)）
 - AI に渡す既出の言葉は、その言葉を含むコメントの件数が多い順に100個までにする。件数が同じ言葉は、新しく足した言葉を先に選ぶ。上限は `MAX_KNOWN_WORDS` の定数にする。選んだ言葉は足した順に並べて渡す
 - Durable Object は D1 を読まないという決まりの例外として、このメソッドだけは D1 の言葉の表を読み書きする
 

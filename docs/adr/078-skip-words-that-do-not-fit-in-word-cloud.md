@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[090-shrink-all-words-before-truncating-words-wider-than-card.md](090-shrink-all-words-before-truncating-words-wider-than-card.md) を参照）
+置き換え済み（[092-shrink-all-words-before-truncating-words-wider-than-card.md](092-shrink-all-words-before-truncating-words-wider-than-card.md) を参照）
 
 ## 背景
 

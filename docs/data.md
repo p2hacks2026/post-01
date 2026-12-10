@@ -22,7 +22,7 @@ flowchart LR
 - 操作は HTTP で送り、WebSocket は配信だけに使う（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
 - どの操作でも、Worker は最初に URL の文字列で D1 の `presentations` から発表を引く。Durable Object を呼ぶときは、引いた ID を名前にする（[039](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）
 - 発表の途中で変わる値を変える操作では、ルートが Durable Object のメソッドを呼ぶ。メソッドは `await` を挟まずに、確かめる、保存する、配るを続けて行う（[067](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）
-- Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す。例外は「！」の文章から言葉を取り出す処理で、Durable Object が D1 の `words` と `exclamation_words` を読み書きする（[091](adr/091-queue-word-extraction-per-presentation-in-durable-object.md)）
+- Durable Object は D1 を読まない。確かめるのに要る値（スライドの枚数など）は、ルートが D1 から読んで引数で渡す。例外は「！」の文章から言葉を取り出す処理で、Durable Object が D1 の `words` と `exclamation_words` を読み書きする（[093](adr/093-queue-word-extraction-per-presentation-in-durable-object.md)）
 
 ## D1
 
@@ -122,7 +122,7 @@ erDiagram
 
 ### `words`
 
-「！」の文章から取り出した言葉1つが1行になる。同じ反応の言葉は、発表の中で1行にまとめる（[089](adr/089-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
+「！」の文章から取り出した言葉1つが1行になる。同じ反応の言葉は、発表の中で1行にまとめる（[091](adr/091-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
 | 列 | 型 | NULL と既定値 | 中身 |
 | --- | --- | --- | --- |
@@ -154,7 +154,7 @@ erDiagram
 
 クラスは `Presentation`（`worker/durable-objects/presentation.ts`）で、ストレージが SQLite のクラスである（[020](adr/020-sync-with-one-durable-object-per-presentation.md)）。発表1つにつき1つ作り、名前は `presentations` の `id` にする。
 
-Durable Object が持つのは、ストレージの表1つと、つないでいる WebSocket である。メモリには値を置かない。Hibernation のあとは、メモリの値が残らないためである。例外は、言葉を取り出すのを待っているコメントの列である。どのコメントもルートからの呼び出しが終わらずに待っているので、その間 Durable Object は止まらない（[091](adr/091-queue-word-extraction-per-presentation-in-durable-object.md)）。
+Durable Object が持つのは、ストレージの表1つと、つないでいる WebSocket である。メモリには値を置かない。Hibernation のあとは、メモリの値が残らないためである。例外は、言葉を取り出すのを待っているコメントの列である。どのコメントもルートからの呼び出しが終わらずに待っているので、その間 Durable Object は止まらない（[093](adr/093-queue-word-extraction-per-presentation-in-durable-object.md)）。
 
 ### 表 `progress`
 
@@ -378,7 +378,7 @@ sequenceDiagram
 - 出した中で最大のスライド番号はスライドの枚数を超えないので、スライドの枚数は読まない
 - ID と送信時刻はルートで1回だけ作り、保存、配信、応答に同じ値を使う
 - 確かめてから保存するまでの間に発表が終了しても、その「！」は保存して配る
-- 言葉の取り出し方と、AI が失敗したときの扱いは [088](adr/088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) に、呼び出しを列にしてまとめる決まりと一覧の上限は [091](adr/091-queue-word-extraction-per-presentation-in-durable-object.md) にある
+- 言葉の取り出し方と、AI が失敗したときの扱いは [090](adr/090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) に、呼び出しを列にしてまとめる決まりと一覧の上限は [093](adr/093-queue-word-extraction-per-presentation-in-durable-object.md) にある
 
 ## 操作ごとの読み書き
 

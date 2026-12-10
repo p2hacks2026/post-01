@@ -126,7 +126,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - 「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
 - 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[071](adr/071-return-all-exclamations-with-time-origin-in-one-response.md)）
 - 「！」の一覧に、件数の上限とページ分けはない（[071](adr/071-return-all-exclamations-with-time-origin-in-one-response.md)）
-- 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す。取り出せなかったときは、前後の空白を除いて全角英数字と半角カナの幅を揃えた文章を1つの言葉にする（「！」は「!」になる）（[088](adr/088-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[091](adr/091-queue-word-extraction-per-presentation-in-durable-object.md)）
+- 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す。取り出せなかったときは、前後の空白を除いて全角英数字と半角カナの幅を揃えた文章を1つの言葉にする（「！」は「!」になる）（[090](adr/090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[093](adr/093-queue-word-extraction-per-presentation-in-durable-object.md)）
 
 ### スライドの画像
 
@@ -209,7 +209,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 - `startedAt` は発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。準備中は両方が null、発表中は `endedAt` だけが null である。入るのは発表者用の応答だけである（[068](adr/068-return-start-and-end-times-in-presenter-presentation.md)）
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である。経過時間を始めていれば `timerStartedAt`、始めていないときと0:00に戻したあとは発表中になった時刻で、準備中は null になる
 - `exclamations` は送信時刻の古い順に並ぶ
-- `exclamationWords` には、言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない。`Word` の `id` は発表の中で同じ反応の言葉に共通で、`text` は最初に保存した表記である。1つの「！」の `words` に同じ言葉は1つだけ入る（[089](adr/089-store-words-in-d1-and-deliver-them-only-to-presenter.md)）
+- `exclamationWords` には、言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない。`Word` の `id` は発表の中で同じ反応の言葉に共通で、`text` は最初に保存した表記である。1つの「！」の `words` に同じ言葉は1つだけ入る（[091](adr/091-store-words-in-d1-and-deliver-them-only-to-presenter.md)）
 - `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
 - 画面は端末の今の時刻から `timerStartedAt` を引いて経過時間を数える。端末の時計がサーバーとずれていると、その分だけ表示がずれる
 
@@ -263,7 +263,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_added` は3種類すべての接続に送る。送った本人の画面にも、応答と同じ ID の「！」が届く。
 
-`exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[089](adr/089-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
+`exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[091](adr/091-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
 `slides_changed` は3種類すべての接続に送る。受け取った画面は、発表を引くルートを呼び直して新しい画像の URL を得る。いまは、受け取って引き直す画面はない（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。
 
