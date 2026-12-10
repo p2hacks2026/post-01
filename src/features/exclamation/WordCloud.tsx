@@ -14,6 +14,8 @@ function placedKey({ word, label, x, y, fontSize }: PlacedWord): string {
 
 type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
+type LayoutInput = { words: readonly CloudWord[]; area: [number, number]; minFontSize: number };
+
 export const WORD_CLOUD_VARIANTS = ["presenterTool", "review"] as const;
 export type WordCloudVariant = (typeof WORD_CLOUD_VARIANTS)[number];
 
@@ -33,7 +35,7 @@ const VARIANT_STYLES = {
   { cardClassName: string; headingClassName: string; minFontSize: number }
 >;
 
-// words は countWords が返す並び。届くたびに渡してよく、表示は1秒に1回までにまとめる。
+// words は countWords が返す並び。届くたびに渡してよく、配置と表示は1秒に1回までにまとめる。
 // 言葉の位置は d3-cloud で決め、出ている言葉はできるだけ同じ位置に残す。
 export function WordCloud({
   words,
@@ -51,10 +53,18 @@ export function WordCloud({
   const [layout, setLayout] = useState<Layout>({ placed: [], leaving: [] });
   // 画面に出している配置。次の配置は、この位置を前回の位置として決める
   const shown = useRef<PlacedWord[]>([]);
-  const throttle = useRef<Throttle<PlacedWord[]> | null>(null);
+  const throttle = useRef<Throttle<LayoutInput> | null>(null);
 
+  // 配置は重いので、届くたびではなく画面に出すときにだけ決める
   useEffect(() => {
-    const created = createThrottle<PlacedWord[]>(UPDATE_INTERVAL_MS, (placed) => {
+    const created = createThrottle<LayoutInput>(UPDATE_INTERVAL_MS, (input) => {
+      const previous = new Map(shown.current.map((p) => [p.word.text, p]));
+      const placed = fitWords(
+        input.words,
+        (sized, canTruncate, stopAtSkip) =>
+          layoutWords(sized, input.area, previous, canTruncate, stopAtSkip),
+        input.minFontSize,
+      );
       const keys = new Set(placed.map(placedKey));
       const leaving = shown.current.filter((p) => !keys.has(placedKey(p)));
       shown.current = placed;
@@ -79,21 +89,12 @@ export function WordCloud({
     return () => observer.disconnect();
   }, []);
 
-  // 届くたびに配置を決め、画面に出すのは1秒に1回までにまとめる。
   // 書体の読み込みを待つ時間が更新ごとに違っても、出す間隔は1秒より短くならない
   useEffect(() => {
     if (!area) return;
     let cancelled = false;
     const run = () => {
-      if (cancelled) return;
-      const previous = new Map(shown.current.map((p) => [p.word.text, p]));
-      throttle.current?.push(
-        fitWords(
-          words,
-          (sized, canTruncate) => layoutWords(sized, area, previous, canTruncate),
-          minFontSize,
-        ),
-      );
+      if (!cancelled) throttle.current?.push({ words, area, minFontSize });
     };
     // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
     const text =

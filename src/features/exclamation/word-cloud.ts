@@ -126,9 +126,14 @@ const MIN_SHRUNK_RATIO = 2;
 
 // place は渡された順に置けた言葉を返し、canTruncate が false の言葉は1行でカードの幅に収まらなければ置かない
 // 全部が入るまで一番大きい文字を 4px ずつ一番小さい文字の2倍まで下げ、それでも入らなければ置けた言葉だけで大きさを決め直す
+// stopAtSkip が true の試しは全部が置けたかしか見ないので、place は置けない言葉が出たら止めてよい
 export function fitWords<P extends { word: CloudWord }>(
   words: readonly CloudWord[],
-  place: (sized: readonly SizedWord[], canTruncate: (word: SizedWord) => boolean) => P[],
+  place: (
+    sized: readonly SizedWord[],
+    canTruncate: (word: SizedWord) => boolean,
+    stopAtSkip: boolean,
+  ) => P[],
   minFontSize: number,
 ): P[] {
   const minShrunkMax = minFontSize * MIN_SHRUNK_RATIO;
@@ -140,6 +145,7 @@ export function fitWords<P extends { word: CloudWord }>(
       placed = place(
         sizeWords(shown, { minFontSize, maxFontSize: max }),
         (word) => smallest || word.fontSize <= minFontSize,
+        !smallest,
       );
       if (placed.length === shown.length) return placed;
     }
