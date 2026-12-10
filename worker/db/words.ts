@@ -16,13 +16,18 @@ export async function listFrequentWords(
   presentationId: string,
   limit: number,
 ): Promise<Word[]> {
+  const counts = db
+    .select({ wordId: exclamationWords.wordId, n: count().as("n") })
+    .from(exclamationWords)
+    .where(eq(exclamationWords.presentationId, presentationId))
+    .groupBy(exclamationWords.wordId)
+    .as("counts");
   const rows = await db
     .select({ id: words.id, text: words.text, added: sql<number>`${addedOrder}` })
     .from(words)
-    .leftJoin(exclamationWords, eq(exclamationWords.wordId, words.id))
+    .leftJoin(counts, eq(counts.wordId, words.id))
     .where(eq(words.presentationId, presentationId))
-    .groupBy(words.id)
-    .orderBy(desc(count(exclamationWords.exclamationId)), desc(addedOrder))
+    .orderBy(desc(sql`coalesce(${counts.n}, 0)`), desc(addedOrder))
     .limit(limit);
   return rows.toSorted((x, y) => x.added - y.added).map(({ id, text }) => ({ id, text }));
 }

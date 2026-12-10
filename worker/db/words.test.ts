@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { expect, test } from "vitest";
 import { createTestPresentation } from "../test-helpers";
 import { createDb } from "./index";
+import { exclamationWords, words } from "./schema";
 import { listExclamationWords, listFrequentWords, saveExclamationWords } from "./words";
 
 const db = createDb(env.DB);
@@ -76,12 +77,34 @@ test("言葉の一覧は、言葉を含むコメントの件数が多い順に�
   await saveExclamationWords(db, id, "b", [{ text: "2件" }]);
   await saveExclamationWords(db, id, "c", [{ text: "2件" }, { text: "新しい1件" }]);
   await saveExclamationWords(db, id, "d", [{ text: "いちばん新しい1件" }]);
+  await db
+    .insert(words)
+    .values({ id: `${id}-zero`, presentationId: id, text: "0件", createdAt: new Date() });
 
-  expect((await listFrequentWords(db, id, 3)).map((word) => word.text)).toEqual([
-    "2件",
-    "新しい1件",
-    "いちばん新しい1件",
-  ]);
+  const texts = async (limit: number) =>
+    (await listFrequentWords(db, id, limit)).map((word) => word.text);
+  expect(await texts(1)).toEqual(["2件"]);
+  expect(await texts(2)).toEqual(["2件", "いちばん新しい1件"]);
+  expect(await texts(3)).toEqual(["2件", "新しい1件", "いちばん新しい1件"]);
+  expect(await texts(4)).toEqual(["古い1件", "2件", "新しい1件", "いちばん新しい1件"]);
+  expect(await texts(5)).toEqual(["古い1件", "2件", "新しい1件", "いちばん新しい1件", "0件"]);
+  expect(await texts(6)).toEqual(await texts(5));
+});
+
+test("言葉の一覧の件数に、ほかの発表の「！」の行を入れない", async () => {
+  const { id } = await createTestPresentation(db);
+  const other = await createTestPresentation(db);
+  const old = await saveExclamationWords(db, id, "a", [{ text: "古い1件" }]);
+  await saveExclamationWords(db, id, "b", [{ text: "新しい1件" }]);
+  await db.insert(exclamationWords).values(
+    ["o1", "o2"].map((exclamationId) => ({
+      exclamationId,
+      wordId: old.words[0]?.id ?? "",
+      presentationId: other.id,
+    })),
+  );
+
+  expect((await listFrequentWords(db, id, 1)).map((word) => word.text)).toEqual(["新しい1件"]);
 });
 
 test("「！」ごとの言葉は、言葉を足した順ではなく、保存したときに選んだ順に返す", async () => {
