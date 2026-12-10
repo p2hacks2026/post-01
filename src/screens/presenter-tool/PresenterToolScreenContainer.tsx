@@ -1,11 +1,11 @@
 import type { Exclamation } from "@shared/exclamation";
-import { joinPath, screenPath } from "@shared/paths";
+import { joinPath } from "@shared/paths";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
 import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
-import { useSlideKeyListener } from "../../features/display-window/slide-keys";
+import { type SlideDirection, useSlideKeyListener } from "../../features/display-window/slide-keys";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
@@ -21,10 +21,8 @@ const FAILURE_DISPLAY_MS = 5000;
 
 type PresenterToolScreenContainerProps = {
   presenterToken: string;
-  // 開始の確認で進んだときに、発表画面のウィンドウを開けなかったかどうか
   displayOpenFailed: boolean;
-  // メニューの「発表画面を開く」で発表画面のウィンドウを開けたときに呼ぶ
-  onDisplayOpen: () => void;
+  onDisplayOpen: (opened: boolean) => void;
 };
 
 export function PresenterToolScreenContainer(props: PresenterToolScreenContainerProps) {
@@ -132,8 +130,8 @@ function ConnectedPresenterTool({
   }
 
   // current_slide_changed が届く前にもう一度押したときは、同じ番号をもう一度送る
-  function switchSlide(offset: number) {
-    const slideNumber = currentSlide + offset;
+  function switchSlide(direction: SlideDirection) {
+    const slideNumber = currentSlide + (direction === "previous" ? -1 : 1);
     if (slideNumber < 1 || slideNumber > presentation.slides.length) return;
     return operate("スライドを切り替えられませんでした", () =>
       presenter["current-slide"].$put({ param, json: { slideNumber } }),
@@ -142,12 +140,8 @@ function ConnectedPresenterTool({
 
   // 発表画面のウィンドウで押したキーでも、この画面のキーと同じように切り替える
   useSlideKeyListener(presentation.joinCode, (direction) => {
-    void switchSlide(direction === "previous" ? -1 : 1);
+    void switchSlide(direction);
   });
-
-  function openDisplay() {
-    if (openDisplayWindow(location.origin + screenPath(presentation.joinCode))) onDisplayOpen();
-  }
 
   // 取得の失敗と発表画面を開けなかったことは消えるまで出し続けるので、その間に起きた操作の失敗を先に出す
   const notice =
@@ -171,9 +165,9 @@ function ConnectedPresenterTool({
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
         wordCloud={<WordCloud words={cloudWords} />}
         joinUrl={location.origin + joinPath(presentation.joinCode)}
-        onPreviousSlide={() => switchSlide(-1)}
-        onNextSlide={() => switchSlide(1)}
-        onOpenDisplay={openDisplay}
+        onPreviousSlide={() => switchSlide("previous")}
+        onNextSlide={() => switchSlide("next")}
+        onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
         onStartTimer={() =>
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }

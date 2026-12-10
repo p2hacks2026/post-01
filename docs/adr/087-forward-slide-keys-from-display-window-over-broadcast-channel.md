@@ -12,7 +12,8 @@
 
 - `src/features/display-window/slide-keys.ts` に、送る hook（`useSlideKeySender`）と受け取る hook（`useSlideKeyListener`）を置く
 - チャンネルの名前は参加コードを `normalizeJoinCode` でそろえたものから作り、発表ごとに分ける。表示用 URL の参加コードが小文字やハイフン入りで打たれていても、同じチャンネルにする
-- 発表画面に映る画面は押したキーの向き（`"previous"` か `"next"`）だけを送る。Shift を押しているときは、発表者ツール画面のキーと同じく送らない
+- 押したキーから向き（`"previous"` か `"next"`）を決める判定は、同じファイルの `slideDirectionOf` にまとめ、発表画面に映る画面と発表者ツール画面の両方で使う。修飾キー（Shift を含む）を押しているときと、日本語の変換中は向きにしない
+- 発表画面に映る画面は押したキーの向きだけを送る
 - 発表者ツール画面は届いた向きを、この画面で同じキーを押したときと同じ処理（`switchSlide`）に渡す。切り替え先のスライド番号は発表者ツール画面が自分の現在のスライドから決め、HTTP で送る（[021](021-send-operations-over-http-and-deliver-over-websocket.md)）
 - 発表者ツール画面でメニューや終了の確認を開いている間も、発表画面のウィンドウから届いたキーでは切り替える
 

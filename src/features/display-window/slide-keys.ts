@@ -1,9 +1,25 @@
 import { normalizeJoinCode } from "@shared/join-code";
 import { useEffect, useEffectEvent, useRef } from "react";
 
-// 発表画面のウィンドウで押したスライドの切り替えのキーを、同じブラウザで開いている発表者ツール画面に伝える。
-// BroadcastChannel は同じブラウザの同じオリジンにしか届かないので、表示用 URL を別のブラウザで開いても切り替えられない。
 export type SlideDirection = "previous" | "next";
+
+// スライドを切り替えるキーなら向きを返し、それ以外のキーと修飾キー付きのキーは null を返す
+export function slideDirectionOf(
+  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing">,
+): SlideDirection | null {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) {
+    return null;
+  }
+  switch (event.key) {
+    case "ArrowLeft":
+      return "previous";
+    case "ArrowRight":
+    case " ":
+      return "next";
+    default:
+      return null;
+  }
+}
 
 // 表示用 URL の参加コードは、小文字やハイフン入りで打たれていることがある
 function channelName(joinCode: string) {
@@ -14,7 +30,6 @@ function isSlideDirection(data: unknown): data is SlideDirection {
   return data === "previous" || data === "next";
 }
 
-// 発表画面のウィンドウで使う。返す関数で、押したキーの向きを送る
 export function useSlideKeySender(joinCode: string): (direction: SlideDirection) => void {
   const channel = useRef<BroadcastChannel | null>(null);
   useEffect(() => {
@@ -28,7 +43,6 @@ export function useSlideKeySender(joinCode: string): (direction: SlideDirection)
   return (direction) => channel.current?.postMessage(direction);
 }
 
-// 発表者ツール画面で使う。発表画面のウィンドウでキーが押されるたびに onSlideKey を呼ぶ
 export function useSlideKeyListener(
   joinCode: string,
   onSlideKey: (direction: SlideDirection) => void,

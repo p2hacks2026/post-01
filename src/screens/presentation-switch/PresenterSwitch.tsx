@@ -28,6 +28,7 @@ function ByState({
   );
   // 開始の確認で発表画面を開けなかったことを、発表者ツール画面に替わったあとに出すので、ここで持つ
   const [displayOpenFailed, setDisplayOpenFailed] = useState(false);
+  const onDisplayOpen = (opened: boolean) => setDisplayOpenFailed(!opened);
   // 発表者ツール画面は自分で WebSocket につないで切れたことを出すので、それ以外の画面のときだけここで出す
   switch (presenterScreenFor(state)) {
     case "presentation-setup":
@@ -37,7 +38,7 @@ function ByState({
           <PresentationSetupScreenContainer
             presenterToken={presenterToken}
             presentation={presentation}
-            onStartDisplayOpen={(opened) => setDisplayOpenFailed(!opened)}
+            onDisplayOpen={onDisplayOpen}
           />
         </>
       );
@@ -46,7 +47,7 @@ function ByState({
         <PresenterToolScreenContainer
           presenterToken={presenterToken}
           displayOpenFailed={displayOpenFailed}
-          onDisplayOpen={() => setDisplayOpenFailed(false)}
+          onDisplayOpen={onDisplayOpen}
         />
       );
     case "review":

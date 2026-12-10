@@ -1,6 +1,6 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { presentationNameFromFilename } from "@shared/presentation-name";
-import { joinPath, screenPath } from "@shared/paths";
+import { joinPath } from "@shared/paths";
 import { useEffect, useRef, useState } from "react";
 import { client } from "../../api";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
@@ -13,8 +13,7 @@ import type { PresentationNames } from "./SettingsCard";
 type TopProps = { onCreated: (presenterToken: string) => Promise<void> };
 type PreparedProps = {
   presenterToken: string;
-  // 開始の確認で進んだときに、発表画面のウィンドウを開けたかどうかを受け取る
-  onStartDisplayOpen: (opened: boolean) => void;
+  onDisplayOpen: (opened: boolean) => void;
   presentation: Pick<
     PresenterPresentation,
     "joinCode" | "presentationName" | "presenterName" | "slides"
@@ -117,8 +116,8 @@ function ImportScreen({ onCreated }: TopProps) {
   );
 }
 
-function PreparedScreen({ presenterToken, presentation, onStartDisplayOpen }: PreparedProps) {
-  const displayUrl = new URL(screenPath(presentation.joinCode), location.origin).href;
+function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: PreparedProps) {
+  const openDisplay = () => onDisplayOpen(openDisplayWindow(presentation.joinCode));
   const [slides, setSlides] = useState(presentation.slides);
   const [names, setNames] = useState<PresentationNames>({
     presentationName: presentation.presentationName,
@@ -149,7 +148,7 @@ function PreparedScreen({ presenterToken, presentation, onStartDisplayOpen }: Pr
   async function start() {
     if (starting) return;
     // ブラウザは押した直後でないと別のウィンドウを開かせないので、開始の API を待つ前に開く
-    onStartDisplayOpen(openDisplayWindow(displayUrl));
+    openDisplay();
     setStarting(true);
     setStartFailed(false);
     try {
@@ -175,7 +174,7 @@ function PreparedScreen({ presenterToken, presentation, onStartDisplayOpen }: Pr
       }}
       slides={slides}
       joinUrl={new URL(joinPath(presentation.joinCode), location.origin).href}
-      displayUrl={displayUrl}
+      onOpenDisplay={openDisplay}
       scriptSaveFailed={scriptSaveFailed}
       starting={starting}
       startFailed={startFailed}
