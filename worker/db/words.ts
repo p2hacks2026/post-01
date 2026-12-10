@@ -34,8 +34,8 @@ export async function saveExclamationWords(
   exclamationId: string,
   choices: readonly WordChoice[],
 ): Promise<ExclamationWords> {
-  const ids = choices.flatMap((choice) => ("id" in choice ? [choice.id] : []));
-  const texts = choices.flatMap((choice) => ("text" in choice ? [choice.text] : []));
+  const ids = [...new Set(choices.flatMap((choice) => ("id" in choice ? [choice.id] : [])))];
+  const texts = [...new Set(choices.flatMap((choice) => ("text" in choice ? [choice.text] : [])))];
   if (texts.length > 0) {
     const createdAt = new Date();
     await db
@@ -80,7 +80,7 @@ export async function listExclamationWords(
     .from(exclamationWords)
     .innerJoin(words, eq(words.id, exclamationWords.wordId))
     .where(eq(exclamationWords.presentationId, presentationId))
-    .orderBy(asc(exclamationWords.exclamationId), addedOrder);
+    .orderBy(asc(exclamationWords.exclamationId), sql`${exclamationWords}.rowid`);
   const grouped = new Map<string, Word[]>();
   for (const { exclamationId, id, text } of rows) {
     const list = grouped.get(exclamationId) ?? [];

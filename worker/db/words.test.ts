@@ -83,3 +83,25 @@ test("言葉の一覧は、言葉を含むコメントの件数が多い順に�
     "いちばん新しい1件",
   ]);
 });
+
+test("「！」ごとの言葉は、言葉を足した順ではなく、保存したときに選んだ順に返す", async () => {
+  const { id } = await createTestPresentation(db);
+  await saveExclamationWords(db, id, "a", [{ text: "すごい" }]);
+  const b = await saveExclamationWords(db, id, "b", [{ text: "草" }, { text: "すごい" }]);
+
+  expect(b.words.map((word) => word.text)).toEqual(["草", "すごい"]);
+  expect((await listExclamationWords(db, id))[1]).toEqual(b);
+});
+
+test("同じ新しい言葉を何度選んでも、1行だけ足す", async () => {
+  const { id } = await createTestPresentation(db);
+
+  const saved = await saveExclamationWords(
+    db,
+    id,
+    "e1",
+    Array.from({ length: 30 }, () => ({ text: "いいね" })),
+  );
+
+  expect(saved.words.map((word) => word.text)).toEqual(["いいね"]);
+});
