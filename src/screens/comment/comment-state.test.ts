@@ -1,11 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import { expect, test } from "vitest";
-import {
-  addExclamations,
-  currentSlideAfter,
-  exclamationsOnSlide,
-  slideToShow,
-} from "./comment-state";
+import { addExclamations, exclamationsOnSlide, slideToShow } from "./comment-state";
 
 function exclamation(id: string, slideNumber = 1): Exclamation {
   return {
@@ -57,22 +52,6 @@ test("表示する部分には、出しているスライドの「！」だけ�
   const all = [exclamation("a", 1), exclamation("b", 2), exclamation("c", 1)];
   expect(ids(exclamationsOnSlide(all, 1))).toEqual(["a", "c"]);
   expect(exclamationsOnSlide(all, 3)).toEqual([]);
-});
-
-test("現在のスライドは、スライドを持つメッセージで変わる", () => {
-  expect(currentSlideAfter(1, { type: "current_slide_changed", currentSlide: 2 })).toBe(2);
-  expect(currentSlideAfter(1, { type: "snapshot", state: "presenting", currentSlide: 3 })).toBe(3);
-  expect(currentSlideAfter(1, { type: "state_changed", state: "ended", currentSlide: 4 })).toBe(4);
-});
-
-test("現在のスライドが null のメッセージと、スライドを持たないメッセージでは変わらない", () => {
-  expect(currentSlideAfter(2, { type: "snapshot", state: "preparing", currentSlide: null })).toBe(
-    2,
-  );
-  expect(currentSlideAfter(2, { type: "exclamation_added", exclamation: exclamation("a") })).toBe(
-    2,
-  );
-  expect(currentSlideAfter(2, { type: "timer_changed", timerStartedAt: null })).toBe(2);
 });
 
 test("入力の枠が出ていないときは、現在のスライドを出す", () => {

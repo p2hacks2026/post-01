@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { CommentScreenContainer } from "../comment/CommentScreenContainer";
+import { type ReactNode, useState } from "react";
 import { readJoinRecord, saveJoinRecord } from "./join-record";
 import { StartScreen } from "./StartScreen";
 
@@ -8,9 +7,11 @@ import { StartScreen } from "./StartScreen";
 export function StartScreenContainer({
   joinCode,
   state,
+  renderComment,
 }: {
   joinCode: string;
   state: "preparing" | "presenting";
+  renderComment: (username: string) => ReactNode;
 }) {
   const [record, setRecord] = useState(() => readJoinRecord(joinCode));
 
@@ -27,7 +28,5 @@ export function StartScreenContainer({
     );
   }
   if (state === "preparing") return <StartScreen view="waiting" />;
-  return (
-    <CommentScreenContainer view="presenting" joinCode={joinCode} username={record.username} />
-  );
+  return renderComment(record.username);
 }

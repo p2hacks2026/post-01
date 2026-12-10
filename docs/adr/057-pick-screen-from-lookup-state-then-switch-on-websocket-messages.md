@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[099-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md](099-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md) を参照）
 
 ## 背景
 
