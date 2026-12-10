@@ -2,6 +2,7 @@ import type { StorybookConfig } from "@storybook/react-vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { mergeConfig } from "vite";
+import svgr from "vite-plugin-svgr";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.tsx"],
@@ -16,7 +17,7 @@ const config: StorybookConfig = {
   },
   viteFinal: (config) =>
     mergeConfig(config, {
-      plugins: [react(), tailwindcss()],
+      plugins: [react(), svgr(), tailwindcss()],
       resolve: { tsconfigPaths: true },
     }),
 };

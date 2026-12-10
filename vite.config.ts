@@ -4,6 +4,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { viteStaticCopy } from "vite-plugin-static-copy";
+import svgr from "vite-plugin-svgr";
 
 export default defineConfig(({ command, mode }) => {
   const port = Number(loadEnv(mode, process.cwd(), "").PORT);
@@ -15,6 +16,7 @@ export default defineConfig(({ command, mode }) => {
         autoCodeSplitting: true,
       }),
       react(),
+      svgr(),
       tailwindcss(),
       // 手元では Workers AI につながず、AI を呼ぶと失敗して文章がそのまま言葉になる
       cloudflare({ remoteBindings: false }),

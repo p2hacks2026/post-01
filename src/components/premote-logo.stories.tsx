@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { PremoteLogo } from "./PremoteLogo";
+import PremoteLogo from "./premote-logo.svg?react";
 
 const meta = {
   component: PremoteLogo,
