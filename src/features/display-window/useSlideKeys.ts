@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from "react";
-import { slideStepForKey } from "./slide-keys";
+import { slideDirectionOf } from "./slide-keys";
 
 // paused の間は、キーを止めずにそのまま通す
 export function useSlideKeys({
@@ -16,14 +16,14 @@ export function useSlideKeys({
   paused: boolean;
 }) {
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    const step = slideStepForKey(event);
-    if (step === null || paused) return;
+    const direction = slideDirectionOf(event);
+    if (direction === null || paused) return;
     // フォーカスのあるボタンに Space が届くと押されるので、keyup も含めて先に止める
     event.preventDefault();
     event.stopPropagation();
     if (event.type !== "keydown") return;
-    if (step < 0 && slideNumber > 1) onPrevious();
-    if (step > 0 && slideNumber < lastSlideNumber) onNext();
+    if (direction === "previous" && slideNumber > 1) onPrevious();
+    if (direction === "next" && slideNumber < lastSlideNumber) onNext();
   });
 
   useEffect(() => {

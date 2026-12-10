@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { CommentInput } from "../../components/CommentInput";
 import { SlideSwitcher } from "../../components/SlideSwitcher";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import { useSlideKeys } from "../../features/slide-navigation/useSlideKeys";
+import { useSlideKeys } from "../../features/display-window/useSlideKeys";
 import { Anchored } from "./Anchored";
 import { AnchoredBubble } from "./AnchoredBubble";
 import { CommentSlideStage } from "./CommentSlideStage";
