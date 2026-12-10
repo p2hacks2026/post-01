@@ -6,7 +6,7 @@
 
 ## 背景
 
-[090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](090-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) で、「！」が届いたときに Workers AI で言葉を取り出し、結果を保存して3つの画面で使うことにした。保存する場所と形、画面に届ける方法を決める必要があった。
+[091-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md](091-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) で、「！」が届いたときに Workers AI で言葉を取り出し、結果を保存して3つの画面で使うことにした。保存する場所と形、画面に届ける方法を決める必要があった。
 
 前提は次のとおりである。
 
