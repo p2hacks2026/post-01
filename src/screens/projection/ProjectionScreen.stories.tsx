@@ -15,6 +15,15 @@ export const Preparing: Story = {
   args: { state: "preparing", joinOrigin: "https://example.com", joinCode: "abcdef" },
 };
 
+// 幅を取る文字の参加コードと、長い URL でも、画面からはみ出さない
+export const PreparingWithWideCode: Story = {
+  args: {
+    state: "preparing",
+    joinOrigin: "https://pr-206-prex.fnova.workers.dev",
+    joinCode: "WWWMMM",
+  },
+};
+
 export const Presenting: Story = {
   args: { state: "presenting", imageUrl: landscapeSlide, exclamations: [] },
 };
