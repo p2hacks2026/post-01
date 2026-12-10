@@ -1,4 +1,4 @@
-import { formatJoinCode, normalizeJoinCode } from "@shared/join-code";
+import { displayJoinCode } from "@shared/join-code";
 import { QRCodeSVG } from "qrcode.react";
 import { useLayoutEffect, useRef, useState } from "react";
 
@@ -7,7 +7,7 @@ const CODE_TRACKING_EM = 0.04;
 
 // 寸法は Figma のフレーム（1440×900）の px を、画面に収まる比で縮めた値
 export function JoinInvitation({ joinUrl, joinCode }: { joinUrl: string; joinCode: string }) {
-  const code = formatJoinCode(normalizeJoinCode(joinCode) ?? joinCode);
+  const code = displayJoinCode(joinCode);
   const url = new URL(joinUrl);
   const codeWidthEm = useWidthInEm(code);
   return (
