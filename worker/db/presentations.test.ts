@@ -9,12 +9,20 @@ import {
   findPresentationByPresenterToken,
   findPresentationForImportByPresenterToken,
   findPresentationWithScriptsByPresenterToken,
+  finishReplacingPdf,
   newPresentationId,
+  startReplacingPdf,
 } from "./presentations";
 import { presentations } from "./schema";
 
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
-const input = () => ({ id: newPresentationId(), presentationName: "slides", pageCount: 3 });
+const SLIDES_VERSION = "v1";
+const input = () => ({
+  id: newPresentationId(),
+  presentationName: "slides",
+  pageCount: 3,
+  slidesVersion: SLIDES_VERSION,
+});
 
 async function createCompleted(db: Db, newJoinCode?: () => string) {
   const created = await createPresentation(db, input(), newJoinCode);
@@ -93,6 +101,7 @@ describe("findPresentationByJoinCode", () => {
       id: created.id,
       joinCode: created.joinCode,
       pageCount: 3,
+      slidesVersion: SLIDES_VERSION,
     });
   });
 
@@ -104,6 +113,7 @@ describe("findPresentationByJoinCode", () => {
       id: created.id,
       joinCode: "SMALL1",
       pageCount: 3,
+      slidesVersion: SLIDES_VERSION,
     });
   });
 
@@ -129,6 +139,7 @@ describe("findPresentationByPresenterToken", () => {
       id: created.id,
       joinCode: created.joinCode,
       pageCount: 3,
+      slidesVersion: SLIDES_VERSION,
     });
   });
 
@@ -160,6 +171,7 @@ describe("findPresentationWithScriptsByPresenterToken", () => {
       id: created.id,
       joinCode: created.joinCode,
       pageCount: 3,
+      slidesVersion: SLIDES_VERSION,
       presentationName: "slides",
       presenterName: "",
       scripts: { "2": "2枚目の台本" },
@@ -194,7 +206,10 @@ describe("findPresentationForImportByPresenterToken", () => {
       id: created.id,
       joinCode: created.joinCode,
       pageCount: 3,
+      slidesVersion: SLIDES_VERSION,
       slidesCompletedAt: null,
+      pendingSlidesVersion: null,
+      pendingPageCount: null,
     });
   });
 
@@ -219,5 +234,42 @@ describe("completeSlides", () => {
 
     expect(first?.slidesCompletedAt).toBeInstanceOf(Date);
     expect(second?.slidesCompletedAt).toEqual(first?.slidesCompletedAt);
+  });
+});
+
+describe("finishReplacingPdf", () => {
+  async function replacing(db: Db, scripts: Record<string, string>) {
+    const created = await createCompleted(db);
+    await db.update(presentations).set({ scripts }).where(eq(presentations.id, created.id));
+    await startReplacingPdf(db, created.id, { slidesVersion: "v2", pageCount: 9 });
+    return created;
+  }
+
+  test("入れ直しているバージョンを渡したとき、バージョンとページ数を移し、新しいページ数を超える番号の台本を消して true を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await replacing(db, { "1": "1枚目", "9": "9枚目", "10": "10枚目" });
+
+    expect(await finishReplacingPdf(db, created.id, "v2")).toBe(true);
+
+    const rows = await db.select().from(presentations).where(eq(presentations.id, created.id));
+    expect(rows[0]).toMatchObject({
+      slidesVersion: "v2",
+      pageCount: 9,
+      scripts: { "1": "1枚目", "9": "9枚目" },
+      pendingSlidesVersion: null,
+      pendingPageCount: null,
+    });
+  });
+
+  test("ほかのバージョンを渡したとき何も変えずに false を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await replacing(db, { "10": "10枚目" });
+    const before = await db.select().from(presentations).where(eq(presentations.id, created.id));
+
+    expect(await finishReplacingPdf(db, created.id, "v3")).toBe(false);
+
+    expect(await db.select().from(presentations).where(eq(presentations.id, created.id))).toEqual(
+      before,
+    );
   });
 });

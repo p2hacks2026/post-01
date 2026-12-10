@@ -43,9 +43,51 @@ test("ファイル名とページ数が NULL の行がある presentations に�
       pageCount: 3,
       scripts: { "1": "1枚目" },
       slidesCompletedAt: null,
+      slidesVersion: expect.stringMatching(/^[0-9a-f]{32}$/),
+      pendingSlidesVersion: null,
+      pendingPageCount: null,
     },
   ]);
   expect(await db.$count(exclamations)).toBe(1);
+});
+
+test("バージョンの列を足すマイグレーションを行がある presentations に適用したとき、行を残して行ごとに別のバージョンを入れる", async () => {
+  const added = env.TEST_MIGRATIONS.findIndex(({ name }) => name.includes("add_slides_version"));
+  expect(added).toBeGreaterThan(0);
+  await env.DB.batch([
+    env.DB.prepare("DROP TABLE exclamations"),
+    env.DB.prepare("DROP TABLE presentations"),
+    env.DB.prepare("DROP TABLE d1_migrations"),
+  ]);
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, added));
+  await env.DB.batch(
+    ["A", "B"].map((name) =>
+      env.DB.prepare(
+        `INSERT INTO presentations (id, join_code, presenter_token_hash, created_at, presentation_name, presenter_name, page_count, scripts, slides_completed_at) VALUES ('${name}', 'R0W00${name}', 'hash-${name}', 1, '発表', '名前', 2, '{"1":"1枚目"}', 5)`,
+      ),
+    ),
+  );
+
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+
+  const rows = await createDb(env.DB).select().from(presentations).orderBy(asc(presentations.id));
+  expect(rows).toEqual(
+    ["A", "B"].map((name) => ({
+      id: name,
+      joinCode: `R0W00${name}`,
+      presenterTokenHash: `hash-${name}`,
+      createdAt: new Date(1),
+      presentationName: "発表",
+      presenterName: "名前",
+      pageCount: 2,
+      scripts: { "1": "1枚目" },
+      slidesCompletedAt: new Date(5),
+      slidesVersion: expect.stringMatching(/^[0-9a-f]{32}$/),
+      pendingSlidesVersion: null,
+      pendingPageCount: null,
+    })),
+  );
+  expect(rows[0]?.slidesVersion).not.toBe(rows[1]?.slidesVersion);
 });
 
 test("発表名とページ数を入れずに行を挿入したとき失敗する", async () => {

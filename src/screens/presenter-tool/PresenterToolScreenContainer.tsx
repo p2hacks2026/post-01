@@ -94,6 +94,9 @@ function ConnectedPresenterTool({
           case "timer_changed":
             timerSync.receive({ timerStartedAt: message.timerStartedAt });
             break;
+          // PDF の入れ直しは準備中だけなので、発表中のこの画面には届かない
+          case "slides_changed":
+            break;
         }
       },
     },

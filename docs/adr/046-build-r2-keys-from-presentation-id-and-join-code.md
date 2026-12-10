@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[081-put-slides-version-in-r2-keys-and-image-urls.md](081-put-slides-version-in-r2-keys-and-image-urls.md) を参照）
 
 ## 背景
 

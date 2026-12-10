@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md](082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md) を参照）
 
 ## 背景
 

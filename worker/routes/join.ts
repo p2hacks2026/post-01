@@ -20,7 +20,7 @@ export const join = new Hono<{ Bindings: Env }>()
     const body: AudiencePresentation = {
       state,
       currentSlide,
-      slides: slideImageUrls(found.joinCode, found.pageCount),
+      slides: slideImageUrls(found.joinCode, found.slidesVersion, found.pageCount),
       maxShownSlide,
     };
     return c.json(body, 200);

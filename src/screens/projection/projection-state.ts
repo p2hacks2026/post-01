@@ -53,6 +53,9 @@ export function updateProjection(
     }
     case "timer_changed":
       return projection;
+    // TODO: PDF を入れ直したときに届くので、発表を引き直して新しい画像の URL を使う
+    case "slides_changed":
+      return projection;
   }
 }
 
