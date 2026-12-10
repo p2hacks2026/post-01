@@ -126,8 +126,7 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
   });
 }
 
-// 「！」の点の中心を指定位置に合わせ、端に近いときだけ「！」の全体を画像内に収める。
-// % は「！」の寸法、cqw と cqh は画像に重ねたコンテナーの寸法を指す。
+// 点の中心を指定位置に合わせ、端に近いときだけ「！」の全体を画像内に収める（% は「！」、cqw と cqh は画像に重ねたコンテナーの寸法）
 function offsetInSlide(percent: number, unit: "cqw" | "cqh", anchor: string) {
   return `clamp(${-percent}${unit}, ${anchor}, calc(${100 - percent}${unit} - 100%))`;
 }
@@ -164,11 +163,10 @@ function ProjectedSlide({
   );
 }
 
-// 寸法は Figma のフレームの px を、フレームのスライドの短い辺（808px）との比のまま、画像の短い辺に合わせる。
-// 点とキャラクターの並びは、コメント画面の CommentMarker を 1.4 倍にしたものである
+// 寸法は Figma のフレームの px を、フレームのスライドの短い辺（808px）と画像の短い辺の比で縮めた値
 const MARKER_WIDTH = 84;
 const MARKER_SCALE = MARKER_WIDTH / COMMENT_MARKER_WIDTH;
-// CommentMarker の点は下の端にあり、半径は 8px である
+// CommentMarker の点は下の端にあり、半径は 8px
 const DOT_RADIUS = 8 * MARKER_SCALE;
 
 function ExclamationMark({ item }: { item: ProjectedExclamation }) {

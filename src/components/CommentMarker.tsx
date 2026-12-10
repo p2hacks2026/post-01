@@ -5,7 +5,7 @@ export const COMMENT_MARKER_DOT_CENTER_Y = 78;
 type CommentMarkerProps = {
   iconSrc: string;
   color: string;
-  // 幅を変えても、アイコンと点の大きさと間隔は幅に比例して変わる。既定はコメント画面の 60px
+  // 点とアイコンの大きさと間隔は幅に比例する
   width?: number | string;
 };
 
