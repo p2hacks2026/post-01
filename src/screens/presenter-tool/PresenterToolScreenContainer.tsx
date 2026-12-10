@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
-import { Notice } from "../../components/Notice";
+import { Notice, NOTICE_DISPLAY_MS } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -15,8 +15,6 @@ import { elapsedTime } from "./elapsed-time";
 import { PresenterToolScreen } from "./PresenterToolScreen";
 import { addExclamations, recentExclamations } from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
-
-const FAILURE_DISPLAY_MS = 5000;
 
 export function PresenterToolScreenContainer({ presenterToken }: { presenterToken: string }) {
   // 切り替える部分が引いた発表は準備中のときのものかもしれないので、台本を引き直す
@@ -106,7 +104,7 @@ function ConnectedPresenterTool({
 
   useEffect(() => {
     if (failure === null) return;
-    const timeout = window.setTimeout(() => setFailure(null), FAILURE_DISPLAY_MS);
+    const timeout = window.setTimeout(() => setFailure(null), NOTICE_DISPLAY_MS);
     return () => window.clearTimeout(timeout);
   }, [failure]);
 

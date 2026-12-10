@@ -15,7 +15,6 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
     >
       <h2 className="font-noto text-xs leading-[1.18] font-bold">みんなの新着！</h2>
       {items.length === 0 && <p className="text-sm text-dark-text/60">「！」はまだありません</p>}
-      {/* カードに収まらないときは、カードの中でスクロールする */}
       <ul className="flex min-h-0 flex-col gap-4 overflow-y-auto">
         {items.map((item) => {
           const kind = EXCLAMATION_KINDS.find((kind) => kind.id === item.kind)!;

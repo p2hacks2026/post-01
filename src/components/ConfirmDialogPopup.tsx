@@ -7,7 +7,7 @@ type ConfirmDialogPopupProps = {
   onConfirm: () => void;
 };
 
-// Figma の「共通モーダル」。AlertDialog.Root と Trigger は使う側で書き、その中に置く
+// AlertDialog.Root と Trigger は使う側で書き、その中に置く
 export function ConfirmDialogPopup({
   title,
   description,

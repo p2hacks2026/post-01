@@ -16,7 +16,6 @@ type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
 // words は countWords が返す並び。届くたびに渡してよく、表示は1秒に1回までにまとめる。
 // 言葉の位置は d3-cloud で決め、出ている言葉はできるだけ同じ位置に残す。
-// emptyText を渡すと、言葉が0件のときに見出しの下に出す
 export function WordCloud({
   words,
   emptyText,
