@@ -1,0 +1,71 @@
+import { env } from "cloudflare:workers";
+import { expect, test } from "vitest";
+import { createTestPresentation } from "../test-helpers";
+import { createDb } from "./index";
+import { listExclamationWords, listWords, saveExclamationWords } from "./words";
+
+const db = createDb(env.DB);
+
+test("新しい言葉を足して「！」に付け、発表の言葉の一覧に出た順で入れる", async () => {
+  const { id } = await createTestPresentation(db);
+
+  const first = await saveExclamationWords(db, id, "e1", [
+    { text: "UIきれい" },
+    { text: "重そう" },
+  ]);
+
+  expect(first).toEqual({
+    exclamationId: "e1",
+    words: [
+      { id: expect.any(String), text: "UIきれい" },
+      { id: expect.any(String), text: "重そう" },
+    ],
+  });
+  expect(await listWords(db, id)).toEqual(first.words);
+});
+
+test("既出の言葉の ID と、同じ表記の新しい言葉は、どちらも既出の言葉に付ける", async () => {
+  const { id } = await createTestPresentation(db);
+  const { words } = await saveExclamationWords(db, id, "e1", [{ text: "おじかわいい" }]);
+  const oji = words[0];
+
+  const byId = await saveExclamationWords(db, id, "e2", [{ id: oji?.id ?? "" }]);
+  const byText = await saveExclamationWords(db, id, "e3", [{ text: "おじかわいい" }]);
+
+  expect(byId.words).toEqual([oji]);
+  expect(byText.words).toEqual([oji]);
+  expect(await listWords(db, id)).toEqual([oji]);
+});
+
+test("1つの「！」に同じ言葉を2回選んだときは1つだけ付ける", async () => {
+  const { id } = await createTestPresentation(db);
+
+  const saved = await saveExclamationWords(db, id, "e1", [{ text: "いいね" }, { text: "いいね" }]);
+
+  expect(saved.words).toHaveLength(1);
+  expect(await listExclamationWords(db, id)).toEqual([saved]);
+});
+
+test("ほかの発表の言葉の ID は付けない", async () => {
+  const { id } = await createTestPresentation(db);
+  const other = await createTestPresentation(db);
+  const { words } = await saveExclamationWords(db, other.id, "o1", [{ text: "すごい" }]);
+
+  const saved = await saveExclamationWords(db, id, "e1", [
+    { id: words[0]?.id ?? "" },
+    { text: "草" },
+  ]);
+
+  expect(saved.words.map((word) => word.text)).toEqual(["草"]);
+});
+
+test("言葉の一覧と「！」ごとの言葉を、発表で絞って返す", async () => {
+  const { id } = await createTestPresentation(db);
+  const other = await createTestPresentation(db);
+  const a = await saveExclamationWords(db, id, "a", [{ text: "すごい" }, { text: "草" }]);
+  const b = await saveExclamationWords(db, id, "b", [{ text: "草" }]);
+  await saveExclamationWords(db, other.id, "c", [{ text: "すごい" }]);
+
+  expect(await listExclamationWords(db, id)).toEqual([a, b]);
+  expect((await listWords(db, id)).map((word) => word.text)).toEqual(["すごい", "草"]);
+});

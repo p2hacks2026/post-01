@@ -1,4 +1,12 @@
-import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 
 export const presentations = sqliteTable(
@@ -44,5 +52,35 @@ export const exclamations = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.id] }),
     index("exclamations_presentation_id_sent_at_idx").on(table.presentationId, table.sentAt),
+  ],
+);
+
+// 「！」の文章から取り出した言葉。同じ反応の言葉は、発表の中で1行にまとめる
+export const words = sqliteTable(
+  "words",
+  {
+    id: text("id").notNull(),
+    presentationId: text("presentation_id").notNull(),
+    // 最初に取り出したときの表記。全角と半角は揃えてある
+    text: text("text").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.id] }),
+    uniqueIndex("words_presentation_id_text_idx").on(table.presentationId, table.text),
+  ],
+);
+
+// 「！」と、その文章から取り出した言葉の対応。1つの「！」と1つの言葉は1行だけ
+export const exclamationWords = sqliteTable(
+  "exclamation_words",
+  {
+    exclamationId: text("exclamation_id").notNull(),
+    wordId: text("word_id").notNull(),
+    presentationId: text("presentation_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.exclamationId, table.wordId] }),
+    index("exclamation_words_presentation_id_idx").on(table.presentationId),
   ],
 );

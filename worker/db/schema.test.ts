@@ -5,17 +5,23 @@ import { expect, test } from "vitest";
 import { createDb } from "./index";
 import { exclamations, presentations } from "./schema";
 import { createTestPresentation } from "../test-helpers";
+import { listExclamationWords, listWords } from "./words";
 
 const REQUIRED_MIGRATION = "require_pdf_filename_and_page_count";
+
+// 途中までのマイグレーションを当て直すために、すべての表を消す
+async function dropAllTables() {
+  await env.DB.batch(
+    ["exclamation_words", "words", "exclamations", "presentations", "d1_migrations"].map((table) =>
+      env.DB.prepare(`DROP TABLE ${table}`),
+    ),
+  );
+}
 
 test("ファイル名とページ数が NULL の行がある presentations にマイグレーションを適用したとき NULL の行を引き継がず値のある行と「！」を残す", async () => {
   const required = env.TEST_MIGRATIONS.findIndex(({ name }) => name.includes(REQUIRED_MIGRATION));
   expect(required).toBeGreaterThan(0);
-  await env.DB.batch([
-    env.DB.prepare("DROP TABLE exclamations"),
-    env.DB.prepare("DROP TABLE presentations"),
-    env.DB.prepare("DROP TABLE d1_migrations"),
-  ]);
+  await dropAllTables();
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, required));
   await env.DB.batch([
     env.DB.prepare(
@@ -54,11 +60,7 @@ test("ファイル名とページ数が NULL の行がある presentations に�
 test("バージョンの列を足すマイグレーションを行がある presentations に適用したとき、行を残して行ごとに別のバージョンを入れる", async () => {
   const added = env.TEST_MIGRATIONS.findIndex(({ name }) => name.includes("add_slides_version"));
   expect(added).toBeGreaterThan(0);
-  await env.DB.batch([
-    env.DB.prepare("DROP TABLE exclamations"),
-    env.DB.prepare("DROP TABLE presentations"),
-    env.DB.prepare("DROP TABLE d1_migrations"),
-  ]);
+  await dropAllTables();
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, added));
   await env.DB.batch(
     ["A", "B"].map((name) =>
@@ -88,6 +90,38 @@ test("バージョンの列を足すマイグレーションを行がある pres
     })),
   );
   expect(rows[0]?.slidesVersion).not.toBe(rows[1]?.slidesVersion);
+});
+
+test("言葉の表を足すマイグレーションを「！」がある発表に適用したとき、文章付きの「！」ごとに前後の空白を除いた文章を1つの言葉にする", async () => {
+  const added = env.TEST_MIGRATIONS.findIndex(({ name }) => name.includes("add_words"));
+  expect(added).toBeGreaterThan(0);
+  await dropAllTables();
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, added));
+  const insert = (id: string, presentationId: string, text: string | null, sentAt: number) =>
+    env.DB.prepare(
+      "INSERT INTO exclamations (id, presentation_id, slide_number, position_x, position_y, kind, text, sent_at) VALUES (?, ?, 1, 0.5, 0.5, 'wa', ?, ?)",
+    ).bind(id, presentationId, text, sentAt);
+  await env.DB.batch([
+    insert("a", "P1", "すごい", 2),
+    insert("b", "P1", " すごい ", 1),
+    insert("c", "P1", null, 3),
+    insert("d", "P1", "草", 4),
+    insert("e", "P2", "すごい", 5),
+  ]);
+
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+
+  const db = createDb(env.DB);
+  const p1 = await listExclamationWords(db, "P1");
+  const sugoi = p1.find((item) => item.exclamationId === "a")?.words;
+  expect(p1).toEqual([
+    { exclamationId: "a", words: [{ id: expect.any(String), text: "すごい" }] },
+    { exclamationId: "b", words: sugoi },
+    { exclamationId: "d", words: [{ id: expect.any(String), text: "草" }] },
+  ]);
+  expect((await listWords(db, "P1")).map((word) => word.text).toSorted()).toEqual(["すごい", "草"]);
+  const p2 = await listExclamationWords(db, "P2");
+  expect(p2[0]?.words[0]?.id).not.toBe(sugoi?.[0]?.id);
 });
 
 test("発表名とページ数を入れずに行を挿入したとき失敗する", async () => {

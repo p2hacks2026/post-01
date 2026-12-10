@@ -1,11 +1,12 @@
 import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { Exclamation, ExclamationList } from "@shared/exclamation";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
 import { exclamations } from "../db/schema";
+import { listExclamationWords, saveExclamationWords } from "../db/words";
 import type { Progress } from "../durable-objects/presentation";
 import { createTestPresentation, saveTestExclamation, saveTestProgress } from "../test-helpers";
 
@@ -22,6 +23,17 @@ function send(joinCode: string, body: unknown) {
 }
 
 const exclamation = { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" };
+
+// Workers AI は手元で動かないので、言葉を取り出す呼び出しの応答を決めておく
+function replyWords(words: { text: string; same: number | null }[]) {
+  return vi.spyOn(env.AI, "run").mockResolvedValue({
+    choices: [{ message: { content: JSON.stringify({ words }) } }],
+  } as never);
+}
+
+beforeEach(() => {
+  replyWords([]);
+});
 const presenting: Partial<Progress> = { state: "presenting", currentSlide: 1, maxShownSlide: 1 };
 
 async function createPresenting(progress: Partial<Progress> = {}) {
@@ -160,6 +172,55 @@ test("発表中の発表に送ったとき3種類の接続すべてに応答と�
     ws.close(1000);
   }
   expect(await savedExclamations(id)).toHaveLength(1);
+});
+
+test("文章付きの「！」を送ったとき「！」を配ったあとで、取り出した言葉を保存して発表者用の接続にだけ配る", async () => {
+  const { id, joinCode, presenterToken } = await createPresenting();
+  const db = createDb(env.DB);
+  await saveExclamationWords(db, id, "earlier", [{ text: "おじかわいい" }]);
+  replyWords([
+    { text: "おじ可愛い", same: 1 },
+    { text: "完成度は高くない", same: null },
+  ]);
+  const presenter = await connect(`presenter/${presenterToken}`);
+  const audience = await connect(`join/${joinCode}`);
+
+  const res = await send(joinCode, { ...exclamation, text: "おじ可愛いけど完成度は高くない" });
+
+  const body = await res.json<Exclamation>();
+  await expect.poll(() => presenter.received.length).toBe(3);
+  const added = (await listExclamationWords(db, id)).find((item) => item.exclamationId === body.id);
+  expect(added?.words.map((word) => word.text)).toEqual(["おじかわいい", "完成度は高くない"]);
+  expect(presenter.received.slice(1)).toEqual([
+    { type: "exclamation_added", exclamation: body },
+    { type: "exclamation_words_added", ...added },
+  ]);
+  expect(audience.received).toHaveLength(2);
+  presenter.ws.close(1000);
+  audience.ws.close(1000);
+});
+
+test("言葉を取り出す呼び出しが失敗したとき、文章をそのまま1つの言葉にして保存する", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(env.AI, "run").mockRejectedValue(new Error("capacity exceeded"));
+  const { id, joinCode } = await createPresenting();
+
+  const res = await send(joinCode, { ...exclamation, text: "デモ見たい" });
+
+  const body = await res.json<Exclamation>();
+  await expect
+    .poll(() => listExclamationWords(createDb(env.DB), id))
+    .toEqual([{ exclamationId: body.id, words: [{ id: expect.any(String), text: "デモ見たい" }] }]);
+});
+
+test("文章のない「！」を送ったとき言葉を取り出さない", async () => {
+  const run = replyWords([]);
+  const { id, joinCode } = await createPresenting();
+
+  await send(joinCode, exclamation);
+
+  expect(run).not.toHaveBeenCalled();
+  expect(await listExclamationWords(createDb(env.DB), id)).toEqual([]);
 });
 
 test("文章とユーザーネームのない「！」を送ったときどちらも null で保存する", async () => {
@@ -307,15 +368,18 @@ test("終了した発表で「！」の一覧を取ったとき200で発表の�
   const second = await saveTestExclamation(db, id, { slideNumber: 1, sentAt: 1_765_000_090_000 });
   const first = await saveTestExclamation(db, id, {
     slideNumber: 2,
+    text: "草",
     username: "はなこ",
     sentAt: 1_765_000_030_000,
   });
+  const words = await saveExclamationWords(db, id, first.id, [{ text: "草" }]);
 
   const res = await listExclamations(joinCode);
 
   expect(res.status).toBe(200);
   expect(await res.json<ExclamationList>()).toEqual({
     exclamations: [first, second],
+    exclamationWords: [words],
     timeOrigin: 1_765_000_060_000,
   });
 });
