@@ -20,9 +20,9 @@ export function PresenterTimer({ elapsedTime, onStart }: PresenterTimerProps) {
     );
   }
   return (
-    <div className={`${frameClass} @container flex items-center justify-center leading-none`}>
+    <div className={`${frameClass} flex items-center justify-center leading-none`}>
       {elapsedTime !== undefined && (
-        <span role="timer" aria-label="経過時間" className="text-[min(64px,28cqw)] tabular-nums">
+        <span role="timer" aria-label="経過時間" className="text-[64px] tabular-nums">
           {elapsedTime}
         </span>
       )}
