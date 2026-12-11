@@ -1,7 +1,7 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn } from "storybook/test";
+import { expect, fn, within } from "storybook/test";
 import { wholeTextWords } from "../../features/exclamation/stories/whole-text-words";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
@@ -108,6 +108,21 @@ export const ExportingHtml: Story = {
 
 export const ExportHtmlFailed: Story = {
   args: { ...argsFor([3, 0, 2]), exportHtmlStatus: "failed" },
+};
+
+// 確認の見出しと説明を出し、進むと発表に戻る
+export const ResumeConfirmation: Story = {
+  args: argsFor([3, 0, 2]),
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    if (args.view !== "presenter") throw new Error("presenter view expected");
+    await userEvent.click(canvas.getByRole("button", { name: "発表に戻る" }));
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = await body.findByRole("alertdialog", { name: "発表に戻りますか？" });
+    await expect(dialog).toHaveAccessibleDescription("最後に出していたスライドから続けます");
+    await expect(args.onResume).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "発表に戻る" }));
+    await expect(args.onResume).toHaveBeenCalledOnce();
+  },
 };
 
 // 終了した発表の参加リンクで開く表示

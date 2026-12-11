@@ -25,3 +25,10 @@ export function reloadFailedAfterLoad<T>(
 ): boolean {
   return previous.status === "found" && !(result.ok && result.presentation !== null);
 }
+
+export type LoadedLookup<T> = { key: string; lookup: PresentationLookup<T>; reloadFailed: boolean };
+
+// 引き直しを始めたら、前の引き直しの失敗は消す
+export function loadedOnReload<T>(loaded: LoadedLookup<T> | null): LoadedLookup<T> | null {
+  return loaded?.reloadFailed ? { ...loaded, reloadFailed: false } : loaded;
+}

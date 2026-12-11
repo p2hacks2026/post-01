@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  type LoadedLookup,
+  loadedOnReload,
   type LoadResult,
   lookupAfterLoad,
   type PresentationLookup,
@@ -8,24 +10,25 @@ import {
 
 export type { PresentationLookup } from "./presentation-lookup";
 
-type Loaded<T> = { key: string; lookup: PresentationLookup<T>; reloadFailed: boolean };
-
 // load は発表が見つからないとき null を返し、それ以外の失敗では例外を投げる
 // reload で引き直している間も前の値を返し、あとから始めた引き直しの応答だけを使う
-// reloadFailed は、最後の引き直しで新しい発表を得られなかったときに true になる
+// reloadFailed は、最後の引き直しで新しい発表を得られなかったときに true になり、次に引き直すと false に戻る
 export function usePresentationLookup<T>(
   key: string,
   load: (key: string) => Promise<T | null>,
   // 渡すと、引き終えるまでこの発表を返す
   initial?: T,
 ): PresentationLookup<T> & { reload: () => void; reloadFailed: boolean } {
-  const [loaded, setLoaded] = useState<Loaded<T> | null>(() =>
+  const [loaded, setLoaded] = useState<LoadedLookup<T> | null>(() =>
     initial === undefined
       ? null
       : { key, lookup: { status: "found", presentation: initial }, reloadFailed: false },
   );
   const [reloadCount, setReloadCount] = useState(0);
-  const reload = useCallback(() => setReloadCount((count) => count + 1), []);
+  const reload = useCallback(() => {
+    setLoaded((previous) => loadedOnReload(previous));
+    setReloadCount((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     let ignore = false;
