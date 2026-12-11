@@ -10,7 +10,7 @@
 
 仕様書の「[スタート画面](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=115-2)」は、一度始まった発表が準備に戻っている間、待機の表示に「発表が再開するまでお待ちください」と出すと定めている。参加リンクの画面は一度開始した発表かどうかを知る必要がある。
 
-一度開始した発表かどうかは、`startedAt` が null かどうかで見分ける（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。参加リンクの切り替える部分は開いたときに発表を引き、そのあとは状態が変わっても引き直さない（[128](128-reload-presentation-on-slides-changed-and-reconnect-and-on-state-change-in-presenter-switch.md)）。開始前に参加した聴取者では、開いたときの応答の `startedAt` が null のまま残る。`state_changed` に入れない1行が変わるので、112 を全体で置き換える。
+一度開始した発表かどうかは、`startedAt` が null かどうかで見分ける（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。参加リンクの切り替える部分は開いたときに発表を引き、そのあとは状態が変わっても引き直さない（[128](128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。開始前に参加した聴取者では、開いたときの応答の `startedAt` が null のまま残る。`state_changed` に入れない1行が変わるので、112 を全体で置き換える。
 
 112 を書いたときの背景は次のとおりである。
 
