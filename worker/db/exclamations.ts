@@ -23,6 +23,15 @@ export async function insertExclamation(db: Db, presentationId: string, exclamat
   });
 }
 
+export async function hasExclamation(db: Db, presentationId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: exclamations.id })
+    .from(exclamations)
+    .where(eq(exclamations.presentationId, presentationId))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function listExclamations(db: Db, presentationId: string): Promise<Exclamation[]> {
   const rows = await db
     .select()

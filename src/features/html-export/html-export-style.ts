@@ -22,7 +22,7 @@ img { display: block; }
 .header { display: flex; flex-direction: column; font-weight: 700; overflow-wrap: anywhere; }
 .presentation-name { font-size: 32px; }
 .presenter-name { font-size: 24px; color: #b6b6b6; }
-.presentation-time { margin-top: 21px; font-size: 24px; letter-spacing: 0.04em; }
+.presentation-time { margin-top: 21px; font-size: 20px; letter-spacing: 0.04em; }
 
 /* 「！の個数」とワードクラウドは、振り返り画面と同じく縦に積む */
 .summary { display: flex; flex-direction: column; gap: 32px; }
