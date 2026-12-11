@@ -99,17 +99,21 @@ test("「！」が1件もないスライドも、まとまりと空の一覧を�
   expect(html).toContain('<ol class="rows"></ol>');
 });
 
-test("文章のない「！」は、一覧の行に名前と時間だけを出し、吹き出しはアイコンだけにする", () => {
+test("文章のない「！」は、一覧の行に出さず、「○」とアイコンだけの吹き出しと個数には出す", () => {
   const html = buildHtmlExport(
     input({
-      slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ text: null })] }],
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          exclamations: [exclamation({ id: "a" }), exclamation({ id: "b", text: null })],
+        },
+      ],
     }),
   );
-  const [row] = rowsOf(html);
-  expect(row).toContain("びっくりくん");
-  expect(row).toContain("00:12");
-  expect(row).not.toContain('class="row-body"');
-  expect(html).not.toContain('class="callout-text"');
+  expect(rowsOf(html).map((row) => row.match(/data-exclamation-id="([^"]+)"/)?.[1])).toEqual(["a"]);
+  expect(html).toContain('class="marker" data-exclamation-id="b"');
+  expect(html.match(/class="callout-text"/g)).toHaveLength(1);
+  expect(html).toContain('class="count-number">2</span><span class="count-name">ワァ！');
 });
 
 test("ユーザーネームのない「！」は、匿名と出す", () => {

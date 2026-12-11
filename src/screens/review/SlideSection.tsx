@@ -3,6 +3,7 @@ import { formatExclamationTime } from "../../features/exclamation/exclamation-ti
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import type { ReviewSlide } from "./ReviewScreen";
 import { kindOf } from "./kinds";
+import { exclamationsWithText } from "./review-exclamations";
 
 const SHADOW = "drop-shadow-[0_4px_2px_rgb(0_0_0/0.25)]";
 
@@ -105,7 +106,7 @@ export function SlideSection({
         )}
       </div>
       <ol className="flex min-h-15 w-89 shrink-0 flex-col gap-4 rounded-xl border border-base-bg bg-dark-surface px-6 py-4">
-        {slide.exclamations.map((exclamation) => {
+        {exclamationsWithText(slide.exclamations).map((exclamation) => {
           const kind = kindOf(exclamation.kind);
           return (
             <li key={exclamation.id}>
@@ -130,11 +131,9 @@ export function SlideSection({
                       {formatExclamationTime(exclamation.sentAt, timeOrigin)}
                     </span>
                   </p>
-                  {exclamation.text !== null && (
-                    <p className="text-lg leading-none font-bold tracking-[0.1em] wrap-anywhere">
-                      {exclamation.text}
-                    </p>
-                  )}
+                  <p className="text-lg leading-none font-bold tracking-[0.1em] wrap-anywhere">
+                    {exclamation.text}
+                  </p>
                 </div>
               </button>
             </li>

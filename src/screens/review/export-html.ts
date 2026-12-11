@@ -12,10 +12,10 @@ import { downloadHtml } from "../../features/html-export/download";
 import { embedFonts } from "../../features/html-export/embed-fonts";
 import { htmlFileName } from "../../features/html-export/file-name";
 import { slideImageToDataUrl } from "../../features/html-export/slide-image";
-import type { ReviewScreenProps } from "./ReviewScreen";
+import type { ReviewContent } from "./ReviewScreen";
 
 export type HtmlExportSource = Pick<
-  ReviewScreenProps,
+  ReviewContent,
   "presentationName" | "presenterName" | "startedAt" | "endedAt" | "slides" | "timeOrigin"
 > & {
   exclamationWords: readonly ExclamationWords[];
