@@ -19,6 +19,13 @@ export function groupBySlide(
   return grouped;
 }
 
+// 「！」の一覧に出すのは、文章のある「！」だけ。空白だけの文章は、サーバーが受け取るときに null にしている
+export function exclamationsWithText(
+  exclamations: readonly Exclamation[],
+): (Exclamation & { text: string })[] {
+  return exclamations.filter((item): item is Exclamation & { text: string } => item.text !== null);
+}
+
 export function countByKind(
   exclamations: readonly Exclamation[],
 ): Record<ExclamationKindId, number> {
