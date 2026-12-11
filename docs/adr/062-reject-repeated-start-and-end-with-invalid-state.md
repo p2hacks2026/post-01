@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md](108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md) を参照）
 
 ## 背景
 
