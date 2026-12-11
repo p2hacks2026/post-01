@@ -8,7 +8,7 @@
 
 発表者用 URL、表示用 URL、参加リンクは、発表の状態で出す画面が変わる。決まりは仕様書の「[状態と遷移](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=102-2)」の「状態ごとに開く画面」にある。開いている画面は、状態が変わると読み込み直さなくても切り替わる。発表が見つからない URL では「発表が見つかりません」と出す。画面は発表の状態を WebSocket で届いたメッセージだけで変える（[047](047-update-screens-only-from-websocket-messages.md)）。
 
-開いたときの画面の選び方は、どの部分が WebSocket につなぐかと一緒に [057](057-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md) で決めていた。参加リンクでは、発表を引く API の応答を待たずにつなぐことにしたので（[100](100-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）、057 を置き換え、画面の選び方をこの ADR に、つなぎ方を 100 に分ける。画面の選び方は 057 から変えていない。
+開いたときの画面の選び方は、どの部分が WebSocket につなぐかと一緒に [057](057-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md) で決めていた。参加リンクでは、発表を引く API の応答を待たずにつなぐことにしたので（[101](101-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）、057 を置き換え、画面の選び方をこの ADR に、つなぎ方を 100 に分ける。画面の選び方は 057 から変えていない。
 
 ## 決めたこと
 

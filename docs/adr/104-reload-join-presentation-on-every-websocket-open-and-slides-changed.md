@@ -6,7 +6,7 @@
 
 ## 背景
 
-参加リンクで引き直す時期は [101](101-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md) で決めていた。101 は最初につないだときには引き直さないとしていた。参加リンクの切り替える部分は発表を引く `GET` と WebSocket の接続を同時に始める（[100](100-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）。`GET` が D1 を読んだあと、WebSocket が Durable Object に登録される前に PDF の入れ直しが完了すると、`slides_changed` を受け取れず、`GET` の応答も入れ直す前のバージョンになる。このまま発表が始まると、コメント画面に入れ直す前の画像が出続ける。最初につないだときの1行が変わるので、101 を全体で置き換える。
+参加リンクで引き直す時期は [102](102-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md) で決めていた。101 は最初につないだときには引き直さないとしていた。参加リンクの切り替える部分は発表を引く `GET` と WebSocket の接続を同時に始める（[101](101-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）。`GET` が D1 を読んだあと、WebSocket が Durable Object に登録される前に PDF の入れ直しが完了すると、`slides_changed` を受け取れず、`GET` の応答も入れ直す前のバージョンになる。このまま発表が始まると、コメント画面に入れ直す前の画像が出続ける。最初につないだときの1行が変わるので、101 を全体で置き換える。
 
 101 を書いたときの背景は次のとおりである。
 
@@ -14,7 +14,7 @@ PDF の入れ直しを完了すると、`slides_changed` が3種類すべての�
 
 画面は開いたときに `usePresentationLookup` で発表を引き、状態と現在のスライドは WebSocket のメッセージで変える（[047](047-update-screens-only-from-websocket-messages.md)）。引き直す処理と、どの画面がいつ引き直すかは [098](098-reload-presentation-with-lookup-hook-on-slides-changed-and-reconnect.md) で決めていた。そこでは、発表画面に映る画面と発表中のコメント画面が、それぞれ自分で引いた発表を引き直していた。
 
-参加リンクでは、切り替える部分が発表を引き、その接続を発表中のコメント画面に配り、コメント画面は発表を引き直さなくなった（[100](100-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）。コメント画面が出す画像は、切り替える部分が引いた発表のものになる。準備中にスタート画面で待っている間に PDF を入れ直すと、コメント画面が表示されたときに引き直さないので、古い画像が出る。
+参加リンクでは、切り替える部分が発表を引き、その接続を発表中のコメント画面に配り、コメント画面は発表を引き直さなくなった（[101](101-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）。コメント画面が出す画像は、切り替える部分が引いた発表のものになる。準備中にスタート画面で待っている間に PDF を入れ直すと、コメント画面が表示されたときに引き直さないので、古い画像が出る。
 
 入れ直しを受け付けるのは準備中だけである。一方、開始のルートは入れ直しの途中かどうかを確かめず、完了のルートは状態を確かめない（[083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。そのため、`slides_changed` は発表中にも届くことがある。つなぎ直したあとの `snapshot` からは、入れ直したことが分からない。
 
@@ -51,7 +51,7 @@ PDF の入れ直しを完了すると、`slides_changed` が3種類すべての�
 
 ### 参加リンクでも、最初につないだときは引き直さない
 
-[101](101-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md) の形である。開いたときに発表を引く `GET` が1回少ない。開くのと入れ直しの完了が重なると入れ直す前の画像が出続けるので、採用しなかった。
+[102](102-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md) の形である。開いたときに発表を引く `GET` が1回少ない。開くのと入れ直しの完了が重なると入れ直す前の画像が出続けるので、採用しなかった。
 
 ### 画面ごとに引き直す
 

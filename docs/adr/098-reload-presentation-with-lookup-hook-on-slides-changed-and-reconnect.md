@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[101-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md](101-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md) を参照）
+置き換え済み（[102-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md](102-reload-presentation-where-lookup-and-websocket-meet-on-slides-changed-and-reconnect.md) を参照）
 
 ## 背景
 

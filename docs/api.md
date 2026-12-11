@@ -265,7 +265,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
-`slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す（[103](adr/103-reload-join-presentation-on-every-websocket-open-and-slides-changed.md)）。
+`slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す（[104](adr/104-reload-join-presentation-on-every-websocket-open-and-slides-changed.md)）。
 
 いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、「！」の言葉を保存したときの `exclamation_words_added`、経過時間を始めたときと0:00に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
 
@@ -315,4 +315,4 @@ useEffect(
 ```
 
 - あとから受け取り始めた部品には、つないだ直後の `snapshot` は届かない。状態と現在のスライドは切り替える部分が持ち、props で渡す
-- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる（[100](adr/100-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）
+- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる（[101](adr/101-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）

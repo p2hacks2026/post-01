@@ -6,7 +6,7 @@
 
 ## 背景
 
-状態で画面を切り替える部分は、開いたときの画面を発表を引く API の応答の状態で選び、WebSocket のメッセージが届いたあとはその状態で切り替える（[099](099-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md)）。どの部分がいつ WebSocket につなぐかは、[057](057-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md) で決めていた。切り替える部分は発表を引く API の応答を待ってからつなぎ、切り替えた先の画面は自分でもう1本つないで、発表も自分で引き直していた。
+状態で画面を切り替える部分は、開いたときの画面を発表を引く API の応答の状態で選び、WebSocket のメッセージが届いたあとはその状態で切り替える（[100](100-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md)）。どの部分がいつ WebSocket につなぐかは、[057](057-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md) で決めていた。切り替える部分は発表を引く API の応答を待ってからつなぎ、切り替えた先の画面は自分でもう1本つないで、発表も自分で引き直していた。
 
 発表中の参加リンクでコメント画面を開くと、「！」の点が出るまでに、発表を引く `GET`、コメント画面が発表を引き直す `GET`、「！」の一覧の `GET` の3つを順に待っていた。一覧をつないだあとに取っていたころに本番で計ると、Chrome でも開いてから点が出るまで約1.1〜1.3秒かかり、1回の通信は0.15〜0.25秒だった。Firefox は同じ宛先への WebSocket を1本ずつ順につなぐ（#224）。
 

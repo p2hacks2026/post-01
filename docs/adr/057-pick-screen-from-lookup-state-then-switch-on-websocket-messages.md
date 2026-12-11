@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[099-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md](099-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md) と [100-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md](100-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md) を参照）
+置き換え済み（[100-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md](100-pick-screen-from-lookup-state-then-switch-on-websocket-messages.md) と [101-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md](101-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md) を参照）
 
 ## 背景
 
