@@ -45,7 +45,7 @@ PDF の入れ直しを完了すると、`slides_changed` が3種類すべての�
 
 ### 104 から変えた決定
 
-- 引き直すのは、発表を引いた値を持っている部分にする（104 の理由）。発表者用 URL では、切り替える部分が発表を持ち、発表準備画面と発表者ツール画面に渡す（[123](123-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）。状態が変わったときも、この部分が引き直す
+- 引き直すのは、発表を引いた値を持っている部分にする（104 の理由）。発表者用 URL では、切り替える部分が発表を持ち、発表準備画面と発表者ツール画面に渡す（[129](129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）。状態が変わったときも、この部分が引き直す
 - 発表準備画面と発表者ツール画面は、渡された発表を state の初期値に使い、表示したあとに変わった値を読まない。そのため、引き直した発表がそろうまで画面を出さない
 - 引いた発表がどの状態のものかは、応答の状態で分かる。状態が変わったことは、Durable Object が値を保存したあとに配る（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。メッセージが届いたあとに引いた応答の状態は、そのメッセージの状態か、それより後の状態になる。後の状態だったときは、メッセージの状態と違うので、もう一度引き直す
 - 104 は見つかったあとの引き直しの失敗を画面に出さず、前の値を出し続ける。ここでの前の値は別の状態のときの発表なので、出し続けられない。そのため、引き直しの失敗を返し、失敗を出す

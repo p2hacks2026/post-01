@@ -425,7 +425,7 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
-- [開始の時刻は最後に発表中になった時刻にし、発表者用と聴取者用の発表を引く応答で終了の時刻と一緒に返し、`snapshot` と `state_changed` でも配る](adr/121-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)
+- [開始の時刻は最後に発表中になった時刻にし、発表者用と聴取者用の発表を引く応答で終了の時刻と一緒に返し、`snapshot` と `state_changed` でも配る](adr/127-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)
 - [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/105-keep-presentation-and-presenter-names-in-presentations.md)
 - [R2 のキーと画像の URL に、PDF を取り込むたびに作るバージョンの文字列を入れる](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
