@@ -1,19 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PresentationSetupScreenContainer } from "../screens/presentation-setup/PresentationSetupScreenContainer";
+import { EntryScreenContainer } from "../screens/entry/EntryScreenContainer";
 
 export const Route = createFileRoute("/")({ component: TopRoute });
 
 function TopRoute() {
   const navigate = Route.useNavigate();
   return (
-    <PresentationSetupScreenContainer
-      view="before-import"
-      onCreated={(presenterToken) =>
-        navigate({ to: "/presenter/$presenterToken", params: { presenterToken } })
-      }
-      onRestore={(presenterToken) =>
-        void navigate({ to: "/presenter/$presenterToken", params: { presenterToken } })
-      }
+    <EntryScreenContainer
+      onJoin={(joinCode) => void navigate({ to: "/join/$joinCode", params: { joinCode } })}
+      onPresent={() => void navigate({ to: "/new" })}
     />
   );
 }

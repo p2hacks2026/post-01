@@ -81,7 +81,7 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
     setImporting(true);
     setError(undefined);
     try {
-      // PDF.js はトップでファイルが選ばれたときにだけ読み込む。
+      // PDF.js は発表を作る前の表示でファイルが選ばれたときにだけ読み込む。
       const { preparePresentation, uploadSlides } = await import("./import-pdf");
       if (file) {
         pending.current = null;
