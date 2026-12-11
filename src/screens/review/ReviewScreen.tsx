@@ -2,8 +2,9 @@ import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
 import { IconFileExport } from "@tabler/icons-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import { currentSlideIndex } from "./current-slide";
 import { ExclamationCounts } from "./ExclamationCounts";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
@@ -60,8 +61,35 @@ export function ReviewScreen(props: ReviewScreenProps) {
   } = props;
   const sectionIdPrefix = useId();
   const [selectedExclamationId, setSelectedExclamationId] = useState<string | null>(null);
+  const [currentIndex, setCurrentIndex] = useState<number | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
-  const sectionId = (index: number) => `${sectionIdPrefix}-slide-${index + 1}`;
+  const sectionId = useCallback(
+    (index: number) => `${sectionIdPrefix}-slide-${index + 1}`,
+    [sectionIdPrefix],
+  );
+
+  // 画像はスクロールする場所の上の余白のすぐ下に止まるので、その位置を線にして、止まっているまとまりを求める
+  useEffect(() => {
+    const scroller = contentRef.current?.parentElement;
+    if (!scroller) return;
+    const update = () => {
+      const line =
+        scroller.getBoundingClientRect().top + parseFloat(getComputedStyle(scroller).paddingTop);
+      const tops = slides.map(
+        (_, index) =>
+          document.getElementById(sectionId(index))?.getBoundingClientRect().top ?? Infinity,
+      );
+      setCurrentIndex(currentSlideIndex(tops, line));
+    };
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [slides, sectionId]);
 
   function scrollToSlide(index: number) {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -81,10 +109,12 @@ export function ReviewScreen(props: ReviewScreenProps) {
           <p className="truncate text-base text-dark-text-muted">{presenterName}</p>
         </div>
       }
-      sidebar={<ReviewSlideList slides={slides} onSelect={scrollToSlide} />}
+      sidebar={
+        <ReviewSlideList slides={slides} currentIndex={currentIndex} onSelect={scrollToSlide} />
+      }
       contentClassName="px-8 py-10"
     >
-      <div className="flex flex-col gap-8">
+      <div ref={contentRef} className="flex flex-col gap-8">
         <div className="flex items-center gap-4">
           <p className="flex-1 text-[32px] font-bold tracking-[0.04em]">
             {formatPresentationTime(startedAt, endedAt)}
@@ -96,17 +126,22 @@ export function ReviewScreen(props: ReviewScreenProps) {
         <ExclamationCounts counts={exclamationCounts} />
         <div className="h-99.5">{wordCloud}</div>
         {slides.map((slide, index) => (
-          <SlideSection
+          // 最後のまとまりにも画面の高さから上下の余白（py-10）を除いた高さを持たせ、画面の上まで動かせるようにする
+          <div
             key={slide.imageUrl}
-            id={sectionId(index)}
-            slideNumber={index + 1}
-            slide={slide}
-            timeOrigin={timeOrigin}
-            selectedId={selectedExclamationId}
-            onSelectExclamation={(id) =>
-              setSelectedExclamationId((current) => (current === id ? null : id))
-            }
-          />
+            className={index === slides.length - 1 ? "min-h-[calc(100dvh-80px)]" : undefined}
+          >
+            <SlideSection
+              id={sectionId(index)}
+              slideNumber={index + 1}
+              slide={slide}
+              timeOrigin={timeOrigin}
+              selectedId={selectedExclamationId}
+              onSelectExclamation={(id) =>
+                setSelectedExclamationId((current) => (current === id ? null : id))
+              }
+            />
+          </div>
         ))}
       </div>
     </SidebarLayout>
