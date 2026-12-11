@@ -12,7 +12,7 @@ import {
 import { addExclamationWords, countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { joinUrl } from "../../features/presentation-links/join-url";
-import { Notice, useNoticeMessage } from "../../components/Notice";
+import { useNotice, usePersistentNotice } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -67,7 +67,7 @@ function ConnectedPresenterTool({
   const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [failure, setFailure] = useNoticeMessage();
+  const notice = useNotice();
   const [timerSync] = useState(
     () =>
       new TimerSync(async () => {
@@ -121,6 +121,15 @@ function ConnectedPresenterTool({
     },
   );
 
+  usePersistentNotice(
+    loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null,
+  );
+  usePersistentNotice(
+    displayOpenFailed
+      ? "発表画面を開けませんでした。メニューの「発表画面を開く」から開いてください"
+      : null,
+  );
+
   const now = useNow(timer?.timerStartedAt ?? null);
   // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置を決め直させない
   const cloudWords = useMemo(
@@ -130,12 +139,12 @@ function ConnectedPresenterTool({
 
   // 画面は WebSocket のメッセージで変わるので、応答は失敗を出すことにだけ使う
   async function operate(failureMessage: string, send: () => Promise<{ status: number }>) {
-    setFailure(null);
+    notice.hide(failureMessage);
     const succeeded = await send().then(
       (res) => res.status === 200,
       () => false,
     );
-    if (!succeeded) setFailure(failureMessage);
+    if (!succeeded) notice.show(failureMessage);
   }
 
   // current_slide_changed が届く前にもう一度押したときは、同じ番号をもう一度送る
@@ -150,14 +159,6 @@ function ConnectedPresenterTool({
   useSlideKeyListener(presentation.joinCode, (direction) => {
     void switchSlide(direction);
   });
-
-  // 取得の失敗と発表画面を開けなかったことは消えるまで出し続けるので、その間に起きた操作の失敗を先に出す
-  const notice =
-    failure ??
-    (loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null) ??
-    (displayOpenFailed
-      ? "発表画面を開けませんでした。メニューの「発表画面を開く」から開いてください"
-      : null);
 
   return (
     <>
@@ -180,7 +181,7 @@ function ConnectedPresenterTool({
         joinUrl={joinUrl(presentation.joinCode)}
         onSwitchSlide={switchSlide}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
-        onCopyJoinLinkFailed={() => setFailure("参加リンクをコピーできませんでした")}
+        onCopyJoinLinkFailed={() => notice.show("参加リンクをコピーできませんでした")}
         onStartTimer={() =>
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }
@@ -190,8 +191,6 @@ function ConnectedPresenterTool({
         onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
       />
       <ConnectionLostNotice status={status} />
-      {/* 通信が切れている間は同じ場所に切れたことの知らせを出すので、失敗の知らせは重ねない */}
-      {notice !== null && status !== "reconnecting" && <Notice>{notice}</Notice>}
     </>
   );
 }
