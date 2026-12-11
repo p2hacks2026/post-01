@@ -60,7 +60,8 @@ export function SidebarLayout({
     <main className={layout({ tone })}>
       <div className={sidebarColumn({ tone })} style={{ width: sidebarWidth }}>
         <div className={sidebarHeader({ tone, headerSize })}>{header}</div>
-        <div className="flex-1 overflow-y-auto">{sidebar}</div>
+        {/* 境目の左の棒と重ならないよう、スクロールバーを棒より内側に出す */}
+        <div className="mr-2 flex-1 overflow-y-auto">{sidebar}</div>
         {sidebarFooter}
         <div
           // hr は lint が操作できない要素として扱い、tabIndex とハンドラーを付けられない
