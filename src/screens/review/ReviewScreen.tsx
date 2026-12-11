@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { currentSlideIndex } from "./current-slide";
 import { ExclamationCounts } from "./ExclamationCounts";
+import { formatPresentationTime } from "./presentation-time";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
 
@@ -38,15 +39,6 @@ export type ExportHtmlStatus =
   | { kind: "idle" }
   | { kind: "exporting"; done: number; total: number }
   | { kind: "failed" };
-
-function formatClock(date: Date) {
-  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-function formatPresentationTime(startedAt: number, endedAt: number) {
-  const start = new Date(startedAt);
-  return `${start.getMonth() + 1}月${start.getDate()}日 ${formatClock(start)}~${formatClock(new Date(endedAt))}`;
-}
 
 export function ReviewScreen(props: ReviewScreenProps) {
   const {
@@ -112,12 +104,14 @@ export function ReviewScreen(props: ReviewScreenProps) {
       sidebar={
         <ReviewSlideList slides={slides} currentIndex={currentIndex} onSelect={scrollToSlide} />
       }
-      contentClassName="px-8 py-10"
+      // 上の行の縦の中心を、左の列の上の帯（高さ 64px）の中心にそろえる
+      contentClassName="px-8 pt-3 pb-10"
     >
       <div ref={contentRef} className="flex flex-col gap-8">
-        <div className="flex items-center gap-4">
-          <p className="flex-1 text-[32px] font-bold tracking-[0.04em]">
-            {formatPresentationTime(startedAt, endedAt)}
+        {/* ボタンのない表示でも下の位置を変えないよう、行の高さはボタンと同じ 40px に固める */}
+        <div className="flex h-10 items-center gap-4">
+          <p className="flex-1 text-xl font-bold tracking-[0.04em]">
+            {formatPresentationTime(startedAt, timeOrigin, endedAt)}
           </p>
           {props.view === "presenter" && (
             <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
@@ -126,10 +120,10 @@ export function ReviewScreen(props: ReviewScreenProps) {
         <ExclamationCounts counts={exclamationCounts} />
         <div className="h-99.5">{wordCloud}</div>
         {slides.map((slide, index) => (
-          // 最後のまとまりにも画面の高さから上下の余白（py-10）を除いた高さを持たせ、画面の上まで動かせるようにする
+          // 最後のまとまりにも画面の高さから上下の余白（pt-3、pb-10）を除いた高さを持たせ、画面の上まで動かせるようにする
           <div
             key={slide.imageUrl}
-            className={index === slides.length - 1 ? "min-h-[calc(100dvh-80px)]" : undefined}
+            className={index === slides.length - 1 ? "min-h-[calc(100dvh-52px)]" : undefined}
           >
             <SlideSection
               id={sectionId(index)}

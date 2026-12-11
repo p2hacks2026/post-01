@@ -25,9 +25,8 @@ export type HtmlExportInput = {
   title: string;
   presentationName: string;
   presenterName: string;
-  // 発表の開始と終了の時刻（Unix 時刻のミリ秒）。ファイルを作る端末のタイムゾーンで出す
-  startedAt: number;
-  endedAt: number;
+  // 振り返り画面の md の「日付・発表した長さ」のとおりに作った文字列（例: 12月13日 6分30秒）
+  presentationTime: string;
   slides: readonly HtmlExportSlide[];
   // 件数の多い順に並んだワードクラウドの言葉
   words: readonly HtmlExportWord[];
@@ -55,15 +54,6 @@ const KINDS_BY_ID = Object.fromEntries(EXCLAMATION_KINDS.map((kind) => [kind.id,
 >;
 
 const ANONYMOUS_NAME = "匿名";
-
-function formatClock(date: Date) {
-  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-function formatPresentationTime(startedAt: number, endedAt: number) {
-  const start = new Date(startedAt);
-  return `${start.getMonth() + 1}月${start.getDate()}日 ${formatClock(start)}~${formatClock(new Date(endedAt))}`;
-}
 
 function positionStyle({ position }: Exclamation) {
   return { left: `${position.x * 100}%`, top: `${position.y * 100}%` };
@@ -215,9 +205,7 @@ function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
           <header className="header">
             <h1 className="presentation-name">{input.presentationName}</h1>
             <p className="presenter-name">{input.presenterName}</p>
-            <p className="presentation-time">
-              {formatPresentationTime(input.startedAt, input.endedAt)}
-            </p>
+            <p className="presentation-time">{input.presentationTime}</p>
           </header>
           <div className="summary">
             <ExclamationCounts input={input} />
