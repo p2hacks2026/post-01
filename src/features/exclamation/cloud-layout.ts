@@ -1,6 +1,6 @@
 import CloudLayout from "d3-cloud";
 import { randomLcg } from "d3-random";
-import { type SizedWord, truncate } from "./word-cloud";
+import { type CloudWord, fitWords, MAX_CLOUD_WORDS, type SizedWord, truncate } from "./word-cloud";
 
 // カードの見出しと同じ書体で言葉の形を測る。読み込みは呼ぶ側で済ませておく
 export const CLOUD_FONT_FAMILY = '"Noto Sans JP"';
@@ -75,4 +75,28 @@ export function layoutWords(
     placed.push({ word, label: result.text, x: result.x, y: result.y, fontSize: result.size });
   }
   return placed;
+}
+
+// words は countWords が返す並び。fitWords で大きさを決めながら、area の中に置けた言葉を返す
+export function placeWords(
+  words: readonly CloudWord[],
+  area: readonly [number, number],
+  minFontSize: number,
+  previous: ReadonlyMap<string, { x: number; y: number }>,
+): PlacedWord[] {
+  return fitWords(
+    words,
+    (sized, canTruncate, stopAtSkip) => layoutWords(sized, area, previous, canTruncate, stopAtSkip),
+    minFontSize,
+  );
+}
+
+// 言葉の形を測る前に、出す言葉の文字を含む書体を読み込む
+export function loadCloudFont(words: readonly CloudWord[]): Promise<FontFace[]> {
+  const text =
+    words
+      .slice(0, MAX_CLOUD_WORDS)
+      .map((word) => word.text)
+      .join("") || "あ";
+  return document.fonts.load(`${CLOUD_FONT_WEIGHT} 16px ${CLOUD_FONT_FAMILY}`, text);
 }

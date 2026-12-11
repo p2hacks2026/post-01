@@ -1,8 +1,8 @@
 import "@fontsource/noto-sans-jp/700.css";
 import { useEffect, useId, useRef, useState } from "react";
-import { CLOUD_FONT_FAMILY, layoutWords, type PlacedWord } from "./cloud-layout";
+import { loadCloudFont, type PlacedWord, placeWords } from "./cloud-layout";
 import { createThrottle, type Throttle } from "./throttle";
-import { type CloudWord, fitWords, MAX_CLOUD_WORDS } from "./word-cloud";
+import type { CloudWord } from "./word-cloud";
 
 // 点滅を避けるため、表示を変えるのは1秒に1回までにする
 const UPDATE_INTERVAL_MS = 1000;
@@ -19,7 +19,7 @@ type LayoutInput = { words: readonly CloudWord[]; area: [number, number]; minFon
 export const WORD_CLOUD_VARIANTS = ["presenterTool", "review"] as const;
 export type WordCloudVariant = (typeof WORD_CLOUD_VARIANTS)[number];
 
-const VARIANT_STYLES = {
+export const VARIANT_STYLES = {
   presenterTool: {
     cardClassName: "gap-3 p-4",
     headingClassName: "text-xs leading-[1.18]",
@@ -59,12 +59,7 @@ export function WordCloud({
   useEffect(() => {
     const created = createThrottle<LayoutInput>(UPDATE_INTERVAL_MS, (input) => {
       const previous = new Map(shown.current.map((p) => [p.word.text, p]));
-      const placed = fitWords(
-        input.words,
-        (sized, canTruncate, stopAtSkip) =>
-          layoutWords(sized, input.area, previous, canTruncate, stopAtSkip),
-        input.minFontSize,
-      );
+      const placed = placeWords(input.words, input.area, input.minFontSize, previous);
       const keys = new Set(placed.map(placedKey));
       const leaving = shown.current.filter((p) => !keys.has(placedKey(p)));
       shown.current = placed;
@@ -97,12 +92,7 @@ export function WordCloud({
       if (!cancelled) throttle.current?.push({ words, area, minFontSize });
     };
     // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
-    const text =
-      words
-        .slice(0, MAX_CLOUD_WORDS)
-        .map((word) => word.text)
-        .join("") || "あ";
-    void document.fonts.load(`700 16px ${CLOUD_FONT_FAMILY}`, text).then(run, run);
+    void loadCloudFont(words).then(run, run);
     return () => {
       cancelled = true;
     };

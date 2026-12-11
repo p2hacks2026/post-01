@@ -1,12 +1,13 @@
 // 種類の名前と色の仕様は Figma の「色」の md（node 233:3420）の「！色」にある。
 // 並び順は、コメント画面の種類のバーに出す順である
+// commentTextColor は暗い背景のコメントの文字の色で、Figma のスタイル text/comment にあたる（ナルホド！は種類の色と同じ）
 export const EXCLAMATION_KINDS = [
-  { id: "wa", name: "ワァ！", color: "#ff2d42" },
-  { id: "naichau", name: "ナイチャウ！", color: "#1b9cf2" },
-  { id: "naruhodo", name: "ナルホド！", color: "#67dd30" },
-  { id: "omoshiroi", name: "オモシロイ！", color: "#ffae17" },
-  { id: "kininaru", name: "キニナル！", color: "#cb6be9" },
-  { id: "atsui", name: "アツイ！", color: "#ff6200" },
+  { id: "wa", name: "ワァ！", color: "#ff2d42", commentTextColor: "#ff596a" },
+  { id: "naichau", name: "ナイチャウ！", color: "#1b9cf2", commentTextColor: "#43a6e7" },
+  { id: "naruhodo", name: "ナルホド！", color: "#67dd30", commentTextColor: "#67dd30" },
+  { id: "omoshiroi", name: "オモシロイ！", color: "#ffae17", commentTextColor: "#ffb325" },
+  { id: "kininaru", name: "キニナル！", color: "#cb6be9", commentTextColor: "#d283e9" },
+  { id: "atsui", name: "アツイ！", color: "#ff6200", commentTextColor: "#ff6d12" },
 ] as const;
 
 export type ExclamationKind = (typeof EXCLAMATION_KINDS)[number];
