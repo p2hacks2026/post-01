@@ -97,7 +97,7 @@ export function ReviewScreen({
           <p className="flex-1 text-[32px] font-bold tracking-[0.04em]">
             {formatPresentationTime(startedAt, endedAt)}
           </p>
-          {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
+          {/* TODO: 作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
           {exportHtmlStatus.kind === "failed" && (
             <p role="alert" className="shrink-0 text-sm font-bold text-error">
               HTMLファイルを作れませんでした
