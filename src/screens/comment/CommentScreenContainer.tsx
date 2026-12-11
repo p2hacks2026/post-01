@@ -89,9 +89,6 @@ function ConnectedComment({
   );
 }
 
-// 終了したあとは「！」を送れないので、WebSocket のメッセージは受けず、開いたときに1回だけ引く
-// 出したスライドの数はメッセージで届かないので、発表も「！」の一覧と同時に引き直す
-// 切れたことは、切り替える部分（JoinSwitch）が出す
 function LoadedReadOnlyComment({ joinCode }: { joinCode: string }) {
   const presentationLookup = useAudiencePresentation(joinCode);
   const exclamationsLookup = usePresentationLookup(joinCode, loadExclamations);

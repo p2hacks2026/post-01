@@ -10,7 +10,7 @@ PDF の入れ直しを完了すると、`slides_changed` が3種類すべての�
 
 画面は開いたときに `usePresentationLookup` で発表を引き、状態と現在のスライドは WebSocket のメッセージで変える（[047](047-update-screens-only-from-websocket-messages.md)）。引き直す処理と、どの画面がいつ引き直すかは [098](098-reload-presentation-with-lookup-hook-on-slides-changed-and-reconnect.md) で決めていた。そこでは、発表画面に映る画面と発表中のコメント画面が、それぞれ自分で引いた発表を引き直していた。
 
-参加リンクでは、切り替える部分が発表を引き、その接続を発表中のコメント画面に配り、コメント画面は発表を引き直さなくなった（[099](099-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）。コメント画面が出す画像は、切り替える部分が引いた発表のものになる。準備中にスタート画面で待っている間に PDF を入れ直すと、コメント画面が表示されたときに引き直さないので、古い画像が出る。
+参加リンクでは、切り替える部分が発表を引き、その接続を発表中のコメント画面に配り、コメント画面は発表を引き直さなくなった（[100](100-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）。コメント画面が出す画像は、切り替える部分が引いた発表のものになる。準備中にスタート画面で待っている間に PDF を入れ直すと、コメント画面が表示されたときに引き直さないので、古い画像が出る。
 
 入れ直しを受け付けるのは準備中だけである。一方、開始のルートは入れ直しの途中かどうかを確かめず、完了のルートは状態を確かめない（[083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。そのため、`slides_changed` は発表中にも届くことがある。つなぎ直したあとの `snapshot` からは、入れ直したことが分からない。
 

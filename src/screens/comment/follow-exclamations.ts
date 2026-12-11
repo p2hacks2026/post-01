@@ -2,8 +2,7 @@ import type { Exclamation, ExclamationList } from "@shared/exclamation";
 import type { ConnectionListener } from "../../features/sync/connection-listeners";
 import { addExclamations } from "./comment-state";
 
-// 開いたらつながるのを待たずに一覧を取り、取ってからつなぐまでに届いた「！」を落とさないよう、つないだあとにも取り直す
-// 取れなかったときは何も出さず、次につなぎ直したときに取り直す
+// 取れなかった一覧は、次につないだときに取り直す
 export function followExclamations(
   listen: (listener: ConnectionListener) => () => void,
   loadList: () => Promise<ExclamationList | null>,

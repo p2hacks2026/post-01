@@ -1,7 +1,7 @@
 import type { ServerMessage } from "@shared/messages";
 import type { PresentationProgress } from "@shared/presentation";
 
-// snapshot か state_changed が届くまでは null のままにし、null の現在のスライドが届いたときは前のスライドのままにする
+// null の現在のスライドが届いたときは、前のスライドのままにする
 export function progressAfter(
   previous: PresentationProgress | null,
   message: ServerMessage,

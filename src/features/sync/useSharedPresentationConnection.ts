@@ -9,7 +9,6 @@ export type SharedPresentationConnection = {
   listen: (listener: ConnectionListener) => () => void;
 };
 
-// あとから表示された部品も listen で同じ接続のメッセージを受け取れる
 export function useSharedPresentationConnection(
   target: PresentationTarget,
 ): SharedPresentationConnection {

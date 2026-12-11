@@ -10,7 +10,6 @@ import { useReceivedProgress } from "./useReceivedProgress";
 
 export function JoinSwitch({ joinCode }: { joinCode: string }) {
   const lookup = useAudiencePresentation(joinCode);
-  // 見つからない発表につなぎ直し続けないよう、接続ごと外す
   if (lookup.status === "not_found" || lookup.status === "failed") {
     return <LookupFallback status={lookup.status} />;
   }
@@ -29,7 +28,6 @@ function Connected({
   const { listen, status } = connection;
   const { reload } = lookup;
 
-  // snapshot では PDF を入れ直したことが分からないので、つなぎ直したら発表を引き直す
   useEffect(
     () =>
       listen({
@@ -51,7 +49,6 @@ function Connected({
     case "start":
       return (
         <>
-          {/* 発表中に参加したあとのコメント画面は、切れたことを自分で出す */}
           {screen.state === "preparing" && <ConnectionLostNotice status={status} />}
           {/* 準備中から発表中に変わっても同じ位置に描くので、参加の記録を持ったまま表示が切り替わる */}
           <StartScreenContainer
