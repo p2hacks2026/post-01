@@ -95,7 +95,7 @@ erDiagram
 - スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
 - 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `presentation_name` の初期値と `page_count` は、発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[099](adr/099-keep-presentation-and-presenter-names-in-presentations.md)）
+- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[100](adr/100-keep-presentation-and-presenter-names-in-presentations.md)）
 - `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[082](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
 - バージョンは16バイトの乱数を base64url で書いた22文字である（[081](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)）
 - PDF の入れ直しを完了すると、1文の `UPDATE` で `slides_version` と `page_count` を入れ直している値に替え、新しいページ数を超える番号の台本を消し、入れ直している間の2列を NULL に戻す（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）
@@ -117,7 +117,7 @@ erDiagram
 | `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
 
 - `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
-- `presentation_id` に外部キーの制約は付けない（[099](adr/099-keep-presentation-and-presenter-names-in-presentations.md)）
+- `presentation_id` に外部キーの制約は付けない（[100](adr/100-keep-presentation-and-presenter-names-in-presentations.md)）
 - `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
 
 ### `words`
@@ -304,7 +304,7 @@ sequenceDiagram
 - 切り替えるまでは、発表を引くルートは前のバージョンとページ数を返す。途中でやめると、前のスライドと台本が残る
 - 切り替えの `UPDATE` の条件には、画像を確かめたバージョンを入れる。確かめている間に別の PDF で入れ直していたら、切り替えずに409を返す
 - 入れ直している途中にもう一度入れ直すと、入れ直しているバージョンとページ数を後の値で上書きする
-- 発表名は変えない（[099](adr/099-keep-presentation-and-presenter-names-in-presentations.md)）
+- 発表名は変えない（[100](adr/100-keep-presentation-and-presenter-names-in-presentations.md)）
 
 ### 発表の途中で変わる値を変える
 
@@ -417,8 +417,8 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
-- [開始と終了の時刻は、発表者用と聴取者用の発表を引く応答で返す](adr/100-return-start-and-end-times-in-presenter-and-audience-presentation.md)
-- [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/099-keep-presentation-and-presenter-names-in-presentations.md)
+- [開始と終了の時刻は、発表者用と聴取者用の発表を引く応答で返す](adr/101-return-start-and-end-times-in-presenter-and-audience-presentation.md)
+- [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/100-keep-presentation-and-presenter-names-in-presentations.md)
 - [R2 のキーと画像の URL に、PDF を取り込むたびに作るバージョンの文字列を入れる](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
 - [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)

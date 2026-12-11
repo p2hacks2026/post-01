@@ -82,8 +82,8 @@
 
 ### 聴取者用の応答には、終了した発表のときだけ入れる
 
-準備中と発表中の応答が変わらない。応答の型を状態で分けることになる。発表名と発表者名と同じ理由で、採用しなかった（[099](099-keep-presentation-and-presenter-names-in-presentations.md)）。
+準備中と発表中の応答が変わらない。応答の型を状態で分けることになる。発表名と発表者名と同じ理由で、採用しなかった（[100](100-keep-presentation-and-presenter-names-in-presentations.md)）。
 
 ### 終了した発表の振り返り用のルートを足す
 
-発表と「！」の一覧をまとめて返すルートを足す案である。発表名と発表者名と同じ理由で、採用しなかった（[099](099-keep-presentation-and-presenter-names-in-presentations.md)）。
+発表と「！」の一覧をまとめて返すルートを足す案である。発表名と発表者名と同じ理由で、採用しなかった（[100](100-keep-presentation-and-presenter-names-in-presentations.md)）。
