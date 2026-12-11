@@ -46,7 +46,7 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             maxLength={USERNAME_MAX_LENGTH}
-            placeholder="空欄のときは『匿名』と表示されます"
+            placeholder="匿名"
             autoComplete="off"
             className={cardInputClass}
           />
