@@ -40,7 +40,7 @@ img { display: block; }
 .thumb-kinds { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 12px); gap: 4px; width: 12px; height: 0; flex-shrink: 0; }
 .thumb-kinds > span { width: 12px; height: 12px; border-radius: 3px; }
 
-.page { padding: 40px 32px 96px; display: flex; flex-direction: column; gap: 40px; }
+.page { padding: 40px 32px 96px; display: flex; flex-direction: column; gap: 32px; }
 
 .header { display: flex; flex-direction: column; font-weight: 700; overflow-wrap: anywhere; }
 .print-title { display: none; }
