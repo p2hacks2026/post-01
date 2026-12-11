@@ -23,6 +23,12 @@ export const IMPORT_ERROR_MESSAGES: Record<ImportError, string> = {
   "names-save-failed": "スライドタイトルとユーザーネームを保存できませんでした",
 };
 
+export const RETRY_LABELS: Partial<Record<ImportError, string>> = {
+  "upload-failed": "画像の送信を再試行",
+  "names-save-failed": "保存を再試行",
+  "open-failed": "読み込みを再試行",
+};
+
 export function PdfDropZone({
   importing,
   importError,
@@ -101,11 +107,7 @@ export function PdfDropZone({
                 className="font-bold text-primary underline"
                 onClick={onRetryUpload}
               >
-                {importError === "names-save-failed"
-                  ? "保存を再試行"
-                  : importError === "open-failed"
-                    ? "読み込みを再試行"
-                    : "画像の送信を再試行"}
+                {importError && RETRY_LABELS[importError]}
               </button>
             )}
           </div>

@@ -1,7 +1,5 @@
 import type { SlidePage } from "./import-pdf";
-import type { Slide } from "./PresentationSetupScreen";
-
-export type RenderedSlide = { thumbnailUrl: string; imageUrl: string };
+import type { RenderedSlide, Slide } from "./PresentationSetupScreen";
 
 export class RenderedSlides {
   private slides: RenderedSlide[] = [];

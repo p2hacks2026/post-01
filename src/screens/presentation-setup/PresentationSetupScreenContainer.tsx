@@ -10,10 +10,10 @@ import { handOver, handoverFor } from "./handover";
 import type { SlideUpload } from "./import-pdf";
 import { SlideImport } from "./import-slides";
 import { readLastPresenterToken, saveLastPresenterToken } from "./last-presentation";
-import { IMPORT_ERROR_MESSAGES, type ImportError } from "./PdfDropZone";
-import { PresentationSetupScreen } from "./PresentationSetupScreen";
+import { IMPORT_ERROR_MESSAGES, type ImportError, RETRY_LABELS } from "./PdfDropZone";
+import { PresentationSetupScreen, type RenderedSlide } from "./PresentationSetupScreen";
 import { preloadSlides, shownSlideIndex } from "./preload-slides";
-import { type RenderedSlide, RenderedSlides, slidesWhileReplacing } from "./rendered-slides";
+import { RenderedSlides, slidesWhileReplacing } from "./rendered-slides";
 import { replaceSlides } from "./replace-slides";
 import { ScriptAutosave } from "./script-autosave";
 import type { PresentationNames } from "./SettingsCard";
@@ -160,11 +160,7 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
       pages={rendered.slides}
       importError={error}
       onFileSelect={(file) => void importPdf(file)}
-      onRetryUpload={
-        error === "upload-failed" || error === "names-save-failed" || error === "open-failed"
-          ? () => void importPdf()
-          : undefined
-      }
+      onRetryUpload={error && RETRY_LABELS[error] ? () => void importPdf() : undefined}
       onRestore={restorable === null ? undefined : () => onRestore(restorable)}
     />
   );

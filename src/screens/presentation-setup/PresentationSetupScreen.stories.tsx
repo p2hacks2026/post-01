@@ -117,7 +117,21 @@ export const UploadFailed: Story = {
 };
 
 export const NamesSaveFailedAfterImport: Story = {
-  args: { ...beforeImportArgs, importError: "names-save-failed", onRetryUpload: fn() },
+  args: {
+    ...beforeImportArgs,
+    pages: mockSlides(3),
+    importError: "names-save-failed",
+    onRetryUpload: fn(),
+  },
+};
+
+export const OpenFailed: Story = {
+  args: {
+    ...beforeImportArgs,
+    pages: mockSlides(3),
+    importError: "open-failed",
+    onRetryUpload: fn(),
+  },
 };
 
 // 発表名の初期値は、PDF のファイル名から .pdf を外した値

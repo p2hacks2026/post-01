@@ -6,13 +6,13 @@ import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLi
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { PdfReplaceButton } from "./PdfReplaceButton";
 import { shownSlideIndex } from "./preload-slides";
-import type { RenderedSlide } from "./rendered-slides";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { setupButtonClass } from "./setup-button";
 import { SlideList } from "./SlideList";
 import { StartButton } from "./StartButton";
 
-export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
+export type RenderedSlide = { thumbnailUrl: string; imageUrl: string };
+export type Slide = RenderedSlide & { script: string };
 
 type BeforeImportProps = {
   view: "before-import";

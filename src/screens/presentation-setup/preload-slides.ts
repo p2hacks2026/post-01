@@ -1,3 +1,5 @@
+import type { RenderedSlide } from "./PresentationSetupScreen";
+
 export function shownSlideIndex(selectedIndex: number, count: number) {
   return Math.min(selectedIndex, count - 1);
 }
@@ -9,7 +11,7 @@ function preload(url: string) {
 }
 
 export async function preloadSlides(
-  slides: readonly { thumbnailUrl: string; imageUrl: string }[],
+  slides: readonly RenderedSlide[],
   selectedIndex: () => number,
   signal: AbortSignal,
 ) {
