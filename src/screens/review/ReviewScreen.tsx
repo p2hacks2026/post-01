@@ -26,8 +26,11 @@ export type ReviewScreenProps = {
   onExportHtml: () => void;
 };
 
-// HTML ファイルを作っている間は exporting、作れなかったら failed
-export type ExportHtmlStatus = "idle" | "exporting" | "failed";
+// HTML ファイルを作っている間は exporting で、done は画像を入れ終えたスライドの枚数。作れなかったら failed
+export type ExportHtmlStatus =
+  | { kind: "idle" }
+  | { kind: "exporting"; done: number; total: number }
+  | { kind: "failed" };
 
 function formatClock(date: Date) {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -36,6 +39,19 @@ function formatClock(date: Date) {
 function formatPresentationTime(startedAt: number, endedAt: number) {
   const start = new Date(startedAt);
   return `${start.getMonth() + 1}月${start.getDate()}日 ${formatClock(start)}~${formatClock(new Date(endedAt))}`;
+}
+
+// 枚数が増えてもボタンの幅が変わらないよう、最後の枚数の文で幅を取っておく
+function ExportProgress({ done, total }: { done: number; total: number }) {
+  const label = (count: number) => `作成中 ${count} / ${total}ページ`;
+  return (
+    <span className="grid tabular-nums">
+      <span aria-hidden className="invisible [grid-area:1/1]">
+        {label(total)}
+      </span>
+      <span className="[grid-area:1/1]">{label(done)}</span>
+    </span>
+  );
 }
 
 export function ReviewScreen({
@@ -82,19 +98,23 @@ export function ReviewScreen({
             {formatPresentationTime(startedAt, endedAt)}
           </p>
           {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
-          {exportHtmlStatus === "failed" && (
+          {exportHtmlStatus.kind === "failed" && (
             <p role="alert" className="shrink-0 text-sm font-bold text-error">
               HTMLファイルを作れませんでした
             </p>
           )}
           <button
             type="button"
-            disabled={exportHtmlStatus === "exporting"}
-            className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold disabled:opacity-50"
+            disabled={exportHtmlStatus.kind === "exporting"}
+            className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold"
             onClick={onExportHtml}
           >
             <IconFileExport aria-hidden className="size-6" />
-            {exportHtmlStatus === "exporting" ? "作成中…" : "HTML出力"}
+            {exportHtmlStatus.kind === "exporting" ? (
+              <ExportProgress done={exportHtmlStatus.done} total={exportHtmlStatus.total} />
+            ) : (
+              "HTML出力"
+            )}
           </button>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
