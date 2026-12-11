@@ -1,3 +1,4 @@
+import { SlideNumber } from "../../components/SlideNumber";
 import type { ReviewSlide } from "./ReviewScreen";
 import { KINDS_IN_DISPLAY_ORDER } from "./kinds";
 
@@ -17,9 +18,7 @@ export function ReviewSlideList({
         );
         return (
           <li key={slide.thumbnailUrl} className="flex items-start gap-2">
-            <span className="w-6 shrink-0 text-right text-xs font-bold text-dark-text-muted">
-              {index + 1}
-            </span>
+            <SlideNumber number={index + 1} selected={false} />
             <div className="relative min-w-0 flex-1">
               <button
                 type="button"
@@ -43,18 +42,17 @@ export function ReviewSlideList({
                 </span>
               )}
             </div>
-            {/* 高さを 0 にして行の高さをサムネイルだけで決め、6色そろった行だけ伸びるのを防ぐ */}
-            <div
-              aria-hidden
-              className="grid h-0 w-3 shrink-0 grid-flow-col grid-rows-[repeat(6,12px)] gap-1 @max-[216px]:w-7 @max-[216px]:grid-rows-[repeat(3,12px)]"
-            >
-              {kinds.map((kind) => (
-                <span
-                  key={kind.id}
-                  className="size-3 rounded-[3px]"
-                  style={{ backgroundColor: kind.color }}
-                />
-              ))}
+            {/* 四角を高さのない枠に入れて行の高さをサムネイルだけで決め、6色そろった行だけ伸びるのを防ぐ */}
+            <div aria-hidden className="relative w-3 shrink-0 self-stretch @max-[216px]:w-7">
+              <div className="absolute top-1/2 left-0 flex -translate-y-1/2 flex-col content-start gap-1 @max-[216px]:max-h-11 @max-[216px]:flex-wrap">
+                {kinds.map((kind) => (
+                  <span
+                    key={kind.id}
+                    className="size-3 rounded-[3px]"
+                    style={{ backgroundColor: kind.color }}
+                  />
+                ))}
+              </div>
             </div>
           </li>
         );
