@@ -34,6 +34,7 @@ function input(overrides: Partial<HtmlExportInput> = {}): HtmlExportInput {
     kindIconDataUrls: Object.fromEntries(
       EXCLAMATION_KIND_IDS.map((id) => [id, ICON]),
     ) as HtmlExportInput["kindIconDataUrls"],
+    fontFaceCss: "",
     ...overrides,
   };
 }
@@ -49,7 +50,10 @@ test("ファイルの外を指す URL を含まない", () => {
   const urls = [
     ...html.matchAll(/(?:src|href)="([^"]*)"/g),
     ...html.matchAll(/url\((?:&quot;|")?([^)]*)\)/g),
-  ].map((match) => match[1]);
+  ]
+    .map((match) => match[1])
+    // スライドの一覧のリンクは、同じファイルの中のまとまりを指す
+    .filter((url) => !url?.startsWith("#"));
   // スライドの画像1枚と、種類のアイコン6個
   expect(urls).toHaveLength(7);
   expect(urls.every((url) => url?.startsWith("data:"))).toBe(true);
@@ -80,7 +84,7 @@ test("文章とユーザーネームの <script> は、タグにならず文字�
   expect(html).toContain("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;");
 });
 
-test("「！」が1件もないスライドも、まとまりと空の一覧を出す", () => {
+test("「！」が1件もないスライドも、まとまりを出し、一覧の枠は出さずに幅だけ空ける", () => {
   const html = buildHtmlExport(
     input({
       slides: [
@@ -91,7 +95,18 @@ test("「！」が1件もないスライドも、まとまりと空の一覧を�
   );
   expect(html).toContain('aria-label="スライド 2"');
   expect(html).toContain('src="data:image/webp;base64,BBBB"');
-  expect(html).toContain('<ol class="rows"></ol>');
+  expect(html.match(/<ol class="rows">/g)).toHaveLength(1);
+  expect(html.match(/<div class="rows-space"><\/div>/g)).toHaveLength(1);
+});
+
+test("文章のない「！」だけのスライドは、一覧の枠を出さずに幅だけ空ける", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ text: null })] }],
+    }),
+  );
+  expect(html).not.toContain('<ol class="rows">');
+  expect(html).toContain('<div class="rows-space"></div>');
 });
 
 test("文章のない「！」は、一覧の行に出さず、「○」とアイコンだけの吹き出しと個数には出す", () => {
@@ -147,6 +162,50 @@ test("「！の個数」は、すべてのスライドの「！」を種類ご�
 
 test("日付と発表した長さは、受け取った文字列をそのまま出す", () => {
   expect(buildHtmlExport(input())).toContain("12月13日 6分30秒");
+});
+
+test("スライドの一覧の1枚ごとに、同じ番号のまとまりへのリンクを出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        { imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] },
+        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+      ],
+    }),
+  );
+  const links = [...html.matchAll(/class="thumb-link" href="#([^"]+)"/g)].map((match) => match[1]);
+  expect(links).toEqual(["slide-1", "slide-2"]);
+  for (const id of links) expect(html).toContain(`<section id="${id}"`);
+});
+
+test("スライドの一覧の件数は、「！」が1件以上のスライドにだけ出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          exclamations: [exclamation({ id: "a" }), exclamation({ id: "b" })],
+        },
+        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+      ],
+    }),
+  );
+  expect([...html.matchAll(/class="thumb-count"[^>]*>(\d+)</g)].map((match) => match[1])).toEqual([
+    "2",
+  ]);
+});
+
+test("スライドの一覧の画像には data URL を入れず、ファイルに同じ画像を2回入れない", () => {
+  const html = buildHtmlExport(input());
+  expect(html.split(SLIDE_IMAGE)).toHaveLength(2);
+  expect(html).toContain('data-thumbnail-of="slide-1"');
+});
+
+test("書体の CSS に </style> があっても、<style> の外に出ない", () => {
+  const html = buildHtmlExport(input({ fontFaceCss: "a{}</style><script>alert(1)</script>" }));
+  // <script> は <style> の中の文字のままになる
+  expect(html).not.toContain("</style><script>alert(1)");
+  expect(html).toMatch(/<style>a\{\}<\/[^s][^<]*<script>alert\(1\)<\/script><\/style>/);
 });
 
 test("ワードクラウドの言葉は、決めた位置と大きさと色で SVG の text に書く", () => {
