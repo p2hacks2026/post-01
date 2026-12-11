@@ -64,9 +64,26 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
 
 function WaitingCard() {
   return (
-    <Card className="gap-4 text-center">
-      <h1 className="text-[28px] font-bold">発表が始まるまでお待ちください</h1>
-      <p className="text-light-border">始まると、この画面が自動で切り替わります</p>
+    // スマホの幅で語の途中で折り返さないよう、<wbr> の位置でだけ折り返す
+    <Card className="gap-4 text-center wrap-anywhere [word-break:keep-all]">
+      <h1 className="text-[28px] font-bold">
+        発表が
+        <wbr />
+        始まるまで
+        <wbr />
+        お待ち
+        <wbr />
+        ください
+      </h1>
+      <p className="text-light-border">
+        始まると、
+        <wbr />
+        この画面が
+        <wbr />
+        自動で
+        <wbr />
+        切り替わります
+      </p>
     </Card>
   );
 }
