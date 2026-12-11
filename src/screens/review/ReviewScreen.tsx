@@ -53,6 +53,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     exclamationCounts,
     wordCloud,
   } = props;
+  const time = formatPresentationTime(startedAt, timeOrigin, endedAt);
   const sectionIdPrefix = useId();
   const [selectedExclamationId, setSelectedExclamationId] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
@@ -112,8 +113,8 @@ export function ReviewScreen(props: ReviewScreenProps) {
       <div ref={contentRef} className="flex flex-col gap-8">
         {/* 下の位置を変えないよう、行の高さはボタンと同じ 40px に固め、入りきらない日付は「…」で切る */}
         <div className="flex h-10 items-center gap-4">
-          <p className="min-w-0 flex-1 truncate text-xl font-bold tracking-[0.04em]">
-            {formatPresentationTime(startedAt, timeOrigin, endedAt)}
+          <p className="min-w-0 flex-1 truncate text-xl font-bold tracking-[0.04em]" title={time}>
+            {time}
           </p>
           {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
           {props.view === "presenter" && props.exportHtmlStatus === "failed" && (
