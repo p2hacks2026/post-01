@@ -9,6 +9,8 @@ body {
   /* 書体は buildHtmlExport が入れる @font-face で読む */
   font-family: "LINE Seed JP", system-ui, sans-serif;
 }
+/* 一覧から移ったまとまりの上端を、いま見ているスライドを決める線（.page の上の余白）にそろえる */
+html { scroll-padding-top: 40px; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
@@ -30,7 +32,10 @@ img { display: block; }
 .thumb-number { width: 24px; flex-shrink: 0; text-align: right; font-size: 12px; line-height: 16px; font-weight: 700; color: #7f7f7f; }
 .thumb-link { position: relative; display: block; flex: 1; min-width: 0; }
 .thumb-image { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 5px; background: #e5e5e5; }
-.thumb-count { position: absolute; top: -8px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff2d42; box-shadow: 0 0 0 2px #1e1e1e; color: #ffffff; font-size: 12px; line-height: 20px; font-weight: 700; text-align: center; }
+/* いま見ているスライドは、画像の寸法を変えずに内側へ枠を重ね、番号を明るくする */
+.thumb-link[aria-current="true"]::after { content: ""; position: absolute; inset: 0; border: 2px solid #ff2d42; border-radius: 5px; pointer-events: none; }
+.thumb:has(.thumb-link[aria-current="true"]) .thumb-number { color: #eeeeee; }
+.thumb-count { z-index: 1; position: absolute; top: -8px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ff2d42; box-shadow: 0 0 0 2px #1e1e1e; color: #ffffff; font-size: 12px; line-height: 20px; font-weight: 700; text-align: center; }
 /* 高さを 0 にして行の高さをサムネイルだけで決め、6色そろった行だけ伸びるのを防ぐ */
 .thumb-kinds { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 12px); gap: 4px; width: 12px; height: 0; flex-shrink: 0; }
 .thumb-kinds > span { width: 12px; height: 12px; border-radius: 3px; }
@@ -59,6 +64,8 @@ img { display: block; }
 .cloud-words { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 24px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 
 .slide { display: flex; align-items: flex-start; gap: 32px; }
+/* 最後のまとまりも、上端をいま見ているスライドを決める線まで動かせるようにする */
+.slide:last-of-type { min-height: calc(100vh - 40px - 96px); }
 /* 一覧がスライドより長いときに、一覧を読み進めてもスライドと吹き出しが画面に残るようにする */
 .slide-frame { position: sticky; top: 16px; flex: 1; min-width: 0; border: 1px solid #777777; }
 .slide-canvas { position: relative; }
@@ -98,6 +105,7 @@ img { display: block; }
   .page { padding: 0; gap: 24px; }
   .summary { break-inside: avoid; }
   .slide { break-before: page; }
+  .slide:last-of-type { min-height: 0; }
   .slide-frame { position: static; }
   .callout { display: none; }
   .marker[aria-pressed="true"] { display: block; }
