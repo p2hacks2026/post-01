@@ -1,3 +1,4 @@
+import "@fontsource/noto-sans-jp/700.css";
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
@@ -149,6 +150,10 @@ function HtmlExportButton({
   status: ExportHtmlStatus;
   onExport: () => void;
 }) {
+  // 数字の文字のファイルはワードクラウドでは読み込まれないので、押した直後に代わりの書体で描かれないよう先に読み込む
+  useEffect(() => {
+    document.fonts.load('700 16px "Noto Sans JP"', "0123456789 /").catch(() => {});
+  }, []);
   return (
     <>
       {/* TODO: 作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
@@ -175,10 +180,15 @@ function HtmlExportButton({
 }
 
 // 枚数が増えてもボタンの幅が変わらないよう、最後の枚数の文で幅を取っておく
+// 数字は幅のそろう Noto Sans JP で書き、数が進んでも文字が左右に動かないようにする
 function ExportProgress({ done, total }: { done: number; total: number }) {
-  const label = (count: number) => `作成中 ${count} / ${total}ページ`;
+  const label = (count: number) => (
+    <>
+      作成中 <span className="font-noto">{`${count} / ${total}`}</span>ページ
+    </>
+  );
   return (
-    <span className="grid tabular-nums">
+    <span className="grid">
       <span aria-hidden className="invisible [grid-area:1/1]">
         {label(total)}
       </span>

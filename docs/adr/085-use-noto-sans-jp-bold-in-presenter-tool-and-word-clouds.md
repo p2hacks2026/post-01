@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[117-use-noto-sans-jp-bold-for-presenter-tool-word-clouds-and-html-export-progress-digits.md](117-use-noto-sans-jp-bold-for-presenter-tool-word-clouds-and-html-export-progress-digits.md) を参照）
 
 ## 背景
 
