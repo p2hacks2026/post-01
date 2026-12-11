@@ -24,14 +24,14 @@
 | 入口の画面 | `/` |
 | 発表準備画面の発表を作る前の表示 | `/new` |
 
-- 入口の画面で入れた参加コードは、`shared/join-code.ts` の `normalizeJoinCode` で正規化し、`formatJoinCode` で3文字ずつハイフンで区切ってから、参加リンクのパス（`/join/ABC-DEF`）へ移る
+- 入口の画面で入れた参加コードは、`shared/join-code.ts` の `joinCodeFromInput` で参加リンクの形にしてから、参加リンクのパス（`/join/ABC-DEF`）へ移る。`joinCodeFromInput` は、`normalizeJoinCode` で正規化し、`formatJoinCode` で3文字ずつハイフンで区切る。画面に出す参加コードを作る `displayJoinCode` も、`joinCodeFromInput` で区切る
 - 発表を開く3つの URL のパスは変えない
 
 ## 理由
 
 - `/new` は、新しい発表を作る画面だと読んで分かる。039 も、パスに読んで意味が分かる名前を選んでいる
 - `/new` は、発表を開く3つのパス（`/presenter`、`/join`、`/screen`）と頭が重ならない
-- 発表準備画面でコピーする参加リンクは、`displayJoinCode` で区切った形である。入口の画面から移った先のアドレス欄にも、同じ形の URL が出る
+- 発表準備画面でコピーする参加リンクは、`displayJoinCode` で区切った形である。入口の画面から移った先のアドレス欄にも、同じ形の URL が出る。区切り方を1つの関数に置けば、2つの形が食い違わない
 - `wrangler.jsonc` は、`/api/` で始まらずファイルのないパスに SPA の HTML を返す（[039](039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)）。手元の開発サーバーで `/new` を開くと、発表準備画面の発表を作る前の表示が出ることを確かめた
 - 手元の開発サーバーで、作った発表の参加コードを小文字でハイフンなしで入れると、`/join/PEF-CA7` の形で参加リンクへ移り、スタート画面が出ることを確かめた。入力から移る先の参加コードを作る関数は、テストで確かめた
 

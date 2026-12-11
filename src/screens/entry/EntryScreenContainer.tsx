@@ -1,7 +1,7 @@
+import { joinCodeFromInput } from "@shared/join-code";
 import { useRef, useState } from "react";
 import { client } from "../../api";
 import { EntryScreen } from "./EntryScreen";
-import { joinCodeFromInput } from "./join-code-input";
 
 export function EntryScreenContainer({
   onJoin,
