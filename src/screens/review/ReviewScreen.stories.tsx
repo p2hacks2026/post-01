@@ -105,10 +105,6 @@ export const ExportingHtml: Story = {
   args: { ...argsFor([3, 0, 2]), exportHtmlStatus: { kind: "exporting", done: 1, total: 3 } },
 };
 
-export const ExportHtmlFailed: Story = {
-  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: { kind: "failed" } },
-};
-
 // 終了した発表の参加リンクで開く表示
 export const Audience: Story = {
   args: { ...argsFor([3, 0, 2, 1, 0, 4]), view: "audience" },

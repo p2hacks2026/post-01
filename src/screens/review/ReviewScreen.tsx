@@ -35,11 +35,10 @@ export type ReviewScreenProps = ReviewContent &
     | { view: "audience" }
   );
 
-// HTML ファイルを作っている間は exporting で、done は画像を入れ終えたスライドの枚数。作れなかったら failed
+// HTML ファイルを作っている間は exporting で、done は画像を入れ終えたスライドの枚数
 export type ExportHtmlStatus =
   | { kind: "idle" }
-  | { kind: "exporting"; done: number; total: number }
-  | { kind: "failed" };
+  | { kind: "exporting"; done: number; total: number };
 
 export function ReviewScreen(props: ReviewScreenProps) {
   const {
@@ -155,27 +154,19 @@ function HtmlExportButton({
     document.fonts.load('700 16px "Noto Sans JP"', "0123456789 /").catch(() => {});
   }, []);
   return (
-    <>
-      {/* TODO: 作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
-      {status.kind === "failed" && (
-        <p role="alert" className="shrink-0 text-sm font-bold text-error">
-          HTMLファイルを作れませんでした
-        </p>
+    <button
+      type="button"
+      disabled={status.kind === "exporting"}
+      className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold"
+      onClick={onExport}
+    >
+      <IconFileExport aria-hidden className="size-6" />
+      {status.kind === "exporting" ? (
+        <ExportProgress done={status.done} total={status.total} />
+      ) : (
+        "HTML出力"
       )}
-      <button
-        type="button"
-        disabled={status.kind === "exporting"}
-        className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold"
-        onClick={onExport}
-      >
-        <IconFileExport aria-hidden className="size-6" />
-        {status.kind === "exporting" ? (
-          <ExportProgress done={status.done} total={status.total} />
-        ) : (
-          "HTML出力"
-        )}
-      </button>
-    </>
+    </button>
   );
 }
 

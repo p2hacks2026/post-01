@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
+import { useNotice } from "../../components/Notice";
 import type { HtmlExportSource } from "./export-html";
 import type { ExportHtmlStatus } from "./ReviewScreen";
 
 // 早い return より前で呼べるよう、データは run に渡す
 export function useHtmlExport() {
   const [status, setStatus] = useState<ExportHtmlStatus>({ kind: "idle" });
+  const notice = useNotice();
   // ボタンを押せなくする描き直しより先に、2回目の押下が届いたときに弾く
   const running = useRef(false);
 
@@ -18,15 +20,13 @@ export function useHtmlExport() {
       .then(({ exportHtml }) =>
         exportHtml(source, (done) => setStatus({ kind: "exporting", done, total })),
       )
-      .then(
-        () => setStatus({ kind: "idle" }),
-        (error: unknown) => {
-          console.error(error);
-          setStatus({ kind: "failed" });
-        },
-      )
+      .catch((error: unknown) => {
+        console.error(error);
+        notice.show("HTMLファイルを作れませんでした");
+      })
       .finally(() => {
         running.current = false;
+        setStatus({ kind: "idle" });
       });
   }
 
