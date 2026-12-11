@@ -5,6 +5,7 @@ import { IconFileExport } from "@tabler/icons-react";
 import { type ReactNode, useId, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { ExclamationCounts } from "./ExclamationCounts";
+import { formatPresentationTime } from "./presentation-time";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
 
@@ -28,15 +29,6 @@ export type ReviewScreenProps = {
 
 // HTML ファイルを作っている間は exporting、作れなかったら failed
 export type ExportHtmlStatus = "idle" | "exporting" | "failed";
-
-function formatClock(date: Date) {
-  return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-function formatPresentationTime(startedAt: number, endedAt: number) {
-  const start = new Date(startedAt);
-  return `${start.getMonth() + 1}月${start.getDate()}日 ${formatClock(start)}~${formatClock(new Date(endedAt))}`;
-}
 
 export function ReviewScreen({
   presentationName,
@@ -74,12 +66,14 @@ export function ReviewScreen({
         </div>
       }
       sidebar={<ReviewSlideList slides={slides} onSelect={scrollToSlide} />}
-      contentClassName="px-8 py-10"
+      // 上の行の縦の中心を、左の列の上の帯（高さ 64px）の中心にそろえる
+      contentClassName="px-8 pt-3 pb-10"
     >
       <div className="flex flex-col gap-8">
-        <div className="flex items-center gap-4">
-          <p className="flex-1 text-[32px] font-bold tracking-[0.04em]">
-            {formatPresentationTime(startedAt, endedAt)}
+        {/* ボタンのない表示でも下の位置を変えないよう、行の高さはボタンと同じ 40px に固める */}
+        <div className="flex h-10 items-center gap-4">
+          <p className="flex-1 text-xl font-bold tracking-[0.04em]">
+            {formatPresentationTime(startedAt, timeOrigin, endedAt)}
           </p>
           {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
           {exportHtmlStatus === "failed" && (
