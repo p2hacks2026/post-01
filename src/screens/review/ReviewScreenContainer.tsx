@@ -1,5 +1,6 @@
-import type { ExclamationWords } from "@shared/exclamation";
-import { useEffect, useMemo, useState } from "react";
+import type { ExclamationList, ExclamationWords } from "@shared/exclamation";
+import type { PresenterPresentation } from "@shared/presentation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
@@ -8,79 +9,111 @@ import {
   type PresentationLookup,
   usePresentationLookup,
 } from "../presentation-switch/usePresentationLookup";
+import { loadPresenterPresentation } from "../presentation-switch/usePresenterPresentation";
 import { countByKind, groupBySlide } from "./review-exclamations";
 import { ReviewScreen, type ReviewScreenProps } from "./ReviewScreen";
 import { useHtmlExport } from "./useHtmlExport";
 
 const WORDS_SETTLED_MS = 30_000;
 
+type ReviewSource = {
+  presentation: PresenterPresentation & { startedAt: number; endedAt: number };
+  list: ExclamationList & { timeOrigin: number };
+};
+
 type ReviewData = Omit<ReviewScreenProps, "wordCloud" | "exportHtmlStatus" | "onExportHtml"> & {
   exclamationWords: ExclamationWords[];
 };
 
-// 発表者用 URL を開いたあとで終了した発表は、切り替える部分が持つ応答に終了の時刻がないので、ここで引き直す
-async function loadReview(presenterToken: string): Promise<ReviewData | null> {
-  const param = { presenterToken };
-  const [presentationRes, listRes] = await Promise.all([
-    client.api.presenter[":presenterToken"].$get({ param }),
-    client.api.presenter[":presenterToken"].exclamations.$get({ param }),
-  ]);
-  if (presentationRes.status === 404 || listRes.status === 404) return null;
-  if (presentationRes.status !== 200)
-    throw new Error(`GET presenter failed: ${presentationRes.status}`);
-  if (listRes.status !== 200) throw new Error(`GET exclamations failed: ${listRes.status}`);
-  const presentation = await presentationRes.json();
-  const { exclamations, exclamationWords, timeOrigin } = await listRes.json();
+async function loadExclamationList(presenterToken: string): Promise<ExclamationList | null> {
+  const res = await client.api.presenter[":presenterToken"].exclamations.$get({
+    param: { presenterToken },
+  });
+  if (res.status === 404) return null;
+  if (res.status !== 200) throw new Error(`GET exclamations failed: ${res.status}`);
+  return res.json();
+}
+
+function endedSource(presentation: PresenterPresentation, list: ExclamationList): ReviewSource {
   const { startedAt, endedAt } = presentation;
+  const { timeOrigin } = list;
   // 終了した発表ではどれも入っている
   if (startedAt === null || endedAt === null || timeOrigin === null) {
     throw new Error("Ended presentation has no times");
   }
+  return { presentation: { ...presentation, startedAt, endedAt }, list: { ...list, timeOrigin } };
+}
+
+// 開いたあとで終了した発表は、切り替える部分が引いた発表に終了の時刻がないので、引き直す
+async function loadReview(
+  presenterToken: string,
+  openedPresentation: PresenterPresentation | null,
+): Promise<ReviewSource | null> {
+  const [presentation, list] = await Promise.all([
+    openedPresentation ?? loadPresenterPresentation(presenterToken),
+    loadExclamationList(presenterToken),
+  ]);
+  if (presentation === null || list === null) return null;
+  return endedSource(presentation, list);
+}
+
+function toReviewData({ presentation, list }: ReviewSource): ReviewData {
   return {
     presentationName: presentation.presentationName,
     presenterName: presentation.presenterName,
-    startedAt,
-    endedAt,
-    slides: groupBySlide(presentation.slides, exclamations),
-    timeOrigin,
-    exclamationCounts: countByKind(exclamations),
-    exclamationWords,
+    startedAt: presentation.startedAt,
+    endedAt: presentation.endedAt,
+    slides: groupBySlide(presentation.slides, list.exclamations),
+    timeOrigin: list.timeOrigin,
+    exclamationCounts: countByKind(list.exclamations),
+    exclamationWords: list.exclamationWords,
   };
 }
 
-// 言葉が出そろう前に開いたときは、出そろったあとでもう1回取り直す
-function useSettledReview(presenterToken: string): PresentationLookup<ReviewData> {
-  const lookup = usePresentationLookup(presenterToken, loadReview);
-  const [settled, setSettled] = useState<ReviewData | null>(null);
+// 言葉が出そろう前に開いたときは、出そろったあとで「！」の一覧だけをもう1回取り直す
+function useSettledReview(
+  presenterToken: string,
+  openedPresentation: PresenterPresentation | null,
+): PresentationLookup<ReviewData> {
+  const load = useCallback(
+    (key: string) => loadReview(key, openedPresentation),
+    [openedPresentation],
+  );
+  const lookup = usePresentationLookup(presenterToken, load);
+  const [settled, setSettled] = useState<ReviewSource | null>(null);
   useEffect(() => {
     if (lookup.status !== "found") return;
-    const delay = lookup.presentation.endedAt + WORDS_SETTLED_MS - Date.now();
+    const { presentation } = lookup.presentation;
+    const delay = presentation.endedAt + WORDS_SETTLED_MS - Date.now();
     if (delay <= 0) return;
     let ignore = false;
     const timeout = window.setTimeout(() => {
-      loadReview(presenterToken).then(
-        (review) => {
-          if (!ignore && review !== null) setSettled(review);
-        },
-        () => {},
-      );
+      loadExclamationList(presenterToken)
+        .then((list) => {
+          if (!ignore && list !== null) setSettled(endedSource(presentation, list));
+        })
+        .catch(() => {});
     }, delay);
     return () => {
       ignore = true;
       window.clearTimeout(timeout);
     };
   }, [lookup, presenterToken]);
-  return useMemo(
-    () =>
-      settled === null || lookup.status !== "found"
-        ? lookup
-        : { status: "found", presentation: settled },
-    [lookup, settled],
-  );
+  return useMemo(() => {
+    if (lookup.status !== "found") return lookup;
+    return { status: "found", presentation: toReviewData(settled ?? lookup.presentation) };
+  }, [lookup, settled]);
 }
 
-export function ReviewScreenContainer({ presenterToken }: { presenterToken: string }) {
-  const lookup = useSettledReview(presenterToken);
+// openedPresentation は切り替える部分が開いたときに引いた発表で、そのあとで状態が変わったときは null
+export function ReviewScreenContainer({
+  presenterToken,
+  openedPresentation,
+}: {
+  presenterToken: string;
+  openedPresentation: PresenterPresentation | null;
+}) {
+  const lookup = useSettledReview(presenterToken, openedPresentation);
   const htmlExport = useHtmlExport();
   // 言葉はデータに持たず、表示する所で「！」から作る
   const words = useMemo(
