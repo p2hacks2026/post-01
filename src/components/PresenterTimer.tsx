@@ -1,6 +1,5 @@
-// 最小の幅は、開始前の文字と100分を超えた経過時間が縮まずに1行で収まる幅
 const frameClass =
-  "h-22 min-w-56 flex-1 rounded-xl border border-base-bg bg-dark-surface font-noto font-bold text-dark-text";
+  "h-22 min-w-0 flex-1 rounded-xl border border-base-bg bg-dark-surface font-noto font-bold text-dark-text";
 
 export type PresenterTimerProps = {
   // 開始前は null、計測中は「0:12」の形、状態が届く前は undefined で場所だけを空ける

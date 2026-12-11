@@ -72,6 +72,23 @@ const cloudWords = cloudWordsFrom([
   ["おもしろい", 1, "omoshiroi"],
 ]);
 
+// 幅 1280px で下の行が 240px より低いと、1語落ちる組
+const tightWords = cloudWordsFrom([
+  ["完成度高い", 5, "naruhodo"],
+  ["おじかわいい", 4, "wa"],
+  ["使ってみたい", 3, "atsui"],
+  ["なぜおじさん", 2, "kininaru"],
+  ["おじ変身", 1, "omoshiroi"],
+]);
+const tightCloud = <WordCloud words={tightWords} variant="presenterTool" />;
+
+async function expectAllTightWords(canvasElement: HTMLElement) {
+  const cloud = within(canvasElement).getByRole("region", { name: "みんなの注目！" });
+  await waitFor(() => expect(cloud.querySelectorAll("text")).toHaveLength(tightWords.length), {
+    timeout: 3000,
+  });
+}
+
 // 合成のイベントでは Chrome がフォーカスの移し方を見分けないので、:focus-visible を指定して移す
 function moveFocus(element: HTMLElement, by: "tab" | "mouse") {
   element.blur();
@@ -124,9 +141,8 @@ const meta = {
     viewport: {
       options: {
         smallestTarget: viewport(1280, 640),
+        tallerTarget: viewport(1280, 800),
         belowTarget: viewport(1279, 639),
-        smallWindow: viewport(1024, 600),
-        belowMinimumWidth: viewport(799, 640),
       },
     },
   },
@@ -411,23 +427,15 @@ export const SmallestTargetSize: Story = {
       presentationTime: "0:12",
       text: `2行になる長さのコメントでも、新しい2件が見える ${i}`,
     })),
-    wordCloud: (
-      <WordCloud
-        words={cloudWordsFrom([
-          ["発表の最初に見せてくれた動画がとてもよかった", 9, "wa"],
-          ["仕組みを詳しく知りたいのであとで教えてください", 5, "kininaru"],
-          ["完成度が高すぎて本当に驚いてしまいました最高です", 1, "naruhodo"],
-        ])}
-        variant="presenterTool"
-      />
-    ),
+    wordCloud: tightCloud,
   },
   play: async ({ canvas, canvasElement }) => {
     const page = canvasElement.ownerDocument.documentElement;
-    await expect(page.scrollHeight).toBe(640);
-    await expect(page.clientHeight).toBe(640);
+    await expect([page.clientWidth, page.clientHeight]).toEqual([1280, 640]);
+    await expect([page.scrollWidth, page.scrollHeight]).toEqual([1280, 640]);
     await loadFont();
     const start = canvas.getByRole("button", { name: "発表計測スタート" });
+    await expect(getComputedStyle(start).fontSize).toBe("26px");
     await expect(lineCount(start)).toBe(1);
     await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth);
     const recentCard = within(canvas.getByRole("region", { name: "みんなの新着！" }));
@@ -438,8 +446,16 @@ export const SmallestTargetSize: Story = {
       .filter((item) => item.getBoundingClientRect().bottom <= bottom);
     await expect(visible.length).toBeGreaterThanOrEqual(2);
     await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
-    const cloud = canvas.getByRole("region", { name: "みんなの注目！" });
-    await waitFor(() => expect(cloud.querySelectorAll("text").length).toBeGreaterThanOrEqual(3));
+    await expectAllTightWords(canvasElement);
+  },
+};
+
+export const TallerTargetSize: Story = {
+  globals: { viewport: { value: "tallerTarget" } },
+  args: { wordCloud: tightCloud },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.ownerDocument.documentElement.clientHeight).toBe(800);
+    await expectAllTightWords(canvasElement);
   },
 };
 
@@ -448,39 +464,13 @@ export const BelowTargetSize: Story = {
   args: { elapsedTime: "100:00" },
   play: async ({ canvas, canvasElement }) => {
     const page = canvasElement.ownerDocument.documentElement;
-    await expect(page.clientHeight).toBe(639);
-    await expect(page.scrollHeight).toBe(640);
+    await expect([page.clientWidth, page.clientHeight]).toEqual([1279, 639]);
+    await expect([page.scrollWidth, page.scrollHeight]).toEqual([1280, 640]);
     await loadFont();
     const timer = canvas.getByRole("timer");
     await expect(getComputedStyle(timer).fontSize).toBe("64px");
     await expect(timer.getBoundingClientRect().width).toBeLessThanOrEqual(
       timer.parentElement!.clientWidth,
     );
-  },
-};
-
-export const SmallWindow: Story = {
-  globals: { viewport: { value: "smallWindow" } },
-  args: { elapsedTime: null },
-  play: async ({ canvas, canvasElement }) => {
-    const page = canvasElement.ownerDocument.documentElement;
-    await expect(page.scrollHeight).toBe(640);
-    await expect(page.scrollWidth).toBe(page.clientWidth);
-    const end = canvas.getByRole("button", { name: "終了" });
-    await expect(end.getBoundingClientRect().height).toBe(40);
-    await loadFont();
-    const start = canvas.getByRole("button", { name: "発表計測スタート" });
-    await expect(getComputedStyle(start).fontSize).toBe("26px");
-    await expect(lineCount(start)).toBe(1);
-    await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth);
-  },
-};
-
-export const BelowMinimumWidth: Story = {
-  globals: { viewport: { value: "belowMinimumWidth" } },
-  play: async ({ canvasElement }) => {
-    const page = canvasElement.ownerDocument.documentElement;
-    await expect(page.clientWidth).toBe(799);
-    await expect(page.scrollWidth).toBe(800);
   },
 };
