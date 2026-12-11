@@ -73,6 +73,7 @@ const beforeImportArgs = {
   names: emptyNames,
   onNamesSave: fn(async () => true),
   importing: false,
+  thumbnailUrls: [],
   onFileSelect: fn(),
 };
 
@@ -81,6 +82,14 @@ export const BeforeImport: Story = { args: beforeImportArgs };
 export const Restorable: Story = { args: { ...beforeImportArgs, onRestore: fn() } };
 
 export const Importing: Story = { args: { ...beforeImportArgs, importing: true } };
+
+export const ImportingWithPages: Story = {
+  args: {
+    ...beforeImportArgs,
+    importing: true,
+    thumbnailUrls: mockSlides(3).map((slide) => slide.thumbnailUrl),
+  },
+};
 
 export const NotPdf: Story = { args: { ...beforeImportArgs, importError: "not-pdf" } };
 

@@ -15,6 +15,7 @@ export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
 type BeforeImportProps = {
   view: "before-import";
   importing: boolean;
+  thumbnailUrls: readonly string[];
   importError?: ImportError;
   onFileSelect: (file: File) => void;
   onRetryUpload?: () => void;
@@ -78,7 +79,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         headerSize="tall"
         initialSidebarWidth={280}
         header={header}
-        sidebar={null}
+        sidebar={<SlideList thumbnailUrls={props.thumbnailUrls} />}
         sidebarFooter={
           props.onRestore && (
             <SidebarFooter>

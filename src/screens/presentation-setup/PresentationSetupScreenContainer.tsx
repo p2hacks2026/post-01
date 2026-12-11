@@ -5,10 +5,11 @@ import { client } from "../../api";
 import { Notice, useNoticeMessage } from "../../components/Notice";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { joinUrl } from "../../features/presentation-links/join-url";
-import type { SlideUpload } from "./import-pdf";
+import type { SlidePage, SlideUpload } from "./import-pdf";
 import { readLastPresenterToken, saveLastPresenterToken } from "./last-presentation";
 import { IMPORT_ERROR_MESSAGES, type ImportError } from "./PdfDropZone";
 import { PresentationSetupScreen } from "./PresentationSetupScreen";
+import { replaceSlides } from "./replace-slides";
 import { ScriptAutosave } from "./script-autosave";
 import type { PresentationNames } from "./SettingsCard";
 
@@ -60,6 +61,35 @@ function useRestorablePresenterToken() {
   return restorable;
 }
 
+function revokeAll(urls: string[]) {
+  for (const url of urls.splice(0)) URL.revokeObjectURL(url);
+}
+
+// 描き終えたページを、サーバーに置く前から画面に出せる URL にして持つ
+function useRenderedSlides() {
+  const [slides, setSlides] = useState<{ thumbnailUrl: string; imageUrl: string }[]>([]);
+  const urls = useRef<string[]>([]);
+  useEffect(() => {
+    const created = urls.current;
+    return () => revokeAll(created);
+  }, []);
+  return {
+    slides,
+    add: (page: SlidePage) => {
+      const slide = {
+        thumbnailUrl: URL.createObjectURL(page.thumbnail),
+        imageUrl: URL.createObjectURL(page.image),
+      };
+      urls.current.push(slide.thumbnailUrl, slide.imageUrl);
+      setSlides((current) => [...current, slide]);
+    },
+    clear: () => {
+      revokeAll(urls.current);
+      setSlides([]);
+    },
+  };
+}
+
 function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
   const restorable = useRestorablePresenterToken();
   const [importing, setImporting] = useState(false);
@@ -70,23 +100,33 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
     presenterName: "",
   });
   const namesRef = useRef(names);
-  const request = useRef<AbortController | null>(null);
+  const rendered = useRenderedSlides();
+  // 画像の送信を再試行する間も描画を続けるので、中断は選んだファイルごとに持つ
+  const selection = useRef<AbortController | null>(null);
+  const running = useRef(false);
   const pending = useRef<SlideUpload | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => () => selection.current?.abort(), []);
 
   async function importPdf(file?: File) {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
+    if (running.current) return;
+    if (file) {
+      selection.current?.abort();
+      selection.current = new AbortController();
+      pending.current = null;
+      rendered.clear();
+    }
+    const controller = selection.current;
+    if (!controller) return;
+    running.current = true;
     setImporting(true);
     setError(undefined);
     try {
       // PDF.js はトップでファイルが選ばれたときにだけ読み込む。
       const { preparePresentation, uploadSlides } = await import("./import-pdf");
       if (file) {
-        pending.current = null;
-        const result = await preparePresentation(file, controller.signal);
+        const result = await preparePresentation(file, controller.signal, rendered.add);
         if (!result.ok) {
+          rendered.clear();
           setError(result.reason);
           return;
         }
@@ -97,6 +137,7 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
       controller.signal.throwIfAborted();
       if (!uploaded.ok) {
         pending.current = null;
+        rendered.clear();
         setError(uploaded.reason);
         return;
       }
@@ -107,9 +148,12 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
       }
       await onCreated(pending.current.presenterToken);
     } catch {
-      if (!controller.signal.aborted) setError(pending.current ? "upload-failed" : "failed");
+      if (!controller.signal.aborted) {
+        if (!pending.current) rendered.clear();
+        setError(pending.current ? "upload-failed" : "failed");
+      }
     } finally {
-      request.current = null;
+      running.current = false;
       if (!controller.signal.aborted) setImporting(false);
     }
   }
@@ -135,6 +179,7 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
         return true;
       }}
       importing={importing}
+      thumbnailUrls={rendered.slides.map((slide) => slide.thumbnailUrl)}
       importError={error}
       onFileSelect={importPdf}
       onRetryUpload={
@@ -150,6 +195,15 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
 function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: PreparedProps) {
   const openDisplay = () => onDisplayOpen(openDisplayWindow(presentation.joinCode));
   const [slides, setSlides] = useState(presentation.slides);
+  const replacement = useRenderedSlides();
+  // 台本は差し替え後も同じ番号のスライドに引き継がれるので、描き終えたページにも番号で付ける
+  const shownSlides =
+    replacement.slides.length > 0
+      ? replacement.slides.map((slide, index) => ({
+          ...slide,
+          script: slides[index]?.script ?? "",
+        }))
+      : slides;
   const [names, setNames] = useState<PresentationNames>({
     presentationName: presentation.presentationName,
     presenterName: presentation.presenterName,
@@ -206,18 +260,12 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     setReplacing(true);
     try {
       if (!(await saveScriptsBeforeReplace(controller.signal))) return;
-      const { prepareReplacement, uploadSlides } = await import("./import-pdf");
-      const prepared = await prepareReplacement(presenterToken, file, controller.signal);
-      const uploaded = prepared.ok
-        ? await uploadSlides(prepared.upload, controller.signal)
-        : prepared;
-      if (!uploaded.ok) {
-        setNotice(replaceErrorMessage(uploaded.reason));
-        return;
-      }
-      await reloadSlides(controller.signal);
-    } catch {
-      if (!controller.signal.aborted) setNotice(replaceErrorMessage("failed"));
+      await replaceSlides(presenterToken, file, controller.signal, {
+        addPage: replacement.add,
+        discardPages: replacement.clear,
+        notify: setNotice,
+        reload: () => reloadSlides(controller.signal),
+      });
     } finally {
       replaceRequest.current = null;
       if (!controller.signal.aborted) setReplacing(false);
@@ -260,7 +308,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
           if (saved) setNames(newNames);
           return saved;
         }}
-        slides={slides}
+        slides={shownSlides}
         joinUrl={joinUrl(presentation.joinCode)}
         onOpenDisplay={openDisplay}
         onCopyJoinLinkFailed={() => setNotice("参加リンクをコピーできませんでした")}
@@ -282,10 +330,4 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
       {notice !== null && <Notice>{notice}</Notice>}
     </>
   );
-}
-
-function replaceErrorMessage(reason: ImportError) {
-  return reason === "failed"
-    ? "PDFを差し替えられませんでした。もう一度お試しください"
-    : IMPORT_ERROR_MESSAGES[reason];
 }
