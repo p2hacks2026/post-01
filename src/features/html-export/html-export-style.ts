@@ -10,7 +10,7 @@ body {
   font-family: "LINE Seed JP", system-ui, sans-serif;
 }
 /* 一覧から移ったまとまりの上端を、いま見ているスライドを決める線（.page の上の余白）にそろえる */
-html { scroll-padding-top: 40px; }
+html { scroll-padding-top: 12px; }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
@@ -40,13 +40,14 @@ img { display: block; }
 .thumb-kinds { display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 12px); gap: 4px; width: 12px; height: 0; flex-shrink: 0; }
 .thumb-kinds > span { width: 12px; height: 12px; border-radius: 3px; }
 
-.page { padding: 40px 32px 96px; display: flex; flex-direction: column; gap: 32px; }
+.page { padding: 12px 32px 96px; display: flex; flex-direction: column; gap: 32px; }
 
 .header { display: flex; flex-direction: column; font-weight: 700; overflow-wrap: anywhere; }
 .print-title { display: none; }
 .presentation-name { font-size: 32px; }
 .presenter-name { font-size: 24px; color: #b6b6b6; }
-.presentation-time { font-size: 32px; letter-spacing: 0.04em; }
+/* 振り返り画面の上の行と同じく、高さ 40px の行の縦の中央に置く */
+.presentation-time { font-size: 20px; line-height: 40px; letter-spacing: 0.04em; }
 
 .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .box { min-height: 320px; border: 1px solid #404040; border-radius: 12px; background: #2c2c2c; }
@@ -65,7 +66,7 @@ img { display: block; }
 
 .slide { display: flex; align-items: flex-start; gap: 32px; }
 /* 最後のまとまりも、上端をいま見ているスライドを決める線まで動かせるようにする */
-.slide:last-of-type { min-height: calc(100vh - 40px - 96px); }
+.slide:last-of-type { min-height: calc(100vh - 12px - 96px); }
 /* 一覧がスライドより長いときに、一覧を読み進めてもスライドと吹き出しが画面に残るようにする */
 .slide-frame { position: sticky; top: 16px; flex: 1; min-width: 0; border: 1px solid #777777; }
 .slide-canvas { position: relative; }

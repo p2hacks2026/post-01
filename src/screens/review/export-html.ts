@@ -12,6 +12,7 @@ import { downloadHtml } from "../../features/html-export/download";
 import { embedFonts } from "../../features/html-export/embed-fonts";
 import { htmlFileName } from "../../features/html-export/file-name";
 import { slideImageToDataUrl } from "../../features/html-export/slide-image";
+import { formatPresentationTime } from "./presentation-time";
 import type { ReviewContent } from "./ReviewScreen";
 
 export type HtmlExportSource = Pick<
@@ -47,8 +48,7 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
     title: source.presentationName,
     presentationName: source.presentationName,
     presenterName: source.presenterName,
-    startedAt: source.startedAt,
-    endedAt: source.endedAt,
+    presentationTime: formatPresentationTime(source.startedAt, source.timeOrigin, source.endedAt),
     slides,
     words: words.map(({ label, fontSize, color }) => ({ label, fontSize, color })),
     kindIconDataUrls: EXCLAMATION_KIND_ICON_DATA_URLS,

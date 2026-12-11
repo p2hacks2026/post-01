@@ -1,28 +1,42 @@
+import { useEffect, useRef } from "react";
 import { SlideNumber } from "../../components/SlideNumber";
 import type { ReviewSlide } from "./ReviewScreen";
 import { KINDS_IN_DISPLAY_ORDER } from "./kinds";
 
 export function ReviewSlideList({
   slides,
+  currentIndex,
   onSelect,
 }: {
   slides: readonly ReviewSlide[];
+  // 右で画面の上に止まっているスライド。まだどのまとまりも上に来ていなければ null
+  currentIndex: number | null;
   onSelect: (index: number) => void;
 }) {
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // 印の付いた1枚が一覧の外に出たときだけ、見える位置まで一覧を動かす
+  useEffect(() => {
+    if (currentIndex === null) return;
+    listRef.current?.children[currentIndex]?.scrollIntoView({ block: "nearest" });
+  }, [currentIndex]);
+
   return (
-    <ol className="@container flex flex-col gap-4 py-7 pr-6 pl-4">
+    <ol ref={listRef} className="@container flex flex-col gap-4 py-7 pr-6 pl-4">
       {slides.map((slide, index) => {
         const count = slide.exclamations.length;
         const kinds = KINDS_IN_DISPLAY_ORDER.filter((kind) =>
           slide.exclamations.some((exclamation) => exclamation.kind === kind.id),
         );
+        const current = index === currentIndex;
         return (
           <li key={slide.thumbnailUrl} className="flex items-start gap-2">
-            <SlideNumber number={index + 1} selected={false} />
+            <SlideNumber number={index + 1} selected={current} />
             <div className="relative min-w-0 flex-1">
               <button
                 type="button"
                 aria-label={`スライド ${index + 1}、「！」${count} 件`}
+                aria-current={current}
                 className="block w-full overflow-hidden rounded-[5px]"
                 onClick={() => onSelect(index)}
               >
@@ -33,6 +47,13 @@ export function ReviewSlideList({
                   className="aspect-video w-full bg-neutral-200 object-contain"
                 />
               </button>
+              {/* 枠は画像の内側に重ね、画像の寸法とバッジの位置を変えない */}
+              {current && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 rounded-[5px] ring-2 ring-primary ring-inset"
+                />
+              )}
               {count > 0 && (
                 <span
                   aria-hidden
