@@ -281,7 +281,7 @@ function LiveWordCloud({
       <Frame variant={variant}>
         <WordCloud words={words} variant={variant} />
       </Frame>
-      <p className="text-sm">
+      <p className="text-sm text-dark-text">
         届いた「！」{exclamations.length}件、言葉{words.length}語
         <button
           type="button"

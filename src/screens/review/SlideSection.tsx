@@ -6,10 +6,11 @@ import { kindOf } from "./kinds";
 
 const SHADOW = "drop-shadow-[0_4px_2px_rgb(0_0_0/0.25)]";
 
-function Marker({ exclamation }: { exclamation: Exclamation }) {
+// 吹き出しを出している間は、ほかの「○」を薄くして吹き出しを目立たせる
+function Marker({ exclamation, dimmed }: { exclamation: Exclamation; dimmed: boolean }) {
   return (
     <span
-      className={`absolute size-4 -translate-1/2 rounded-full ${SHADOW}`}
+      className={`absolute size-4 -translate-1/2 rounded-full ${SHADOW} ${dimmed ? "opacity-30" : ""}`}
       style={{
         left: `${exclamation.position.x * 100}%`,
         top: `${exclamation.position.y * 100}%`,
@@ -99,7 +100,7 @@ export function SlideSection({
           exclamation.id === selectedId ? (
             <Callout key={exclamation.id} exclamation={exclamation} />
           ) : (
-            <Marker key={exclamation.id} exclamation={exclamation} />
+            <Marker key={exclamation.id} exclamation={exclamation} dimmed={selectedId !== null} />
           ),
         )}
       </div>
@@ -111,7 +112,8 @@ export function SlideSection({
               <button
                 type="button"
                 aria-pressed={exclamation.id === selectedId}
-                className="flex w-full items-center gap-3 text-left"
+                // 押した行の背景は HTML 出力の行と同じにする。余白は負のマージンで打ち消して、行の位置を変えない
+                className="-m-1 flex w-[calc(100%+8px)] items-center gap-3 rounded-lg p-1 text-left aria-pressed:bg-dark-border"
                 onClick={() => onSelectExclamation(exclamation.id)}
               >
                 <img

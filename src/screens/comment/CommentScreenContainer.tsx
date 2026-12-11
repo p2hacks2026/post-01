@@ -2,6 +2,7 @@ import type { Exclamation, ExclamationList, NewExclamation } from "@shared/excla
 import type { AudiencePresentation } from "@shared/presentation";
 import { useEffect, useState } from "react";
 import { client } from "../../api";
+import { slideNumberAfter } from "../../features/display-window/slide-keys";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import type { SharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -116,8 +117,9 @@ function LoadedReadOnlyComment({ joinCode }: { joinCode: string }) {
         slideNumber < lastSlideNumber ? (presentation.slides[slideNumber]?.imageUrl ?? null) : null
       }
       exclamations={exclamationsOnSlide(exclamations, slideNumber)}
-      onPreviousSlide={() => setSlideNumber((current) => Math.max(1, current - 1))}
-      onNextSlide={() => setSlideNumber((current) => Math.min(lastSlideNumber, current + 1))}
+      onSwitchSlide={(step) =>
+        setSlideNumber((current) => slideNumberAfter(step, current, lastSlideNumber) ?? current)
+      }
     />
   );
 }
