@@ -139,8 +139,11 @@ export const LastSlide: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByText("最後のスライドです")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "次のスライド" })).toBeDisabled();
-    canvas.getByRole("button", { name: "終了" }).focus();
-    await userEvent.keyboard("{ArrowRight}{ArrowDown}[Space]{Enter}{PageDown}{End}");
+    const end = canvas.getByRole("button", { name: "終了" });
+    end.focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}[Space]{PageDown}{End}");
+    end.blur();
+    await userEvent.keyboard("{Enter}");
     await userEvent.click(canvas.getByRole("button", { name: "次のスライドへ進む" }));
     await expect(args.onSwitchSlide).toHaveBeenCalledTimes(7);
     await expect(
@@ -246,7 +249,7 @@ export const JoinLinkCopyFailed: Story = {
   },
 };
 
-// キーでスライドを切り替えても、フォーカス中のボタンや背後の画面を操作しないことを確かめる。
+// Enter のほかのキーはフォーカスのあるボタンを押さず、Enter はボタンを押してスライドを切り替えないことを確かめる
 export const SlideNavigation: Story = {
   args: { currentSlide: 1, exclamations: [], elapsedTime: null },
   play: async ({ canvas, canvasElement, userEvent, args }) => {
@@ -261,9 +264,10 @@ export const SlideNavigation: Story = {
     await shows(1);
     await userEvent.keyboard("[Space]");
     await shows(2);
+    await expect(args.onStartTimer).not.toHaveBeenCalled();
+    start.blur();
     await userEvent.keyboard("{Enter}");
     await shows(3);
-    await expect(args.onStartTimer).not.toHaveBeenCalled();
     await userEvent.keyboard("{ArrowRight}");
     await shows(4);
     await userEvent.keyboard("{ArrowDown}");
@@ -286,30 +290,39 @@ export const SlideNavigation: Story = {
     await shows(3);
     await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
     await shows(2);
-    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(17);
+    canvas.getByRole("button", { name: "次のスライド" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await shows(3);
+    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
     await expect(args.onStartTimer).not.toHaveBeenCalled();
 
-    await userEvent.click(start);
+    start.focus();
+    await userEvent.keyboard("{Enter}");
     await expect(args.onStartTimer).toHaveBeenCalledOnce();
     await expect(await canvas.findByRole("timer")).toHaveTextContent("0:00");
     const body = within(canvasElement.ownerDocument.body);
     const menu = canvas.getByRole("button", { name: "発表メニュー" });
-    await userEvent.click(menu);
+    menu.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(await body.findByRole("menu")).toBeVisible();
     await userEvent.keyboard("{ArrowDown}{ArrowRight}{End}{Escape}");
     await expect(body.queryByRole("menu")).not.toBeInTheDocument();
-    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(17);
+    await shows(3);
+    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
     await userEvent.click(menu);
     await userEvent.click(await body.findByRole("menuitem", { name: "発表をやり直す" }));
     await expect(args.onResetTimer).toHaveBeenCalledOnce();
     await expect(await canvas.findByRole("button", { name: "発表計測スタート" })).toBeVisible();
 
     const end = canvas.getByRole("button", { name: "終了" });
-    await userEvent.click(end);
+    end.focus();
+    await userEvent.keyboard("{Enter}");
     (await body.findByRole("button", { name: "キャンセル" })).focus();
     await userEvent.keyboard("{Enter}");
     await expect(body.queryByRole("alertdialog")).not.toBeInTheDocument();
     await expect(args.onEnd).not.toHaveBeenCalled();
-    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(17);
+    await shows(3);
+    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
     await userEvent.click(end);
     await userEvent.click(await body.findByRole("button", { name: "発表を終了" }));
     await expect(args.onEnd).toHaveBeenCalledOnce();

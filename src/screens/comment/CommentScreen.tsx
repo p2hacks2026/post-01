@@ -49,7 +49,7 @@ type ReadOnlyCommentProps = {
   nextSlideImageUrl: string | null;
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: Exclamation[];
-  onSwitchSlide: (direction: SlideDirection) => void;
+  onSwitchSlide: (step: SlideDirection) => void;
 };
 
 // 発表中は「！」を置く表示、発表が終了したあとは見返すだけの閲覧専用の表示にする

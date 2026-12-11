@@ -15,25 +15,44 @@ const DIRECTION_KEYS = {
   PageUp: "previous",
 } as const;
 
+type ScreenKeys = {
+  steps: Readonly<Record<string, SlideStep>>;
+  // ボタンにフォーカスがあるときはそのボタンを押させ、スライドを切り替えないキー
+  buttonKeys: readonly string[];
+};
+
 const SLIDE_KEYS = {
-  presenterTool: { ...DIRECTION_KEYS, Home: "first", End: "last" },
-  projection: DIRECTION_KEYS,
-  comment: { ArrowRight: "next", " ": "next", ArrowLeft: "previous" },
-} as const satisfies Record<string, Record<string, SlideStep>>;
+  presenterTool: {
+    steps: { ...DIRECTION_KEYS, Home: "first", End: "last" },
+    buttonKeys: ["Enter"],
+  },
+  projection: { steps: DIRECTION_KEYS, buttonKeys: [] },
+  comment: { steps: { ArrowRight: "next", " ": "next", ArrowLeft: "previous" }, buttonKeys: [] },
+} as const satisfies Record<string, ScreenKeys>;
 
 export type SlideKeys = keyof typeof SLIDE_KEYS;
-export type SlideStepIn<K extends SlideKeys> = (typeof SLIDE_KEYS)[K][keyof (typeof SLIDE_KEYS)[K]];
+type StepsOf<K extends SlideKeys> = (typeof SLIDE_KEYS)[K]["steps"];
+export type SlideStepIn<K extends SlideKeys> = StepsOf<K>[keyof StepsOf<K>];
+
+function isOnButton(target: EventTarget | null) {
+  return target instanceof Element && target.closest("button") !== null;
+}
 
 // keys の画面でスライドを切り替えるキーなら切り替え方を返し、それ以外のキーと修飾キー付きのキーは null を返す
 export function slideStepOf<K extends SlideKeys>(
-  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing">,
+  event: Pick<
+    KeyboardEvent,
+    "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing" | "target"
+  >,
   keys: K,
 ): SlideStepIn<K> | null {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) {
     return null;
   }
-  const table: Readonly<Record<string, SlideStep>> = SLIDE_KEYS[keys];
-  return Object.hasOwn(table, event.key) ? (table[event.key] as SlideStepIn<K>) : null;
+  const { steps, buttonKeys }: ScreenKeys = SLIDE_KEYS[keys];
+  if (!Object.hasOwn(steps, event.key)) return null;
+  if (buttonKeys.includes(event.key) && isOnButton(event.target)) return null;
+  return steps[event.key] as SlideStepIn<K>;
 }
 
 // 切り替え先のスライドの番号を返し、最初と最後より先と、今のスライドのままのときは null を返す

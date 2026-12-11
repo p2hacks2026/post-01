@@ -1,5 +1,20 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { slideNumberAfter, slideStepOf } from "./slide-keys";
+
+// Workers で動くテストには DOM がないので、ボタンの中かどうかだけを答える Element で代える
+class FakeElement extends EventTarget {
+  constructor(private readonly inButton: boolean) {
+    super();
+  }
+  closest() {
+    return this.inButton ? this : null;
+  }
+}
+
+beforeEach(() => {
+  vi.stubGlobal("Element", FakeElement);
+  return () => vi.unstubAllGlobals();
+});
 
 const plain = {
   altKey: false,
@@ -7,7 +22,9 @@ const plain = {
   metaKey: false,
   shiftKey: false,
   isComposing: false,
+  target: new FakeElement(false),
 };
+const onButton = new FakeElement(true);
 
 const NEXT_KEYS = ["ArrowRight", "ArrowDown", " ", "Enter", "PageDown"];
 const PREVIOUS_KEYS = ["ArrowLeft", "ArrowUp", "PageUp"];
@@ -37,6 +54,18 @@ test("コメント画面は ← で前、→ と Space で次になり、ほか�
   for (const key of ["Enter", "ArrowDown", "PageDown", "ArrowUp", "PageUp", "Home", "End"]) {
     expect(slideStepOf({ ...plain, key }, "comment")).toBeNull();
   }
+});
+
+test("発表者ツール画面の Enter は、ボタンにフォーカスがあるときだけ切り替えにならない", () => {
+  expect(slideStepOf({ ...plain, key: "Enter", target: onButton }, "presenterTool")).toBeNull();
+  expect(slideStepOf({ ...plain, key: "Enter" }, "presenterTool")).toBe("next");
+  for (const key of [" ", "ArrowRight", "PageDown", "Home"]) {
+    expect(slideStepOf({ ...plain, key, target: onButton }, "presenterTool")).not.toBeNull();
+  }
+});
+
+test("発表画面に映る画面の Enter は、ボタンにフォーカスがあっても次への向きになる", () => {
+  expect(slideStepOf({ ...plain, key: "Enter", target: onButton }, "projection")).toBe("next");
 });
 
 test("ほかのキーは切り替えにならない", () => {

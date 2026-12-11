@@ -152,10 +152,8 @@ function LoadedReadOnlyComment({
         slideNumber < lastSlideNumber ? (presentation.slides[slideNumber]?.imageUrl ?? null) : null
       }
       exclamations={exclamationsOnSlide(exclamations, slideNumber)}
-      onSwitchSlide={(direction) =>
-        setSlideNumber(
-          (current) => slideNumberAfter(direction, current, lastSlideNumber) ?? current,
-        )
+      onSwitchSlide={(step) =>
+        setSlideNumber((current) => slideNumberAfter(step, current, lastSlideNumber) ?? current)
       }
     />
   );
