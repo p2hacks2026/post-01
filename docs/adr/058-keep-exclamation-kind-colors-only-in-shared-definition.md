@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[111-keep-exclamation-kind-colors-and-comment-text-colors-only-in-shared-definition.md](111-keep-exclamation-kind-colors-and-comment-text-colors-only-in-shared-definition.md) を参照）
 
 ## 背景
 

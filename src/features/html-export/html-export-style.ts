@@ -57,13 +57,15 @@ img { display: block; }
 .callout-dot { width: 16px; height: 16px; border-radius: 50%; }
 .callout-text { display: flex; align-items: center; min-height: 60px; max-width: 320px; padding: 12px 16px 12px 24px; border-radius: 5px; background: #2c2c2c; font-size: 16px; overflow-wrap: anywhere; }
 
-.rows { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; width: 424px; min-height: 60px; padding: 16px 56px; border: 1px solid #3e3d45; border-radius: 12px; background: #2c2c2c; }
-.row { display: flex; align-items: center; gap: 12px; width: calc(100% + 8px); padding: 4px; margin: -4px; border-radius: 8px; }
+.rows { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; width: 424px; padding: 16px 56px; border: 1px solid #3e3d45; border-radius: 12px; background: #2c2c2c; }
+/* 出す「！」がないスライドは、枠を出さず幅だけ空けて、スライドの画像の大きさをほかのまとまりとそろえる */
+.rows-space { flex-shrink: 0; width: 424px; }
+.row { display: flex; align-items: flex-start; gap: 12px; width: calc(100% + 8px); padding: 4px; margin: -4px; border-radius: 8px; }
 .row[aria-pressed="true"] { background: #404040; }
 .row-icon { width: 36px; height: 36px; }
 .row-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .row-meta { display: flex; align-items: baseline; gap: 6px; }
 .row-name { font-size: 11px; letter-spacing: 0.05em; }
 .row-time { font-size: 8px; letter-spacing: 0.05em; }
-.row-body { font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: 0.1em; overflow-wrap: anywhere; }
+.row-body { font-size: 18px; font-weight: 700; line-height: 1.5; letter-spacing: 0.1em; overflow-wrap: anywhere; }
 `;

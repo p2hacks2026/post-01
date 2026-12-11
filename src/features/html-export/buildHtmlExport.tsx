@@ -173,6 +173,9 @@ function SlideMarkers({ exclamations }: { exclamations: readonly HtmlExportExcla
 // 一覧には文章のある「！」だけを出す。文章のない「！」は「○」と個数にだけ出る
 function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportExclamation[] }) {
   const withText = exclamations.filter((exclamation) => exclamation.text !== null);
+  if (withText.length === 0) {
+    return <div className="rows-space" />;
+  }
   return (
     <ol className="rows">
       {withText.map((exclamation) => {
@@ -187,7 +190,7 @@ function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportEx
             >
               <KindIcon kind={kind} className="row-icon" />
               <span className="row-text">
-                <span className="row-meta" style={{ color: kind.color }}>
+                <span className="row-meta" style={{ color: kind.commentTextColor }}>
                   <span className="row-name">{exclamation.username ?? ANONYMOUS_NAME}</span>
                   <span className="row-time">{exclamation.time}</span>
                 </span>
