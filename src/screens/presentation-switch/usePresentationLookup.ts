@@ -16,8 +16,14 @@ type Loaded<T> = { key: string; lookup: PresentationLookup<T>; reloadFailed: boo
 export function usePresentationLookup<T>(
   key: string,
   load: (key: string) => Promise<T | null>,
+  // 渡すと、引き終えるまでこの発表を返す
+  initial?: T,
 ): PresentationLookup<T> & { reload: () => void; reloadFailed: boolean } {
-  const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
+  const [loaded, setLoaded] = useState<Loaded<T> | null>(() =>
+    initial === undefined
+      ? null
+      : { key, lookup: { status: "found", presentation: initial }, reloadFailed: false },
+  );
   const [reloadCount, setReloadCount] = useState(0);
   const reload = useCallback(() => setReloadCount((count) => count + 1), []);
 
@@ -45,8 +51,9 @@ export function usePresentationLookup<T>(
   }, [key, load, reloadCount]);
 
   // 呼び出し元が依存に使えるよう、値が変わらない間は同じオブジェクトを返す
-  const lookup = loaded?.lookup ?? null;
-  const reloadFailed = loaded?.reloadFailed ?? false;
+  const current = loaded?.key === key ? loaded : null;
+  const lookup = current?.lookup ?? null;
+  const reloadFailed = current?.reloadFailed ?? false;
   return useMemo(
     () => ({ ...(lookup ?? { status: "loading" as const }), reload, reloadFailed }),
     [lookup, reload, reloadFailed],

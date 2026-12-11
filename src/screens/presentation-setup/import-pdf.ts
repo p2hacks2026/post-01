@@ -1,3 +1,4 @@
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { client } from "../../api";
 import { loadPdf } from "../../features/pdf/loadPdf";
 import {
@@ -7,19 +8,72 @@ import {
 } from "../../features/pdf/renderPageImage";
 import type { ImportError } from "./PdfDropZone";
 
-export type SlideUpload = {
-  presenterToken: string;
-  filename: string;
-  pages: { thumbnail: File; image: File }[];
-  nextPageIndex: number;
+const UPLOAD_CONCURRENCY = 6;
+
+export type SlidePage = { thumbnail: File; image: File };
+
+type Rendering = {
+  renderedCount: number;
+  pageCount: number;
+  // 画像は描き終えると届き、描けないと null になる
+  unsent: Map<number, Promise<SlidePage | null>>;
 };
 
-type SlidePages = SlideUpload["pages"];
+export type SlideUpload = { presenterToken: string; filename: string; rendering: Rendering };
 
-async function renderSlidePages(
+async function renderSlidePage(
+  pdf: PDFDocumentProxy,
+  pageNumber: number,
+  signal: AbortSignal,
+): Promise<SlidePage> {
+  signal.throwIfAborted();
+  const thumbnail = await renderPageImage(pdf, pageNumber, THUMBNAIL_LONG_SIDE);
+  signal.throwIfAborted();
+  const image = await renderPageImage(pdf, pageNumber, DISPLAY_LONG_SIDE);
+  signal.throwIfAborted();
+  return {
+    thumbnail: new File([thumbnail], "thumbnail.webp", { type: thumbnail.type }),
+    image: new File([image], "image.webp", { type: image.type }),
+  };
+}
+
+function renderSlidePages(
+  pdf: PDFDocumentProxy,
+  rendering: Rendering,
+  signal: AbortSignal,
+  onPage: (page: SlidePage) => void,
+) {
+  let previous: Promise<unknown> = Promise.resolve();
+  for (let pageNumber = rendering.renderedCount + 1; pageNumber <= pdf.numPages; pageNumber++) {
+    // 前のページに続けて描くので、描けないページより後も null になる
+    const page = previous.then(async () => {
+      const drawn = await renderSlidePage(pdf, pageNumber, signal);
+      signal.throwIfAborted();
+      rendering.renderedCount = pageNumber;
+      onPage(drawn);
+      return drawn;
+    });
+    rendering.unsent.set(
+      pageNumber,
+      page.catch(() => null),
+    );
+    previous = page;
+  }
+  void previous.catch(() => null).then(() => pdf.loadingTask.destroy());
+}
+
+type PrepareResult = { ok: true; upload: SlideUpload } | { ok: false; reason: ImportError };
+
+// send は PDF を送るルートを呼び、成功したら発表者用トークンを返す。PDF の扱えなさは 413 と 415 で受け取る
+async function prepareSlides(
   file: File,
   signal: AbortSignal,
-): Promise<{ ok: true; pages: SlidePages } | { ok: false; reason: ImportError }> {
+  onPage: (page: SlidePage) => void,
+  send: (
+    query: { filename: string; pageCount: string },
+    init: RequestInit,
+  ) => Promise<{ status: number; presenterToken?: string }>,
+): Promise<PrepareResult> {
   const loaded = await loadPdf(file);
   if (!loaded.ok) {
     switch (loaded.reason) {
@@ -32,61 +86,54 @@ async function renderSlidePages(
     }
   }
 
-  // 途中のページが描けない PDF は、サーバーに送らない。
-  const pages: SlidePages = [];
-  const { pdf } = loaded;
+  const query = { filename: file.name, pageCount: String(loaded.pdf.numPages) };
+  const notAccepted = new AbortController();
+  const rendering: Rendering = {
+    renderedCount: 0,
+    pageCount: loaded.pdf.numPages,
+    unsent: new Map(),
+  };
+  renderSlidePages(loaded.pdf, rendering, AbortSignal.any([signal, notAccepted.signal]), onPage);
+  let sent: Awaited<ReturnType<typeof send>> | undefined;
   try {
-    for (let page = 1; page <= pdf.numPages; page++) {
-      signal.throwIfAborted();
-      const thumbnail = await renderPageImage(pdf, page, THUMBNAIL_LONG_SIDE);
-      const image = await renderPageImage(pdf, page, DISPLAY_LONG_SIDE);
-      if (thumbnail.type !== "image/webp" || image.type !== "image/webp") {
-        return { ok: false, reason: "unsupported-browser" };
-      }
-      pages.push({
-        thumbnail: new File([thumbnail], "thumbnail.webp", { type: thumbnail.type }),
-        image: new File([image], "image.webp", { type: image.type }),
-      });
-    }
+    sent = await send(query, { body: file, signal });
   } finally {
-    await pdf.loadingTask.destroy();
+    if (sent?.presenterToken === undefined) notAccepted.abort();
   }
-  return { ok: true, pages };
-}
-
-type PrepareResult = { ok: true; upload: SlideUpload } | { ok: false; reason: ImportError };
-
-// send は PDF を送るルートを呼び、成功したら発表者用トークンを返す。PDF の扱えなさは 413 と 415 で受け取る
-async function prepareSlides(
-  file: File,
-  signal: AbortSignal,
-  send: (
-    query: { filename: string; pageCount: string },
-    init: RequestInit,
-  ) => Promise<{ status: number; presenterToken?: string }>,
-): Promise<PrepareResult> {
-  const rendered = await renderSlidePages(file, signal);
-  if (!rendered.ok) return rendered;
-  const { pages } = rendered;
-  const sent = await send(
-    { filename: file.name, pageCount: String(pages.length) },
-    { body: file, signal },
-  );
   if (sent.status === 413) return { ok: false, reason: "too-large" };
   if (sent.status === 415) return { ok: false, reason: "not-pdf" };
   if (sent.presenterToken === undefined) return { ok: false, reason: "failed" };
   return {
     ok: true,
-    upload: { presenterToken: sent.presenterToken, filename: file.name, pages, nextPageIndex: 0 },
+    upload: { presenterToken: sent.presenterToken, filename: file.name, rendering },
   };
 }
 
-export function preparePresentation(file: File, signal: AbortSignal): Promise<PrepareResult> {
-  return prepareSlides(file, signal, async (query, init) => {
+export function preparePresentation(
+  file: File,
+  signal: AbortSignal,
+  onPage: (page: SlidePage) => void,
+): Promise<PrepareResult> {
+  return prepareSlides(file, signal, onPage, async (query, init) => {
     const created = await client.api.presentations.$post({ query }, { init });
     if (created.status !== 201) return { status: created.status };
     return { status: created.status, presenterToken: (await created.json()).presenterToken };
   });
+}
+
+// PDF は送り直さず、前の取り込みで送れていないページだけを残す
+export async function prepareRetry(
+  upload: SlideUpload,
+  file: File,
+  signal: AbortSignal,
+  onPage: (page: SlidePage) => void,
+): Promise<PrepareResult> {
+  if (upload.rendering.renderedCount < upload.rendering.pageCount) {
+    const loaded = await loadPdf(file);
+    if (!loaded.ok) return { ok: false, reason: "failed" };
+    renderSlidePages(loaded.pdf, upload.rendering, signal, onPage);
+  }
+  return { ok: true, upload };
 }
 
 // 画像を送って完了するまでは、発表を引くと差し替える前のスライドが返る
@@ -94,8 +141,9 @@ export function prepareReplacement(
   presenterToken: string,
   file: File,
   signal: AbortSignal,
+  onPage: (page: SlidePage) => void,
 ): Promise<PrepareResult> {
-  return prepareSlides(file, signal, async (query, init) => {
+  return prepareSlides(file, signal, onPage, async (query, init) => {
     const replaced = await client.api.presenter[":presenterToken"].pdf.$put(
       { param: { presenterToken }, query },
       { init },
@@ -112,20 +160,34 @@ export async function uploadSlides(
 ): Promise<{ ok: true } | { ok: false; reason: ImportError }> {
   const presenter = client.api.presenter[":presenterToken"];
   const slides = presenter.slides[":slideNumber"];
-  for (const form of upload.pages.slice(upload.nextPageIndex)) {
-    const response = await slides.images.$put(
-      {
-        param: {
-          presenterToken: upload.presenterToken,
-          slideNumber: String(upload.nextPageIndex + 1),
+  const failed = new AbortController();
+  const sending = AbortSignal.any([signal, failed.signal]);
+  // 1つの反復子を分け合い、手の空いたものが次のページを送る
+  const queue = upload.rendering.unsent.entries();
+  const sendFromQueue = async () => {
+    for (const [slideNumber, rendering] of queue) {
+      const form = await rendering;
+      sending.throwIfAborted();
+      if (!form) return false;
+      const response = await slides.images.$put(
+        {
+          param: { presenterToken: upload.presenterToken, slideNumber: String(slideNumber) },
+          form,
         },
-        form,
-      },
-      { init: { signal } },
-    );
-    if (response.status !== 204) throw new Error("Slide upload failed");
-    upload.nextPageIndex++;
-  }
+        { init: { signal: sending } },
+      );
+      if (response.status !== 204) throw new Error("Slide upload failed");
+      upload.rendering.unsent.delete(slideNumber);
+    }
+    return true;
+  };
+  const rendered = await Promise.all(
+    Array.from({ length: UPLOAD_CONCURRENCY }, sendFromQueue),
+  ).catch((error: unknown) => {
+    failed.abort();
+    throw error;
+  });
+  if (rendered.includes(false)) return { ok: false, reason: "failed" };
 
   // 完了は何度送っても同じ結果になるので、通信の失敗は再試行に回す。
   // 409 は R2 に画像がそろっていないこと、404 は発表を引けないことを表し、再試行しても変わらない。

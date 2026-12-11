@@ -1,20 +1,23 @@
 import { IconArrowBack, IconExternalLink } from "@tabler/icons-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode, Ref } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import type { PdfFileRejection } from "../../features/pdf/validatePdfFile";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { PdfReplaceButton } from "./PdfReplaceButton";
+import { shownSlideIndex } from "./preload-slides";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
 import { setupButtonClass } from "./setup-button";
 import { SlideList } from "./SlideList";
 import { StartButton } from "./StartButton";
 
-export type Slide = { thumbnailUrl: string; imageUrl: string; script: string };
+export type RenderedSlide = { thumbnailUrl: string; imageUrl: string };
+export type Slide = RenderedSlide & { script: string };
 
 type BeforeImportProps = {
   view: "before-import";
   importing: boolean;
+  pages: readonly RenderedSlide[];
   importError?: ImportError;
   onFileSelect: (file: File) => void;
   onRetryUpload?: () => void;
@@ -45,15 +48,42 @@ type PreparedProps = {
 export type PresentationSetupScreenProps = {
   names: PresentationNames;
   onNamesSave: (names: PresentationNames) => Promise<boolean>;
+  selectedIndex: number;
+  onSelect: (index: number) => void;
+  sidebarRef: Ref<HTMLDivElement>;
 } & (BeforeImportProps | PreparedProps);
 
 function SidebarFooter({ children }: { children: ReactNode }) {
   return <div className="border-t border-dark-border px-6 py-4">{children}</div>;
 }
 
-export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
-  const [chosenIndex, setSelectedIndex] = useState(0);
+function SlideStage({
+  imageUrl,
+  slideNumber,
+  children,
+}: {
+  imageUrl: string | undefined;
+  slideNumber: number;
+  children: ReactNode;
+}) {
+  return (
+    // justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない
+    <div className="m-auto flex w-full max-w-255 flex-col gap-8">
+      <div className="aspect-video border border-dark-border">
+        {imageUrl && (
+          <img
+            src={imageUrl}
+            alt={`スライド ${slideNumber}`}
+            className="size-full object-contain"
+          />
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
 
+export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const header = (
     // 下の線の 2px を上にも空け、線を含めた帯の上下中央にそろえる
     <div className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 pt-0.5">
@@ -75,13 +105,30 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   );
 
   if (props.view === "before-import") {
+    const page = props.pages[props.selectedIndex];
+    const controls = (
+      <PdfDropZone
+        variant={page ? "below-slide" : "drop-area"}
+        importing={props.importing}
+        importError={props.importError}
+        onFileSelect={props.onFileSelect}
+        onRetryUpload={props.onRetryUpload}
+      />
+    );
     return (
       <SidebarLayout
         tone="dark"
         headerSize="tall"
         initialSidebarWidth={280}
         header={header}
-        sidebar={null}
+        sidebar={
+          <SlideList
+            thumbnailUrls={props.pages.map((slide) => slide.thumbnailUrl)}
+            selectedIndex={props.selectedIndex}
+            onSelect={props.onSelect}
+          />
+        }
+        sidebarRef={props.sidebarRef}
         sidebarFooter={
           props.onRestore && (
             <SidebarFooter>
@@ -98,21 +145,27 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         }
         contentClassName="flex p-12"
       >
-        <div className="mx-auto w-full max-w-255">
-          <PdfDropZone
-            importing={props.importing}
-            importError={props.importError}
-            onFileSelect={props.onFileSelect}
-            onRetryUpload={props.onRetryUpload}
-          />
-        </div>
+        {page ? (
+          // ここで止めないと、取り込み中に置いたファイルをブラウザが開いて画面から離れる
+          <div
+            className="flex flex-1"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => event.preventDefault()}
+          >
+            <SlideStage imageUrl={page.imageUrl} slideNumber={props.selectedIndex + 1}>
+              {controls}
+            </SlideStage>
+          </div>
+        ) : (
+          <div className="mx-auto w-full max-w-255">{controls}</div>
+        )}
       </SidebarLayout>
     );
   }
 
   const { slides, onScriptChange } = props;
   // PDF を差し替えてページ数が減ったら、選んでいた番号のスライドがないので最後のスライドを選ぶ
-  const selectedIndex = Math.min(chosenIndex, slides.length - 1);
+  const selectedIndex = shownSlideIndex(props.selectedIndex, slides.length);
   const selectedSlide = slides[selectedIndex];
   const busy = (props.starting ?? false) || props.replacing || props.reloadFailed;
   return (
@@ -125,9 +178,10 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         <SlideList
           thumbnailUrls={slides.map((slide) => slide.thumbnailUrl)}
           selectedIndex={selectedIndex}
-          onSelect={setSelectedIndex}
+          onSelect={props.onSelect}
         />
       }
+      sidebarRef={props.sidebarRef}
       sidebarFooter={
         <SidebarFooter>
           <PdfReplaceButton
@@ -141,17 +195,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       }
       contentClassName="flex p-12"
     >
-      {/* justify-center で中央に置くと、画面の高さが足りないときに上にはみ出した分へスクロールできない */}
-      <div className="m-auto flex w-full max-w-255 flex-col gap-8">
-        <div className="aspect-video border border-dark-border">
-          {selectedSlide && (
-            <img
-              src={selectedSlide.imageUrl}
-              alt={`スライド ${selectedIndex + 1}`}
-              className="size-full object-contain"
-            />
-          )}
-        </div>
+      <SlideStage imageUrl={selectedSlide?.imageUrl} slideNumber={selectedIndex + 1}>
         <div className="flex items-center gap-8">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             {selectedSlide && (
@@ -191,7 +235,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
             </button>
           </div>
         </div>
-      </div>
+      </SlideStage>
     </SidebarLayout>
   );
 }

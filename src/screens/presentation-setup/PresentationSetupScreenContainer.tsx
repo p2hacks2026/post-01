@@ -1,14 +1,20 @@
 import type { PresenterPresentation } from "@shared/presentation";
 import { presentationNameFromFilename } from "@shared/presentation-name";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { client } from "../../api";
 import { useNotice } from "../../components/Notice";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { joinUrl } from "../../features/presentation-links/join-url";
+import { loadPresenterPresentation } from "../presentation-switch/usePresenterPresentation";
+import { handOver, handoverFor } from "./handover";
 import type { SlideUpload } from "./import-pdf";
+import { SlideImport } from "./import-slides";
 import { readLastPresenterToken, saveLastPresenterToken } from "./last-presentation";
-import { IMPORT_ERROR_MESSAGES, type ImportError } from "./PdfDropZone";
-import { PresentationSetupScreen } from "./PresentationSetupScreen";
+import { IMPORT_ERROR_MESSAGES, type ImportError, RETRY_LABELS } from "./PdfDropZone";
+import { PresentationSetupScreen, type RenderedSlide } from "./PresentationSetupScreen";
+import { preloadSlides, shownSlideIndex } from "./preload-slides";
+import { RenderedSlides, slidesWhileReplacing } from "./rendered-slides";
+import { replaceSlides } from "./replace-slides";
 import { ScriptAutosave } from "./script-autosave";
 import type { PresentationNames } from "./SettingsCard";
 
@@ -58,6 +64,24 @@ function useRestorablePresenterToken() {
   return restorable;
 }
 
+function useRenderedSlides() {
+  const [slides, setSlides] = useState<RenderedSlide[]>([]);
+  const [rendered] = useState(() => new RenderedSlides(setSlides));
+  useEffect(() => () => rendered.clear(), [rendered]);
+  return { slides, add: rendered.add, clear: rendered.clear };
+}
+
+function useSelection(initial: number) {
+  const [selectedIndex, setSelectedIndex] = useState(initial);
+  // 画像の読み込みを待ったあとは、その間に選び直した番号を ref から読む
+  const latest = useRef(initial);
+  const select = (index: number) => {
+    latest.current = index;
+    setSelectedIndex(index);
+  };
+  return { selectedIndex, select, latest };
+}
+
 function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
   const restorable = useRestorablePresenterToken();
   const [importing, setImporting] = useState(false);
@@ -68,49 +92,44 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
     presenterName: "",
   });
   const namesRef = useRef(names);
-  const request = useRef<AbortController | null>(null);
-  const pending = useRef<SlideUpload | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  const rendered = useRenderedSlides();
+  const selection = useSelection(0);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const [slideImport] = useState(() => new SlideImport());
+  useEffect(() => () => slideImport.stop(), [slideImport]);
 
-  async function importPdf(file?: File) {
-    if (request.current) return;
-    const controller = new AbortController();
-    request.current = controller;
-    setImporting(true);
-    setError(undefined);
-    try {
-      // PDF.js はトップでファイルが選ばれたときにだけ読み込む。
-      const { preparePresentation, uploadSlides } = await import("./import-pdf");
-      if (file) {
-        pending.current = null;
-        const result = await preparePresentation(file, controller.signal);
-        if (!result.ok) {
-          setError(result.reason);
-          return;
-        }
-        pending.current = result.upload;
-      }
-      if (!pending.current) return;
-      const uploaded = await uploadSlides(pending.current, controller.signal);
-      controller.signal.throwIfAborted();
-      if (!uploaded.ok) {
-        pending.current = null;
-        setError(uploaded.reason);
-        return;
-      }
-      saveLastPresenterToken(pending.current.presenterToken);
-      if (!(await saveNamesEnteredBeforeImport(pending.current))) {
-        if (!controller.signal.aborted) setError("names-save-failed");
-        return;
-      }
-      await onCreated(pending.current.presenterToken);
-    } catch {
-      if (!controller.signal.aborted) setError(pending.current ? "upload-failed" : "failed");
-    } finally {
-      request.current = null;
-      if (!controller.signal.aborted) setImporting(false);
-    }
-  }
+  const importPdf = (file?: File) =>
+    slideImport.run(file, {
+      addPage: rendered.add,
+      discardPages: () => {
+        rendered.clear();
+        selection.select(0);
+      },
+      showImporting: () => {
+        setImporting(true);
+        setError(undefined);
+      },
+      showError: (reason) => {
+        setImporting(false);
+        setError(reason);
+      },
+      open: async (upload, signal) => {
+        saveLastPresenterToken(upload.presenterToken);
+        if (!(await saveNamesEnteredBeforeImport(upload))) return "names-save-failed";
+        const presentation = await loadPresenterPresentation(upload.presenterToken, signal);
+        if (!presentation) return "open-failed";
+        await preloadSlides(presentation.slides, () => selection.latest.current, signal);
+        signal.throwIfAborted();
+        handOver({
+          presenterToken: upload.presenterToken,
+          presentation,
+          selectedIndex: selection.latest.current,
+          sidebarScrollTop: sidebarRef.current?.scrollTop ?? 0,
+        });
+        await onCreated(upload.presenterToken);
+        return undefined;
+      },
+    });
 
   // 何も入力していなければ、発表を作ったときの値のままにする。
   // 発表名だけが空のときは、発表を作ったときと同じくファイル名から作った発表名を送る
@@ -132,14 +151,14 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
         setNames(newNames);
         return true;
       }}
+      selectedIndex={selection.selectedIndex}
+      onSelect={selection.select}
+      sidebarRef={sidebarRef}
       importing={importing}
+      pages={rendered.slides}
       importError={error}
-      onFileSelect={importPdf}
-      onRetryUpload={
-        error === "upload-failed" || error === "names-save-failed"
-          ? () => void importPdf()
-          : undefined
-      }
+      onFileSelect={(file) => void importPdf(file)}
+      onRetryUpload={error && RETRY_LABELS[error] ? () => void importPdf() : undefined}
       onRestore={restorable === null ? undefined : () => onRestore(restorable)}
     />
   );
@@ -149,6 +168,14 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   const started = presentation.startedAt !== null;
   const openDisplay = () => onDisplayOpen(openDisplayWindow(presentation.joinCode));
   const [slides, setSlides] = useState(presentation.slides);
+  const replacement = useRenderedSlides();
+  const shownSlides = slidesWhileReplacing(slides, replacement.slides);
+  const [handover] = useState(() => handoverFor(presenterToken));
+  const selection = useSelection(handover?.selectedIndex ?? 0);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (handover && sidebarRef.current) sidebarRef.current.scrollTop = handover.sidebarScrollTop;
+  }, [handover]);
   const [names, setNames] = useState<PresentationNames>({
     presentationName: presentation.presentationName,
     presenterName: presentation.presenterName,
@@ -210,18 +237,12 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     setReplacing(true);
     try {
       if (!(await saveScriptsBeforeReplace(controller.signal))) return;
-      const { prepareReplacement, uploadSlides } = await import("./import-pdf");
-      const prepared = await prepareReplacement(presenterToken, file, controller.signal);
-      const uploaded = prepared.ok
-        ? await uploadSlides(prepared.upload, controller.signal)
-        : prepared;
-      if (!uploaded.ok) {
-        notice.show(replaceErrorMessage(uploaded.reason));
-        return;
-      }
-      await reloadSlides(controller.signal);
-    } catch {
-      if (!controller.signal.aborted) notice.show(replaceErrorMessage("failed"));
+      await replaceSlides(presenterToken, file, controller.signal, {
+        addPage: replacement.add,
+        reload: () => reloadSlides(controller.signal),
+        restore: () => restoreSlides(controller.signal),
+        notify: notice.show,
+      });
     } finally {
       replaceRequest.current = null;
       if (!controller.signal.aborted) setReplacing(false);
@@ -238,19 +259,30 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     return saved;
   }
 
+  async function restoreSlides(signal: AbortSignal) {
+    await preloadSlides(slides, () => selection.latest.current, signal).catch(() => {});
+    if (signal.aborted) return;
+    selection.select(shownSlideIndex(selection.latest.current, slides.length));
+    replacement.clear();
+  }
+
   // サーバーでは差し替えが終わっているので、引き直せなくても差し替えの失敗とは出さない。
   // 画面には前のスライドが残り、新しいページ数を超える台本は保存できないので、引き直せるまで台本の入力と開始を止める
   async function reloadSlides(signal: AbortSignal) {
     try {
-      const response = await client.api.presenter[":presenterToken"].$get(
-        { param: { presenterToken } },
-        { init: { signal } },
-      );
-      if (response.status !== 200) throw new Error("Presentation reload failed");
-      setSlides((await response.json()).slides);
+      const result = await loadPresenterPresentation(presenterToken, signal);
+      if (!result) throw new Error("発表が見つかりません");
+      const next = result.slides;
+      await preloadSlides(next, () => selection.latest.current, signal);
+      if (signal.aborted) return;
+      selection.select(shownSlideIndex(selection.latest.current, next.length));
+      setSlides(next);
       setReloadFailed(false);
+      replacement.clear();
     } catch {
-      if (!signal.aborted) setReloadFailed(true);
+      if (signal.aborted) return;
+      setReloadFailed(true);
+      await restoreSlides(signal);
     }
   }
 
@@ -263,7 +295,10 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
         if (saved) setNames(newNames);
         return saved;
       }}
-      slides={slides}
+      selectedIndex={selection.selectedIndex}
+      onSelect={selection.select}
+      sidebarRef={sidebarRef}
+      slides={shownSlides}
       joinUrl={joinUrl(presentation.joinCode)}
       onOpenDisplay={openDisplay}
       onCopyJoinLinkFailed={() => notice.show("参加リンクをコピーできませんでした")}
@@ -284,10 +319,4 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
       onPdfReject={(reason) => notice.show(IMPORT_ERROR_MESSAGES[reason])}
     />
   );
-}
-
-function replaceErrorMessage(reason: ImportError) {
-  return reason === "failed"
-    ? "PDFを差し替えられませんでした。もう一度お試しください"
-    : IMPORT_ERROR_MESSAGES[reason];
 }
