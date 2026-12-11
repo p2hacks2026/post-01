@@ -15,7 +15,6 @@ const EASING = "cubic-bezier(.05, .7, .1, 1)";
 export function RecentExclamations({ items }: { items: readonly RecentExclamation[] }) {
   const listRef = useRef<HTMLUListElement>(null);
   const tops = useRef<Map<string, number>>(null);
-  const moves = useRef(new Map<string, Animation>());
   const elements = useRef(new Map<string, HTMLLIElement>());
 
   useLayoutEffect(() => {
@@ -29,7 +28,7 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
     });
     const previous = tops.current;
     tops.current = new Map(rows.map(({ id, top }) => [id, top]));
-    // 最初の表示で並んでいる行は、新しく入った行ではない
+    // 描き始めたときに並んでいる行には動きを付けない。そのあと空の一覧に入った行は、新しい行として出す
     if (!previous) return;
 
     // 下へスクロールしているときは、ブラウザーのスクロールアンカーが見えている行を止めておく
@@ -42,17 +41,12 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
         element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: EASING });
         continue;
       }
-      moves.current.get(motion.id)?.cancel();
-      moves.current.delete(motion.id);
+      // 動いている途中の行は、あとから重ねた動きが前の動きに勝つので、前の動きは止めない
       if (!canMove) continue;
-      const move = element.animate(
-        [{ transform: `translateY(${motion.from}px)` }, { transform: "none" }],
-        { duration: 200, easing: EASING },
-      );
-      moves.current.set(motion.id, move);
-      move.onfinish = () => {
-        if (moves.current.get(motion.id) === move) moves.current.delete(motion.id);
-      };
+      element.animate([{ transform: `translateY(${motion.from}px)` }, { transform: "none" }], {
+        duration: 200,
+        easing: EASING,
+      });
     }
   }, [items]);
 
