@@ -53,7 +53,7 @@ test("同じスライド番号の再通知では「！」を保ち、別のス�
   expect(back.exclamations).toEqual([]);
 });
 
-test("準備中は「！」を出さず、開始後に出し、終了時は最後のスライドだけを残す", () => {
+test("準備中は「！」を出さず、開始後に出し、終了すると「！」を消して新規の「！」とスライド切り替えを受け付けない", () => {
   const preparing: ProjectionState = { ...presenting, state: "preparing", currentSlide: null };
   expect(updateProjection(preparing, reaction("a", 1), 0)).toEqual(preparing);
   const started = updateProjection(
@@ -70,6 +70,47 @@ test("準備中は「！」を出さず、開始後に出し、終了時は最�
   );
   expect(ended).toMatchObject({ state: "ended", currentSlide: 1, exclamations: [] });
   expect(updateProjection(ended, reaction("c", 1), 4)).toEqual(ended);
+  expect(updateProjection(ended, { type: "current_slide_changed", currentSlide: 2 }, 5)).toEqual(
+    ended,
+  );
+});
+
+test("終了した発表が state_changed で発表中に戻ると、現在のスライドの表示に戻り「！」とスライド切り替えを再開する", () => {
+  const ended: ProjectionState = {
+    state: "ended",
+    currentSlide: 3,
+    exclamations: [],
+    recentStarts: [],
+  };
+  const resumed = updateProjection(
+    ended,
+    { type: "state_changed", state: "presenting", currentSlide: 3 },
+    1000,
+  );
+  expect(resumed).toMatchObject({ state: "presenting", currentSlide: 3, exclamations: [] });
+  const showing = updateProjection(resumed, reaction("a", 3), 1001);
+  expect(showing.exclamations.map((item) => item.id)).toEqual(["a"]);
+  const switched = updateProjection(
+    showing,
+    { type: "current_slide_changed", currentSlide: 4 },
+    1002,
+  );
+  expect(switched).toMatchObject({ state: "presenting", currentSlide: 4, exclamations: [] });
+});
+
+test("終了中に再接続して発表中に戻っていた場合は、snapshot で現在のスライドの表示に戻る", () => {
+  const ended: ProjectionState = {
+    state: "ended",
+    currentSlide: 2,
+    exclamations: [],
+    recentStarts: [],
+  };
+  const reconnected = updateProjection(
+    ended,
+    { type: "snapshot", state: "presenting", currentSlide: 2 },
+    1000,
+  );
+  expect(reconnected).toMatchObject({ state: "presenting", currentSlide: 2, exclamations: [] });
 });
 
 test("再接続時の snapshot で現在のスライドに追いつき、前のスライドの「！」を消す", () => {

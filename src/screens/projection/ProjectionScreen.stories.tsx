@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { ProjectionScreen } from "./ProjectionScreen";
 import landscapeSlide from "./landscape-slide.webp";
 import portraitSlide from "./portrait-slide.webp";
@@ -57,5 +57,9 @@ export const ExclamationsNearEdges: Story = {
 };
 
 export const Ended: Story = {
-  args: { state: "ended", imageUrl: portraitSlide },
+  args: { state: "ended" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: "発表は終了しました" })).toBeVisible();
+    await expect(canvas.queryByRole("img", { name: "発表スライド" })).not.toBeInTheDocument();
+  },
 };
