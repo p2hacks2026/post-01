@@ -84,7 +84,7 @@ test("文章とユーザーネームの <script> は、タグにならず文字�
   expect(html).toContain("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;");
 });
 
-test("「！」が1件もないスライドも、まとまりと空の一覧を出す", () => {
+test("「！」が1件もないスライドも、まとまりを出し、一覧の枠は出さずに幅だけ空ける", () => {
   const html = buildHtmlExport(
     input({
       slides: [
@@ -95,7 +95,18 @@ test("「！」が1件もないスライドも、まとまりと空の一覧を�
   );
   expect(html).toContain('aria-label="スライド 2"');
   expect(html).toContain('src="data:image/webp;base64,BBBB"');
-  expect(html).toContain('<ol class="rows"></ol>');
+  expect(html.match(/<ol class="rows">/g)).toHaveLength(1);
+  expect(html.match(/<div class="rows-space"><\/div>/g)).toHaveLength(1);
+});
+
+test("文章のない「！」だけのスライドは、一覧の枠を出さずに幅だけ空ける", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ text: null })] }],
+    }),
+  );
+  expect(html).not.toContain('<ol class="rows">');
+  expect(html).toContain('<div class="rows-space"></div>');
 });
 
 test("文章のない「！」は、一覧の行に出さず、「○」とアイコンだけの吹き出しと個数には出す", () => {
