@@ -329,4 +329,4 @@ useEffect(
 ```
 
 - あとから受け取り始めた部品には、つないだ直後の `snapshot` は届かない。状態と現在のスライドは切り替える部分が持ち、props で渡す
-- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる。発表者用 URL では、切り替える部分が状態の変化で引き直した発表を、発表準備画面と発表者ツール画面に渡す（[129](adr/129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）
+- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる。発表者用 URL では、切り替える部分が、状態か開始の時刻が変わったときに引き直した発表を、発表準備画面と発表者ツール画面に渡す（[129](adr/129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）
