@@ -105,41 +105,66 @@ export function SlideSection({
           ),
         )}
       </div>
-      <ol className="flex min-h-15 w-89 shrink-0 flex-col gap-4 rounded-xl border border-base-bg bg-dark-surface px-6 py-4">
-        {exclamationsWithText(slide.exclamations).map((exclamation) => {
-          const kind = kindOf(exclamation.kind);
-          return (
-            <li key={exclamation.id}>
-              <button
-                type="button"
-                aria-pressed={exclamation.id === selectedId}
-                // 押した行の背景は HTML 出力の行と同じにする。余白は負のマージンで打ち消して、行の位置を変えない
-                className="-m-1 flex w-[calc(100%+8px)] items-center gap-3 rounded-lg p-1 text-left aria-pressed:bg-dark-border"
-                onClick={() => onSelectExclamation(exclamation.id)}
-              >
-                <img
-                  src={EXCLAMATION_KIND_ICONS[kind.id]}
-                  alt={kind.name}
-                  className="size-9 shrink-0"
-                />
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="flex items-baseline gap-1.5" style={{ color: kind.color }}>
-                    <span className="text-[11px] tracking-[0.05em]">
-                      {exclamation.username ?? "匿名"}
-                    </span>
-                    <span className="text-[8px] tracking-[0.05em]">
-                      {formatExclamationTime(exclamation.sentAt, timeOrigin)}
-                    </span>
-                  </p>
-                  <p className="text-lg leading-none font-bold tracking-[0.1em] wrap-anywhere">
-                    {exclamation.text}
-                  </p>
-                </div>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      <ExclamationList
+        exclamations={exclamationsWithText(slide.exclamations)}
+        timeOrigin={timeOrigin}
+        selectedId={selectedId}
+        onSelectExclamation={onSelectExclamation}
+      />
     </section>
+  );
+}
+
+// 出す「！」がないときは枠を出さず、幅だけ空けてスライドの画像の大きさをほかのまとまりとそろえる
+function ExclamationList({
+  exclamations,
+  timeOrigin,
+  selectedId,
+  onSelectExclamation,
+}: {
+  exclamations: readonly Exclamation[];
+  timeOrigin: number;
+  selectedId: string | null;
+  onSelectExclamation: (id: string) => void;
+}) {
+  if (exclamations.length === 0) {
+    return <div className="w-89 shrink-0" />;
+  }
+  return (
+    <ol className="flex w-89 shrink-0 flex-col gap-4 rounded-xl border border-base-bg bg-dark-surface px-6 py-4">
+      {exclamations.map((exclamation) => {
+        const kind = kindOf(exclamation.kind);
+        return (
+          <li key={exclamation.id}>
+            <button
+              type="button"
+              aria-pressed={exclamation.id === selectedId}
+              // 押した行の背景は HTML 出力の行と同じにする。余白は負のマージンで打ち消して、行の位置を変えない
+              className="-m-1 flex w-[calc(100%+8px)] items-start gap-3 rounded-lg p-1 text-left aria-pressed:bg-dark-border"
+              onClick={() => onSelectExclamation(exclamation.id)}
+            >
+              <img
+                src={EXCLAMATION_KIND_ICONS[kind.id]}
+                alt={kind.name}
+                className="size-9 shrink-0"
+              />
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="flex items-baseline gap-1.5" style={{ color: kind.commentTextColor }}>
+                  <span className="text-[11px] tracking-[0.05em]">
+                    {exclamation.username ?? "匿名"}
+                  </span>
+                  <span className="text-[8px] tracking-[0.05em]">
+                    {formatExclamationTime(exclamation.sentAt, timeOrigin)}
+                  </span>
+                </p>
+                <p className="text-lg leading-normal font-bold tracking-[0.1em] wrap-anywhere">
+                  {exclamation.text}
+                </p>
+              </div>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
