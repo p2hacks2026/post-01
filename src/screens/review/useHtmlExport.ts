@@ -22,6 +22,7 @@ export function useHtmlExport() {
       )
       .catch((error: unknown) => {
         console.error(error);
+        // TODO: 作れなかったときの知らせは md に書かれていないので、決まるまでの仮の実装
         notice.show("HTMLファイルを作れませんでした");
       })
       .finally(() => {
