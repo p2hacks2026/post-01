@@ -28,8 +28,7 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
   const [username, setUsername] = useState("");
 
   return (
-    // スマホではプレースホルダーの文字が小さくなりすぎないよう、左右の余白を詰める
-    <Card className="gap-8 max-sm:px-6">
+    <Card className="gap-8">
       <h1 className="flex text-[28px]">
         <PremoteLogo tone="dark" />
       </h1>
@@ -41,7 +40,7 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
           onJoin(username.trim());
         }}
       >
-        <label className="@container flex w-full flex-col gap-2">
+        <label className="flex w-full flex-col gap-2">
           ユーザーネーム（任意）
           <input
             value={username}
@@ -49,8 +48,7 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
             maxLength={USERNAME_MAX_LENGTH}
             placeholder="空欄のときは『匿名』と表示されます"
             autoComplete="off"
-            // 全角17字のプレースホルダーが切れないよう、枠線と余白の 36px を除いた幅に合わせて小さくする
-            className={`${cardInputClass} placeholder:text-[length:min(20px,calc((100cqw_-_36px)/17))]`}
+            className={cardInputClass}
           />
         </label>
         <button
