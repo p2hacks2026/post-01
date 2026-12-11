@@ -2,12 +2,8 @@ import type { Exclamation, ExclamationList, NewExclamation } from "@shared/excla
 import type { AudiencePresentation } from "@shared/presentation";
 import { useEffect, useState } from "react";
 import { client } from "../../api";
-import { slideNumberAfter } from "../../features/display-window/slide-keys";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import type { SharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
-import { LookupFallback } from "../presentation-switch/LookupFallback";
-import { useAudiencePresentation } from "../presentation-switch/useAudiencePresentation";
-import { usePresentationLookup } from "../presentation-switch/usePresentationLookup";
 import { exclamationsOnSlide, slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
@@ -21,26 +17,7 @@ async function loadExclamations(joinCode: string): Promise<ExclamationList | nul
   return res.json();
 }
 
-type CommentScreenContainerProps =
-  | {
-      view: "presenting";
-      joinCode: string;
-      username: string;
-      presentation: AudiencePresentation;
-      currentSlide: number | null;
-      connection: SharedPresentationConnection;
-    }
-  | { view: "read-only"; joinCode: string };
-
-export function CommentScreenContainer(props: CommentScreenContainerProps) {
-  return props.view === "presenting" ? (
-    <ConnectedComment {...props} />
-  ) : (
-    <LoadedReadOnlyComment joinCode={props.joinCode} />
-  );
-}
-
-function ConnectedComment({
+export function CommentScreenContainer({
   joinCode,
   username,
   presentation,
@@ -77,7 +54,6 @@ function ConnectedComment({
     <>
       {slideNumber !== null && imageUrl !== undefined && (
         <CommentScreen
-          view="presenting"
           slideNumber={slideNumber}
           slideImageUrl={imageUrl}
           exclamations={exclamationsOnSlide(exclamations, slideNumber)}
@@ -87,39 +63,5 @@ function ConnectedComment({
       )}
       <ConnectionLostNotice status={status} />
     </>
-  );
-}
-
-function LoadedReadOnlyComment({ joinCode }: { joinCode: string }) {
-  const presentationLookup = useAudiencePresentation(joinCode);
-  const exclamationsLookup = usePresentationLookup(joinCode, loadExclamations);
-  const [slideNumber, setSlideNumber] = useState(1);
-  if (presentationLookup.status !== "found") {
-    return <LookupFallback status={presentationLookup.status} />;
-  }
-  if (exclamationsLookup.status !== "found") {
-    return <LookupFallback status={exclamationsLookup.status} />;
-  }
-  const { presentation } = presentationLookup;
-  const { exclamations } = exclamationsLookup.presentation;
-
-  // 発表者が出したスライドは、1から maxShownSlide まで
-  const lastSlideNumber = presentation.maxShownSlide;
-  const imageUrl = presentation.slides[slideNumber - 1]?.imageUrl;
-  if (imageUrl === undefined) return null;
-  return (
-    <CommentScreen
-      view="read-only"
-      slideNumber={slideNumber}
-      lastSlideNumber={lastSlideNumber}
-      slideImageUrl={imageUrl}
-      nextSlideImageUrl={
-        slideNumber < lastSlideNumber ? (presentation.slides[slideNumber]?.imageUrl ?? null) : null
-      }
-      exclamations={exclamationsOnSlide(exclamations, slideNumber)}
-      onSwitchSlide={(step) =>
-        setSlideNumber((current) => slideNumberAfter(step, current, lastSlideNumber) ?? current)
-      }
-    />
   );
 }

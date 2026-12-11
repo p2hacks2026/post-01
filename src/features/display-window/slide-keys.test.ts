@@ -30,22 +30,12 @@ test("発表画面に映る画面は、次と前のキーだけを向きにし�
   expect(slideStepOf({ ...plain, key: "End" }, "projection")).toBeNull();
 });
 
-test("コメント画面は ← で前、→ と Space で次になり、ほかのキーは向きにしない", () => {
-  expect(slideStepOf({ ...plain, key: "ArrowLeft" }, "comment")).toBe("previous");
-  expect(slideStepOf({ ...plain, key: "ArrowRight" }, "comment")).toBe("next");
-  expect(slideStepOf({ ...plain, key: " " }, "comment")).toBe("next");
-  for (const key of ["Enter", "ArrowDown", "PageDown", "ArrowUp", "PageUp", "Home", "End"]) {
-    expect(slideStepOf({ ...plain, key }, "comment")).toBeNull();
-  }
-});
-
 test("キーボードでフォーカスを移したボタンを押させるキーは、発表者ツール画面の Enter だけ", () => {
   expect(pressesKeyboardFocusedButton("Enter", "presenterTool")).toBe(true);
   for (const key of [" ", "ArrowRight", "ArrowDown", "PageDown", "Home", "End"]) {
     expect(pressesKeyboardFocusedButton(key, "presenterTool")).toBe(false);
   }
   expect(pressesKeyboardFocusedButton("Enter", "projection")).toBe(false);
-  expect(pressesKeyboardFocusedButton("Enter", "comment")).toBe(false);
 });
 
 test("ほかのキーは切り替えにならない", () => {

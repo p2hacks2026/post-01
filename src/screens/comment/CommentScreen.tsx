@@ -7,10 +7,7 @@ import {
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
 import { useEffect, useState } from "react";
 import { CommentInput } from "../../components/CommentInput";
-import { SlideSwitcher } from "../../components/SlideSwitcher";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import type { SlideDirection } from "../../features/display-window/slide-keys";
-import { useSlideKeys } from "../../features/display-window/useSlideKeys";
 import { Anchored } from "./Anchored";
 import { AnchoredBubble } from "./AnchoredBubble";
 import { CommentSlideStage } from "./CommentSlideStage";
@@ -19,16 +16,14 @@ import { isInSlide, toSlideRatio } from "./position";
 import { useExclamationBubbles } from "./useExclamationBubbles";
 
 const OWN_BUBBLE_MILLISECONDS = 3000;
-// スライドの下の部品と、スライドとの間の高さ
+// 種類のバーの高さと、スライドとの間の高さ
 const KIND_BAR_GAP = 55;
 const KIND_BAR_HEIGHT = 78;
-const SLIDE_SWITCHER_GAP = 34;
-const SLIDE_SWITCHER_HEIGHT = 32;
 
 type Position = { x: number; y: number };
 type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 
-type PresentingCommentProps = {
+type CommentScreenProps = {
   slideNumber: number;
   slideImageUrl: string;
   // slideNumber 以外のスライドの「！」は出さない
@@ -40,38 +35,13 @@ type PresentingCommentProps = {
   onInputOpenChange: (open: boolean) => void;
 };
 
-type ReadOnlyCommentProps = {
-  slideNumber: number;
-  // 切り替えられる中で最も後ろのスライドの番号
-  lastSlideNumber: number;
-  slideImageUrl: string;
-  // 最後のスライドでは null
-  nextSlideImageUrl: string | null;
-  // slideNumber 以外のスライドの「！」は出さない
-  exclamations: Exclamation[];
-  onSwitchSlide: (step: SlideDirection) => void;
-};
-
-// 発表中は「！」を置く表示、発表が終了したあとは見返すだけの閲覧専用の表示にする
-type CommentScreenProps =
-  | ({ view: "presenting" } & PresentingCommentProps)
-  | ({ view: "read-only" } & ReadOnlyCommentProps);
-
-export function CommentScreen(props: CommentScreenProps) {
-  return props.view === "presenting" ? (
-    <PresentingComment {...props} />
-  ) : (
-    <ReadOnlyComment {...props} />
-  );
-}
-
-function PresentingComment({
+export function CommentScreen({
   slideNumber,
   slideImageUrl,
   exclamations,
   onSubmit,
   onInputOpenChange,
-}: PresentingCommentProps) {
+}: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draft, setDraft] = useState<{ position: Position; text: string } | null>(null);
   const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
@@ -141,12 +111,10 @@ function PresentingComment({
     <CommentSlideStage
       slideNumber={slideNumber}
       slideImageUrl={slideImageUrl}
-      nextSlideImageUrl={null}
       exclamations={exclamations}
       bubbles={bubbles}
       onBackgroundPress={handleBackgroundPress}
       onExclamationPress={pressExclamation}
-      showCurrentSlideMarker
       footer={
         <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={sending} />
       }
@@ -172,40 +140,5 @@ function PresentingComment({
         </Anchored>
       )}
     </CommentSlideStage>
-  );
-}
-
-function ReadOnlyComment({
-  slideNumber,
-  lastSlideNumber,
-  slideImageUrl,
-  nextSlideImageUrl,
-  exclamations,
-  onSwitchSlide,
-}: ReadOnlyCommentProps) {
-  const bubbles = useExclamationBubbles(slideNumber);
-  useSlideKeys({ keys: "comment", onSwitchSlide, paused: false });
-
-  return (
-    <CommentSlideStage
-      slideNumber={slideNumber}
-      slideImageUrl={slideImageUrl}
-      nextSlideImageUrl={nextSlideImageUrl}
-      exclamations={exclamations}
-      bubbles={bubbles}
-      onBackgroundPress={bubbles.unpin}
-      onExclamationPress={bubbles.pin}
-      showCurrentSlideMarker={false}
-      footer={
-        <SlideSwitcher
-          slideNumber={slideNumber}
-          lastSlideNumber={lastSlideNumber}
-          onPrevious={() => onSwitchSlide("previous")}
-          onNext={() => onSwitchSlide("next")}
-        />
-      }
-      footerGap={SLIDE_SWITCHER_GAP}
-      footerHeight={SLIDE_SWITCHER_HEIGHT}
-    />
   );
 }
