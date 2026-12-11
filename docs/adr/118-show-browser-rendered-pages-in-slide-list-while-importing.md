@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[119](119-show-selectable-rendered-pages-while-importing-and-replacing.md) を参照）
+置き換え済み（[121](121-show-selectable-rendered-pages-while-importing-and-replacing.md) を参照）
 
 ## 背景
 
