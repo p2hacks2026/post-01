@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { useSharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { CommentScreenContainer } from "../comment/CommentScreenContainer";
+import { ReviewScreenContainer } from "../review/ReviewScreenContainer";
 import { StartScreenContainer } from "../start/StartScreenContainer";
 import { LookupFallback } from "./LookupFallback";
 import { joinScreenFor } from "./screen-for-state";
@@ -46,7 +47,6 @@ function Connected({
             state={screen.state}
             renderComment={(username) => (
               <CommentScreenContainer
-                view="presenting"
                 joinCode={joinCode}
                 username={username}
                 presentation={presentation}
@@ -57,12 +57,12 @@ function Connected({
           />
         </>
       );
-    case "read-only-comment":
+    case "review":
       return (
         <>
           <ConnectionLostNotice status={status} />
-          {/* 発表中のコメント画面とは描く位置が違うので、終了すると入力の枠ごと外れ、閲覧専用の画面を新しく出す */}
-          <CommentScreenContainer view="read-only" joinCode={joinCode} />
+          {/* 発表中のコメント画面とは描く位置が違うので、終了すると入力の枠ごと外れ、振り返り画面を新しく出す */}
+          <ReviewScreenContainer view="audience" joinCode={joinCode} />
         </>
       );
   }
