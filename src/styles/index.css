@@ -38,6 +38,13 @@
   --color-dark-slide-border: #777777;
 }
 
+/* 暗い背景の中のスクロールバーを、ブラウザーの暗い既定の色にする */
+@layer base {
+  .bg-dark-bg {
+    color-scheme: dark;
+  }
+}
+
 /* Base UI の Quick start にある設定（https://base-ui.com/react/overview/quick-start） */
 @layer base {
   /* Base UI のポップアップが、ページの z-index に関係なく前面に出るようにする */
