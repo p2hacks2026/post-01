@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md](129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md) を参照）
 
 ## 背景
 

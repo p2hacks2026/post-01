@@ -17,3 +17,11 @@ export function lookupAfterLoad<T>(
   if (previous.status === "found") return previous;
   return result.ok ? { status: "not_found" } : { status: "failed" };
 }
+
+// 見つかったあとの引き直しで、新しい発表を得られなかったか
+export function reloadFailedAfterLoad<T>(
+  previous: PresentationLookup<T>,
+  result: LoadResult<T>,
+): boolean {
+  return previous.status === "found" && !(result.ok && result.presentation !== null);
+}

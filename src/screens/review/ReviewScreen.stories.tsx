@@ -83,8 +83,9 @@ function argsFor(exclamationCounts: readonly number[]) {
     ),
     joinUrl: "https://example.com/join/ABC-DEF",
     onCopyJoinLinkFailed: fn(),
-    exportHtmlStatus: "idle" as const,
+    exportHtmlStatus: { kind: "idle" } as const,
     onExportHtml: fn(),
+    onResume: fn(),
   };
 }
 
@@ -104,11 +105,7 @@ export const FewExclamations: Story = { args: argsFor([3, 0, 2, 1, 0, 4]) };
 export const ManyExclamations: Story = { args: argsFor(Array.from({ length: 12 }, () => 40)) };
 
 export const ExportingHtml: Story = {
-  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: "exporting" },
-};
-
-export const ExportHtmlFailed: Story = {
-  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: "failed" },
+  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: { kind: "exporting", done: 1, total: 3 } },
 };
 
 // 終了した発表の参加リンクで開く表示

@@ -22,6 +22,11 @@ test("PDF を入れ直したメッセージで引き直し、ほかのメッセ�
   connection.onMessage({ type: "slides_changed" });
   expect(reload).toHaveBeenCalledTimes(1);
   connection.onMessage({ type: "current_slide_changed", currentSlide: 2 });
-  connection.onMessage({ type: "state_changed", state: "presenting", currentSlide: 1 });
+  connection.onMessage({
+    type: "state_changed",
+    state: "presenting",
+    currentSlide: 1,
+    startedAt: 1,
+  });
   expect(reload).toHaveBeenCalledTimes(1);
 });

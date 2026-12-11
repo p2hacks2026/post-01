@@ -16,5 +16,10 @@ export const Form: Story = {
 };
 
 export const Waiting: Story = {
-  args: { view: "waiting" },
+  args: { view: "waiting", resuming: false },
+};
+
+// 一度始まった発表が準備に戻っている間
+export const WaitingToResume: Story = {
+  args: { view: "waiting", resuming: true },
 };
