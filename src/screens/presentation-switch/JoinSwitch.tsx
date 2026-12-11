@@ -1,35 +1,60 @@
-import type { AudiencePresentation } from "@shared/presentation";
+import { useEffect } from "react";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
+import { useSharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { CommentScreenContainer } from "../comment/CommentScreenContainer";
 import { StartScreenContainer } from "../start/StartScreenContainer";
 import { LookupFallback } from "./LookupFallback";
 import { joinScreenFor } from "./screen-for-state";
+import { reloadOnOpenAndSlidesChanged } from "./slides-reload";
 import { useAudiencePresentation } from "./useAudiencePresentation";
-import { usePresentationState } from "./usePresentationState";
+import { useReceivedProgress } from "./useReceivedProgress";
 
 export function JoinSwitch({ joinCode }: { joinCode: string }) {
   const lookup = useAudiencePresentation(joinCode);
-  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
-  return <ByState joinCode={joinCode} presentation={lookup.presentation} />;
+  if (lookup.status === "not_found" || lookup.status === "failed") {
+    return <LookupFallback status={lookup.status} />;
+  }
+  return <Connected joinCode={joinCode} lookup={lookup} />;
 }
 
-function ByState({
+function Connected({
   joinCode,
-  presentation,
+  lookup,
 }: {
   joinCode: string;
-  presentation: AudiencePresentation;
+  lookup: ReturnType<typeof useAudiencePresentation>;
 }) {
-  const { state, status } = usePresentationState({ kind: "join", joinCode }, presentation.state);
+  const connection = useSharedPresentationConnection({ kind: "join", joinCode });
+  const received = useReceivedProgress(connection);
+  const { listen, status } = connection;
+  const { reload } = lookup;
+
+  useEffect(() => listen(reloadOnOpenAndSlidesChanged(reload)), [listen, reload]);
+
+  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
+  const { presentation } = lookup;
+  const { state, currentSlide } = received ?? presentation;
   const screen = joinScreenFor(state);
   switch (screen.screen) {
     case "start":
       return (
         <>
-          {/* 発表中に参加したあとのコメント画面は、自分で WebSocket につないで切れたことを出す */}
           {screen.state === "preparing" && <ConnectionLostNotice status={status} />}
           {/* 準備中から発表中に変わっても同じ位置に描くので、参加の記録を持ったまま表示が切り替わる */}
-          <StartScreenContainer joinCode={joinCode} state={screen.state} />
+          <StartScreenContainer
+            joinCode={joinCode}
+            state={screen.state}
+            renderComment={(username) => (
+              <CommentScreenContainer
+                view="presenting"
+                joinCode={joinCode}
+                username={username}
+                presentation={presentation}
+                currentSlide={currentSlide}
+                connection={connection}
+              />
+            )}
+          />
         </>
       );
     case "read-only-comment":

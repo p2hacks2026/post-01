@@ -8,6 +8,7 @@ import {
   findPresentationByJoinCode,
   findPresentationByPresenterToken,
   findPresentationForImportByPresenterToken,
+  findPresentationWithNamesByJoinCode,
   findPresentationWithScriptsByPresenterToken,
   finishReplacingPdf,
   newPresentationId,
@@ -158,6 +159,34 @@ describe("findPresentationByPresenterToken", () => {
   });
 });
 
+describe("findPresentationWithNamesByJoinCode", () => {
+  test("発行した文字列を小文字にしてハイフンで区切って渡したとき発表名と発表者名を足した発表を返し、台本は返さない", async () => {
+    const db = createDb(env.DB);
+    const created = await createCompleted(db, () => "NAMES1");
+    await db
+      .update(presentations)
+      .set({ presenterName: "名前", scripts: { "2": "2枚目の台本" } })
+      .where(eq(presentations.id, created.id));
+
+    expect(await findPresentationWithNamesByJoinCode(db, "nam-es1")).toEqual({
+      id: created.id,
+      joinCode: "NAMES1",
+      pageCount: 3,
+      slidesVersion: SLIDES_VERSION,
+      presentationName: "slides",
+      presenterName: "名前",
+    });
+  });
+
+  test("発行していない文字列と発表者用の文字列を渡したとき undefined を返す", async () => {
+    const db = createDb(env.DB);
+    const created = await createCompleted(db);
+
+    expect(await findPresentationWithNamesByJoinCode(db, "N1SS1N")).toBeUndefined();
+    expect(await findPresentationWithNamesByJoinCode(db, created.presenterToken)).toBeUndefined();
+  });
+});
+
 describe("findPresentationWithScriptsByPresenterToken", () => {
   test("発行した文字列のとき発表名と発表者名と台本を足した発表を返す", async () => {
     const db = createDb(env.DB);
@@ -186,11 +215,12 @@ describe("findPresentationWithScriptsByPresenterToken", () => {
   });
 });
 
-test("画像がそろう前の発表は、3つの関数のどれでも引けない", async () => {
+test("画像がそろう前の発表は、4つの関数のどれでも引けない", async () => {
   const db = createDb(env.DB);
   const created = await createPresentation(db, input());
 
   expect(await findPresentationByJoinCode(db, created.joinCode)).toBeUndefined();
+  expect(await findPresentationWithNamesByJoinCode(db, created.joinCode)).toBeUndefined();
   expect(await findPresentationByPresenterToken(db, created.presenterToken)).toBeUndefined();
   expect(
     await findPresentationWithScriptsByPresenterToken(db, created.presenterToken),
