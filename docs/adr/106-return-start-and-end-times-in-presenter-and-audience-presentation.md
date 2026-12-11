@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[112-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md](112-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md) を参照）
 
 ## 背景
 

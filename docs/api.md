@@ -28,7 +28,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### PDF の入れ直し
 
-準備中の発表の PDF を入れ直す流れは次のとおりである（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。
+準備中の発表の PDF を入れ直す流れは次のとおりである（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。「！」が1件でも届いた発表では、入れ直せない（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）。
 
 1. `PUT …/pdf` で PDF を送る。204が返る
 2. ページごとに `PUT …/slides/:slideNumber/images` で、新しい PDF の画像を送る
@@ -75,6 +75,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `GET …` | 発表を引く | なし | 200、`PresenterPresentation` | |
 | `POST …/start` | 開始する | なし | 200、`PresentationProgress` | 409 `invalid_state` |
 | `POST …/end` | 終了する | なし | 200、`PresentationProgress` | 409 `invalid_state` |
+| `POST …/prepare` | 準備に戻す | なし | 200、`PresentationProgress` | 409 `invalid_state` |
+| `POST …/resume` | 発表に戻す | なし | 200、`PresentationProgress` | 409 `invalid_state` |
 | `PUT …/current-slide` | スライドを切り替える | JSON の `{ "slideNumber": 数値 }`。1以上の整数 | 200、`{ "currentSlide": 数値 }` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
 | `PUT …/scripts/:slideNumber` | スライド1枚の台本を保存する | JSON の `{ "script": 文字列 }` | 204 | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
 | `PUT …/names` | 発表名と発表者名を保存する | JSON の `{ "presentationName": 文字列, "presenterName": 文字列 }`。発表名は1文字以上 | 204 | 400 `invalid_input`、409 `invalid_state` |
@@ -87,20 +89,23 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `POST …/timer/reset` | 経過時間を止めて0:00に戻す | なし | 200、`PresenterTimer` | 409 `invalid_state` |
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
-- 開始を受け付けるのは、準備中の発表だけである。終了とスライドの切り替えを受け付けるのは、発表中の発表だけである
-- 発表中の発表への開始と、終了した発表への終了も、409と `invalid_state` を返す。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる（[062](adr/062-reject-repeated-start-and-end-with-invalid-state.md)）
+- 開始を受け付けるのは、一度も開始していない準備中の発表だけである。終了、準備に戻す操作、スライドの切り替えを受け付けるのは、発表中の発表だけである。発表に戻す操作を受け付けるのは、一度開始した準備中の発表と、終了した発表だけである（[111](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）
+- 受け付ける状態でないときは、409と `invalid_state` を返す。もう行き先の状態になっている発表に同じ操作が届いたときも同じである。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる
+- 準備に戻す操作は、状態だけを変える。現在のスライド、発表者が出したスライドの範囲、経過時間、届いた「！」は残る
+- 発表に戻す操作は、最後に出していたスライドから続け、経過時間を0:00に戻す。`state_changed` のあとに、`timer_changed` を発表者用 URL の接続に配る
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、発表名と発表者名の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
+- 「！」が1件でも届いた発表への PDF の入れ直しには、409と `invalid_state` を返す（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 - PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
 - 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
 - 画像の保存を受け付けるのは、画像がそろう前の発表と、PDF を入れ直している発表だけである。ほかの発表には409と `invalid_state` を返す。入れ直している発表では、スライド番号を新しいページ数で確かめる
 - 画像は1枚につき5MBまでで、値は `shared/limits.ts` の `SLIDE_IMAGE_MAX_BYTES` にある。本文を読む前に、`Content-Length` が2枚分の上限とフォームの区切りの分を超えていないかを確かめる。`Content-Length` がないときと0のときは、400と `invalid_input` を返す
 - 画像は `File.type` が `image/webp` で、先頭の4バイトが `RIFF`、8バイト目からの4バイトが `WEBP` のものだけを受け付ける
 - 完了は、R2 に全ページの一覧用と表示用の画像があるときだけ受け付ける。入れ直している発表では、新しい PDF の画像だけを数える。1枚でもないときは409と `invalid_state` を返す。すでに完了していて入れ直していない発表には、何もせずに204を返す
-- 入れ直しを完了したときは、`slides_changed` を配る
+- 入れ直しを完了したときは、現在のスライドと発表者が出したスライドの範囲を新しいページ数に収めてから、`slides_changed` を配る
 - 経過時間を始める操作と0:00に戻す操作を受け付けるのは、発表中の発表だけである
 - 経過時間が動いているときの始める操作も、409と `invalid_state` を返す。止まっているときの0:00に戻す操作は成功し、`timer_changed` を配る（[066](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)）
-- `GET …/timer` は発表の状態を確かめず、保存してある値を返す。終了したあとは最後に始めた時刻が返る
+- `GET …/timer` は発表の状態を確かめず、保存してある値を返す。終了したあとは最後に始めた時刻が返る。発表に戻すと null に戻る
 - 発表者ツール画面は開いたときとつなぎ直したときに、`GET …/timer` で経過時間の状態を取る（[051](adr/051-hold-elapsed-time-as-start-time-and-serve-it-on-its-own-route.md)）
 - 発表者ツール画面は WebSocket がつながってから `GET …/timer` を送る。応答を待つ間に `timer_changed` が届いたら、その応答は使わない（[080](adr/080-discard-timer-response-when-timer-changed-arrived-first.md)）
 
@@ -124,8 +129,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 - 「！」を受け付けるのは、発表中の発表だけである
 - 「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
-- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[071](adr/071-return-all-exclamations-with-time-origin-in-one-response.md)）
-- 「！」の一覧に、件数の上限とページ分けはない（[071](adr/071-return-all-exclamations-with-time-origin-in-one-response.md)）
+- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
+- 「！」の一覧に、件数の上限とページ分けはない（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
 - 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す。取り出せなかったときは、前後の空白を除いて全角英数字と半角カナの幅を揃えた文章を1つの言葉にする（「！」は「!」になる）（[093](adr/093-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[096](adr/096-queue-word-extraction-per-presentation-in-durable-object.md)）
 
 ### スライドの画像
@@ -163,6 +168,7 @@ type PresenterSlide = Slide & { script: string };
 type PresenterPresentation = PresentationProgress & {
   startedAt: number | null;
   endedAt: number | null;
+  hasExclamations: boolean;
   joinCode: string;
   presentationName: string;
   presenterName: string;
@@ -205,14 +211,15 @@ type ExclamationList = {
 type PresenterTimer = { timerStartedAt: number | null };
 ```
 
-- 発表が準備中のあいだ、`currentSlide` は null である。終了のあとは最後に出していたスライドの番号になる
+- 一度も開始していない発表では、`currentSlide` は null である。準備に戻したあとと終了のあとは、最後に出していたスライドの番号になる
 - `slides` はスライド番号の順に並ぶ。`thumbnailUrl` は一覧用の画像の URL、`imageUrl` は表示用の画像の URL である
 - 台本（`script`）が入るのは、発表者用の応答だけである。発表名（`presentationName`）と発表者名（`presenterName`）は、発表者用と聴取者用の応答に入る。聴取者用の応答には、発表の状態によらず入る（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
 - 表示用の応答には、台本、発表名、発表者名、参加リンクの文字列、発表者用の文字列が入らない。聴取者用の応答には、台本、参加リンクの文字列、発表者用の文字列が入らない
 - 発表名の初期値は、元の PDF のファイル名から末尾の `.pdf` を外した値である。発表者名は、入力していないときは空の文字列である
-- `maxShownSlide` は発表者が出した中で最大のスライド番号である。準備中は0である。発表者が一度でも出したスライドは、1からこの番号までである
-- `startedAt` は発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。準備中は両方が null、発表中は `endedAt` だけが null である。入るのは発表者用と聴取者用の応答で、表示用の応答には入らない（[106](adr/106-return-start-and-end-times-in-presenter-and-audience-presentation.md)）
-- `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である。経過時間を始めていれば `timerStartedAt`、始めていないときと0:00に戻したあとは発表中になった時刻で、準備中は null になる
+- `maxShownSlide` は発表者が出した中で最大のスライド番号である。一度も開始していない発表では0である。準備に戻しても、発表に戻しても下がらない。発表者が一度でも出したスライドは、1からこの番号までである
+- `hasExclamations` は、その発表に「！」が1件でも届いていれば true になる。true の発表では PDF を入れ直せない。入るのは発表者用の応答だけである（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
+- `startedAt` は最後に発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。一度も開始していない発表では両方が null である。一度開始した発表では、準備中でも `startedAt` が入る。`endedAt` が入るのは終了している間だけで、発表に戻すと null に戻る。入るのは発表者用と聴取者用の応答で、表示用の応答には入らない（[112](adr/112-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md)）
+- `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である。経過時間を始めていれば `timerStartedAt`、始めていないときと0:00に戻したあとは最後に発表中になった時刻で、一度も開始していない発表では null になる。発表に戻すと起点が新しくなり、戻る前の「！」は起点より前になる
 - `exclamations` は送信時刻の古い順に並ぶ
 - `exclamationWords` には、言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない。`Word` の `id` は発表の中で同じ反応の言葉に共通で、`text` は最初に保存した表記である。1つの「！」の `words` に同じ言葉は1つだけ入る（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）
 - `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
@@ -272,7 +279,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す（[104](adr/104-reload-join-presentation-on-every-websocket-open-and-slides-changed.md)）。
 
-いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始と終了のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、「！」の言葉を保存したときの `exclamation_words_added`、経過時間を始めたときと0:00に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
+いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始、終了、準備に戻す操作、発表に戻す操作のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、「！」の言葉を保存したときの `exclamation_words_added`、経過時間を始めたとき、0:00に戻したとき、発表に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
 
 ### 画面からつなぐ
 
