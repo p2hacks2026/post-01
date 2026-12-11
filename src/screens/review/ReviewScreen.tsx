@@ -101,7 +101,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
       sidebar={
         <ReviewSlideList slides={slides} currentIndex={currentIndex} onSelect={scrollToSlide} />
       }
-      // 上の行の縦の中心を、左の列の上の帯（高さ 64px）の中心にそろえる。上の余白を変えるときは SlideSection の scroll-mt と最後のまとまりの高さも合わせる
+      // 上の行の縦の中心を、左の列の上の帯（高さ 64px）の中心にそろえる
       contentClassName="px-8 pt-3 pb-10"
     >
       <div ref={contentRef} className="flex flex-col gap-8">
