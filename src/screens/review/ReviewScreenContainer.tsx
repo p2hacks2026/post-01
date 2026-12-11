@@ -2,6 +2,8 @@ import type { ExclamationList, ExclamationWords } from "@shared/exclamation";
 import type { AudiencePresentation, PresenterPresentation } from "@shared/presentation";
 import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
+import { useNotice } from "../../components/Notice";
+import { joinUrl } from "../../features/presentation-links/join-url";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -14,6 +16,7 @@ import { type ReviewContent, ReviewScreen } from "./ReviewScreen";
 import { useHtmlExport } from "./useHtmlExport";
 
 const WORDS_SETTLED_MS = 30_000;
+const COPY_FAILED_MESSAGE = "参加リンクをコピーできませんでした";
 
 type ReviewData = Omit<ReviewContent, "wordCloud"> & {
   exclamationWords: ExclamationWords[];
@@ -115,22 +118,25 @@ function useReviewWords(lookup: PresentationLookup<ReviewData>) {
   );
 }
 
+type PresenterReviewProps = { presenterToken: string; joinCode: string };
+
 type ReviewScreenContainerProps =
-  | { view: "presenter"; presenterToken: string }
+  | ({ view: "presenter" } & PresenterReviewProps)
   | { view: "audience"; joinCode: string };
 
 export function ReviewScreenContainer(props: ReviewScreenContainerProps) {
   return props.view === "presenter" ? (
-    <PresenterReview presenterToken={props.presenterToken} />
+    <PresenterReview {...props} />
   ) : (
     <AudienceReview joinCode={props.joinCode} />
   );
 }
 
-function PresenterReview({ presenterToken }: { presenterToken: string }) {
+function PresenterReview({ presenterToken, joinCode }: PresenterReviewProps) {
   const lookup = useSettledReview(presenterToken, loadPresenterReview);
   const words = useReviewWords(lookup);
   const htmlExport = useHtmlExport();
+  const notice = useNotice();
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { exclamationWords: _, ...review } = lookup.presentation;
   return (
@@ -138,6 +144,8 @@ function PresenterReview({ presenterToken }: { presenterToken: string }) {
       view="presenter"
       {...review}
       wordCloud={<WordCloud words={words} variant="review" />}
+      joinUrl={joinUrl(joinCode)}
+      onCopyJoinLinkFailed={() => notice.show(COPY_FAILED_MESSAGE)}
       exportHtmlStatus={htmlExport.status}
       onExportHtml={() => htmlExport.run(lookup.presentation)}
     />
@@ -147,6 +155,7 @@ function PresenterReview({ presenterToken }: { presenterToken: string }) {
 function AudienceReview({ joinCode }: { joinCode: string }) {
   const lookup = useSettledReview(joinCode, loadAudienceReview);
   const words = useReviewWords(lookup);
+  const notice = useNotice();
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { exclamationWords: _, ...review } = lookup.presentation;
   return (
@@ -154,6 +163,8 @@ function AudienceReview({ joinCode }: { joinCode: string }) {
       view="audience"
       {...review}
       wordCloud={<WordCloud words={words} variant="review" />}
+      joinUrl={joinUrl(joinCode)}
+      onCopyJoinLinkFailed={() => notice.show(COPY_FAILED_MESSAGE)}
     />
   );
 }

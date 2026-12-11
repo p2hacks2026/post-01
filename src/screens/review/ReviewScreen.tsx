@@ -4,9 +4,11 @@ import type { Slide } from "@shared/presentation";
 import { IconFileExport } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { currentSlideIndex } from "./current-slide";
 import { ExclamationCounts } from "./ExclamationCounts";
 import { formatPresentationTime } from "./presentation-time";
+import { reviewButtonClass } from "./review-button";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
 
@@ -28,8 +30,11 @@ export type ReviewContent = {
 };
 
 // 発表者用 URL では発表者用の表示、参加リンクでは HTML 出力ボタンのない聴取者用の表示にする
-export type ReviewScreenProps = ReviewContent &
-  (
+// 参加リンクのコピーボタンはどちらの表示にも置く
+export type ReviewScreenProps = ReviewContent & {
+  joinUrl: string;
+  onCopyJoinLinkFailed: () => void;
+} & (
     | { view: "presenter"; exportHtmlStatus: ExportHtmlStatus; onExportHtml: () => void }
     | { view: "audience" }
   );
@@ -105,14 +110,27 @@ export function ReviewScreen(props: ReviewScreenProps) {
       contentClassName="px-8 pt-3 pb-10"
     >
       <div ref={contentRef} className="flex flex-col gap-8">
-        {/* ボタンのない表示でも下の位置を変えないよう、行の高さはボタンと同じ 40px に固める */}
+        {/* 下の位置を変えないよう、行の高さはボタンと同じ 40px に固め、入りきらない日付は「…」で切る */}
         <div className="flex h-10 items-center gap-4">
-          <p className="flex-1 text-xl font-bold tracking-[0.04em]">
+          <p className="min-w-0 flex-1 truncate text-xl font-bold tracking-[0.04em]">
             {formatPresentationTime(startedAt, timeOrigin, endedAt)}
           </p>
-          {props.view === "presenter" && (
-            <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
+          {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
+          {props.view === "presenter" && props.exportHtmlStatus === "failed" && (
+            <p role="alert" className="shrink-0 text-sm font-bold text-error">
+              HTMLファイルを作れませんでした
+            </p>
           )}
+          <div className="flex items-center gap-2">
+            {props.view === "presenter" && (
+              <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
+            )}
+            <CopyJoinLinkButton
+              joinUrl={props.joinUrl}
+              className={reviewButtonClass}
+              onCopyFailed={props.onCopyJoinLinkFailed}
+            />
+          </div>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
         <div className="h-99.5">{wordCloud}</div>
@@ -147,22 +165,14 @@ function HtmlExportButton({
   onExport: () => void;
 }) {
   return (
-    <>
-      {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
-      {status === "failed" && (
-        <p role="alert" className="shrink-0 text-sm font-bold text-error">
-          HTMLファイルを作れませんでした
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={status === "exporting"}
-        className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold disabled:opacity-50"
-        onClick={onExport}
-      >
-        <IconFileExport aria-hidden className="size-6" />
-        {status === "exporting" ? "作成中…" : "HTML出力"}
-      </button>
-    </>
+    <button
+      type="button"
+      disabled={status === "exporting"}
+      className={reviewButtonClass}
+      onClick={onExport}
+    >
+      <IconFileExport aria-hidden className="size-6" />
+      {status === "exporting" ? "作成中…" : "HTML出力"}
+    </button>
   );
 }

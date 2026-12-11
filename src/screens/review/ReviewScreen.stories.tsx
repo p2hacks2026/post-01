@@ -81,6 +81,8 @@ function argsFor(exclamationCounts: readonly number[]) {
     wordCloud: (
       <WordCloud words={countWords(exclamations, wholeTextWords(exclamations))} variant="review" />
     ),
+    joinUrl: "https://example.com/join/ABC-DEF",
+    onCopyJoinLinkFailed: fn(),
     exportHtmlStatus: "idle" as const,
     onExportHtml: fn(),
   };

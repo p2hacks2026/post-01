@@ -60,7 +60,11 @@ function ByState({
       return (
         <>
           <ConnectionLostNotice status={status} />
-          <ReviewScreenContainer view="presenter" presenterToken={presenterToken} />
+          <ReviewScreenContainer
+            view="presenter"
+            presenterToken={presenterToken}
+            joinCode={presentation.joinCode}
+          />
         </>
       );
   }
