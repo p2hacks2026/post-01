@@ -16,12 +16,13 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
   const listRef = useRef<HTMLUListElement>(null);
   const tops = useRef<Map<string, number>>(null);
   const moves = useRef(new Map<string, Animation>());
+  const elements = useRef(new Map<string, HTMLLIElement>());
 
   useLayoutEffect(() => {
     const list = listRef.current!;
     const listTop = list.getBoundingClientRect().top - list.scrollTop;
-    const rows = items.map((item, index) => {
-      const element = list.children[index] as HTMLElement;
+    const rows = items.map((item) => {
+      const element = elements.current.get(item.id)!;
       const offset = new DOMMatrixReadOnly(getComputedStyle(element).transform).m42;
       const top = element.getBoundingClientRect().top - listTop - offset;
       return { id: item.id, element, top, offset };
@@ -35,9 +36,8 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
     // 動きを減らす設定のときは、メニューの開閉と同じく動かさず、透明から不透明への切り替えだけにする
     const canMove =
       list.scrollTop <= 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const elements = new Map(rows.map(({ id, element }) => [id, element]));
     for (const motion of rowMotions(previous, rows)) {
-      const element = elements.get(motion.id)!;
+      const element = elements.current.get(motion.id)!;
       if (motion.kind === "enter") {
         element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: EASING });
         continue;
@@ -67,7 +67,16 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
         {items.map((item) => {
           const kind = EXCLAMATION_KINDS.find((kind) => kind.id === item.kind)!;
           return (
-            <li key={item.id} className="flex items-center gap-3">
+            <li
+              key={item.id}
+              ref={(element) => {
+                elements.current.set(item.id, element!);
+                return () => {
+                  elements.current.delete(item.id);
+                };
+              }}
+              className="flex items-center gap-3"
+            >
               <img
                 src={EXCLAMATION_KIND_ICONS[kind.id]}
                 alt={kind.name}
