@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { useState } from "react";
 import { expect, fn, spyOn, waitFor, within } from "storybook/test";
-import { Notice } from "../../components/Notice";
+import { useNotice, usePersistentNotice } from "../../components/Notice";
 import { slideNumberAfter } from "../../features/display-window/slide-keys";
 import { wholeTextWords } from "../../features/exclamation/stories/whole-text-words";
 import { countWords } from "../../features/exclamation/word-cloud";
@@ -255,11 +255,16 @@ export const ConnectionLost: Story = {
   ),
 };
 
+function OperationFailedNotice() {
+  usePersistentNotice("スライドを切り替えられませんでした");
+  return null;
+}
+
 export const OperationFailed: Story = {
   render: (args) => (
     <>
       <InteractiveScreen {...args} />
-      <Notice>スライドを切り替えられませんでした</Notice>
+      <OperationFailedNotice />
     </>
   ),
 };
@@ -273,28 +278,29 @@ export const JoinLinkCopied: Story = {
 };
 
 function ScreenWithCopyFailedNotice(props: PresenterToolScreenProps) {
-  const [failed, setFailed] = useState(false);
+  const notice = useNotice();
   return (
-    <>
-      <InteractiveScreen
-        {...props}
-        onCopyJoinLinkFailed={() => {
-          props.onCopyJoinLinkFailed();
-          setFailed(true);
-        }}
-      />
-      {failed && <Notice>参加リンクをコピーできませんでした</Notice>}
-    </>
+    <InteractiveScreen
+      {...props}
+      onCopyJoinLinkFailed={() => {
+        props.onCopyJoinLinkFailed();
+        notice.show("参加リンクをコピーできませんでした");
+      }}
+    />
   );
 }
 
 export const JoinLinkCopyFailed: Story = {
   render: (args) => <ScreenWithCopyFailedNotice {...args} />,
-  play: async ({ canvas, userEvent, args }) => {
+  play: async ({ canvas, canvasElement, userEvent, args }) => {
     spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     await userEvent.click(canvas.getByRole("button", { name: "参加リンクをコピー" }));
     await expect(args.onCopyJoinLinkFailed).toHaveBeenCalledOnce();
-    await expect(await canvas.findByText("参加リンクをコピーできませんでした")).toBeVisible();
+    // 知らせは画面の外のポータルに、透明から出てくる
+    const notice = await within(canvasElement.ownerDocument.body).findByText(
+      "参加リンクをコピーできませんでした",
+    );
+    await waitFor(() => expect(notice).toBeVisible());
   },
 };
 

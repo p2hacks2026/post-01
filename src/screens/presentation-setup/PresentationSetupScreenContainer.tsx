@@ -2,7 +2,7 @@ import type { PresenterPresentation } from "@shared/presentation";
 import { presentationNameFromFilename } from "@shared/presentation-name";
 import { useEffect, useRef, useState } from "react";
 import { client } from "../../api";
-import { Notice, useNoticeMessage } from "../../components/Notice";
+import { useNotice } from "../../components/Notice";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { joinUrl } from "../../features/presentation-links/join-url";
 import type { SlideUpload } from "./import-pdf";
@@ -159,7 +159,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   const [startFailed, setStartFailed] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
-  const [notice, setNotice] = useNoticeMessage();
+  const notice = useNotice();
   const replaceRequest = useRef<AbortController | null>(null);
   useEffect(() => () => replaceRequest.current?.abort(), []);
   const [autosave] = useState(
@@ -212,12 +212,12 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
         ? await uploadSlides(prepared.upload, controller.signal)
         : prepared;
       if (!uploaded.ok) {
-        setNotice(replaceErrorMessage(uploaded.reason));
+        notice.show(replaceErrorMessage(uploaded.reason));
         return;
       }
       await reloadSlides(controller.signal);
     } catch {
-      if (!controller.signal.aborted) setNotice(replaceErrorMessage("failed"));
+      if (!controller.signal.aborted) notice.show(replaceErrorMessage("failed"));
     } finally {
       replaceRequest.current = null;
       if (!controller.signal.aborted) setReplacing(false);
@@ -229,7 +229,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   async function saveScriptsBeforeReplace(signal: AbortSignal) {
     const saved = await autosave.flush();
     if (!saved && !signal.aborted) {
-      setNotice("台本を保存できなかったため、PDFを差し替えられませんでした");
+      notice.show("台本を保存できなかったため、PDFを差し替えられませんでした");
     }
     return saved;
   }
@@ -251,36 +251,33 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   }
 
   return (
-    <>
-      <PresentationSetupScreen
-        view="prepared"
-        names={names}
-        onNamesSave={async (newNames) => {
-          const saved = await saveNames(presenterToken, newNames).catch(() => false);
-          if (saved) setNames(newNames);
-          return saved;
-        }}
-        slides={slides}
-        joinUrl={joinUrl(presentation.joinCode)}
-        onOpenDisplay={openDisplay}
-        onCopyJoinLinkFailed={() => setNotice("参加リンクをコピーできませんでした")}
-        scriptSaveFailed={scriptSaveFailed}
-        starting={starting}
-        startFailed={startFailed}
-        replacing={replacing}
-        reloadFailed={reloadFailed}
-        onScriptChange={(index, script) => {
-          setSlides((current) =>
-            current.map((slide, i) => (i === index ? { ...slide, script } : slide)),
-          );
-          autosave.edit(index + 1, script);
-        }}
-        onStart={start}
-        onPdfReplace={(file) => void replacePdf(file)}
-        onPdfReject={(reason) => setNotice(IMPORT_ERROR_MESSAGES[reason])}
-      />
-      {notice !== null && <Notice>{notice}</Notice>}
-    </>
+    <PresentationSetupScreen
+      view="prepared"
+      names={names}
+      onNamesSave={async (newNames) => {
+        const saved = await saveNames(presenterToken, newNames).catch(() => false);
+        if (saved) setNames(newNames);
+        return saved;
+      }}
+      slides={slides}
+      joinUrl={joinUrl(presentation.joinCode)}
+      onOpenDisplay={openDisplay}
+      onCopyJoinLinkFailed={() => notice.show("参加リンクをコピーできませんでした")}
+      scriptSaveFailed={scriptSaveFailed}
+      starting={starting}
+      startFailed={startFailed}
+      replacing={replacing}
+      reloadFailed={reloadFailed}
+      onScriptChange={(index, script) => {
+        setSlides((current) =>
+          current.map((slide, i) => (i === index ? { ...slide, script } : slide)),
+        );
+        autosave.edit(index + 1, script);
+      }}
+      onStart={start}
+      onPdfReplace={(file) => void replacePdf(file)}
+      onPdfReject={(reason) => notice.show(IMPORT_ERROR_MESSAGES[reason])}
+    />
   );
 }
 
