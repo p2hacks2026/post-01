@@ -1,13 +1,16 @@
 import type { ExclamationWords } from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICON_DATA_URLS } from "../../features/exclamation/kind-icon-data-urls";
-import { countWords, sizeWords } from "../../features/exclamation/word-cloud";
+import { loadCloudFont, placeWords } from "../../features/exclamation/cloud-layout";
+import { countWords } from "../../features/exclamation/word-cloud";
+import { VARIANT_STYLES } from "../../features/exclamation/WordCloud";
 import {
   buildHtmlExport,
   type HtmlExportInput,
   type HtmlExportSlide,
   WORD_CLOUD_HEADING,
 } from "../../features/html-export/buildHtmlExport";
+import { CLOUD_AREA } from "../../features/html-export/cloud-area";
 import { downloadHtml } from "../../features/html-export/download";
 import { embedFonts } from "../../features/html-export/embed-fonts";
 import { htmlFileName } from "../../features/html-export/file-name";
@@ -36,21 +39,26 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
       })),
     });
   }
-  // TODO: HTML 出力の言葉の大きさが決まるまで 20px から 64px にする（#213）
-  const words = sizeWords(
-    countWords(
-      source.slides.flatMap((slide) => slide.exclamations),
-      source.exclamationWords,
-    ),
-    { minFontSize: 20 },
+  const words = countWords(
+    source.slides.flatMap((slide) => slide.exclamations),
+    source.exclamationWords,
   );
+  // 振り返り画面と同じ決まりで、ファイルを作るときに1回だけ置く。読み込めなくても代わりの書体で並べる
+  await loadCloudFont(words).catch(() => []);
+  const placed = placeWords(words, CLOUD_AREA, VARIANT_STYLES.review.minFontSize, new Map());
   const input: Omit<HtmlExportInput, "fontFaceCss"> = {
     title: source.presentationName,
     presentationName: source.presentationName,
     presenterName: source.presenterName,
     presentationTime: formatPresentationTime(source.startedAt, source.timeOrigin, source.endedAt),
     slides,
-    words: words.map(({ label, fontSize, color }) => ({ label, fontSize, color })),
+    words: placed.map(({ word, label, x, y, fontSize }) => ({
+      label,
+      x,
+      y,
+      fontSize,
+      color: word.color,
+    })),
     kindIconDataUrls: EXCLAMATION_KIND_ICON_DATA_URLS,
   };
   // 入れる書体を選ぶために、書体なしで一度作ったファイルの文字を使う
@@ -59,5 +67,5 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
     cloud: WORD_CLOUD_HEADING + input.words.map((word) => word.label).join(""),
   });
   const html = buildHtmlExport({ ...input, fontFaceCss });
-  downloadHtml(html, htmlFileName(source.presentationName));
+  downloadHtml(html, htmlFileName(source.presentationName, source.startedAt));
 }
