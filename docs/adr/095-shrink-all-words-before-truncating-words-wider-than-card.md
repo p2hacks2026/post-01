@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[107-place-html-export-words-like-review-screen-and-write-them-as-svg.md](107-place-html-export-words-like-review-screen-and-write-them-as-svg.md) を参照）
+置き換え済み（[108-place-html-export-words-like-review-screen-and-write-them-as-svg.md](108-place-html-export-words-like-review-screen-and-write-them-as-svg.md) を参照）
 
 ## 背景
 
