@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[128-reload-presentation-on-slides-changed-and-reconnect-and-on-state-change-in-presenter-switch.md](128-reload-presentation-on-slides-changed-and-reconnect-and-on-state-change-in-presenter-switch.md) を参照）
+置き換え済み（[128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md](128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md) を参照）
 
 ## 背景
 
