@@ -16,7 +16,7 @@
   /* Figma での名前は「base」（--color-base だと text-base が文字サイズではなく色を出すので -bg を付ける） */
   --color-base-bg: #3e3d45;
 
-  /* light はスタート画面のカード、dark は発表準備画面・発表ツール画面・コメント画面・振り返り画面で使う */
+  /* light は発表が見つからない画面と読み込みに失敗した画面、dark はスタート画面・発表準備画面・発表ツール画面・コメント画面・振り返り画面で使う */
   --color-light-bg: #ffffff;
   --color-light-text: #1a1a1a;
   /* Figma での名前は、light-border が「line」、light-text-muted が「text/help」 */
@@ -48,5 +48,10 @@
   /* iOS 26 以降の Safari で、ダイアログの背景が画面全体を覆うようにする */
   body {
     position: relative;
+  }
+
+  /* 読み込み中や画面の外側を白く光らせない */
+  html {
+    background-color: var(--color-dark-bg);
   }
 }

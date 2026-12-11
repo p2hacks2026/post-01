@@ -1,7 +1,7 @@
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fireEvent, fn, userEvent, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
 
@@ -140,8 +140,7 @@ const readOnlyArgs = {
   view: "read-only",
   lastSlideNumber: 12,
   exclamations: readOnlyExclamations,
-  onPreviousSlide: fn(),
-  onNextSlide: fn(),
+  onSwitchSlide: fn(),
 } as const;
 
 export const ReadOnlyFirst: Story = {
@@ -168,5 +167,41 @@ export const ReadOnlyLast: Story = {
     slideNumber: 12,
     nextSlideImageUrl: null,
     exclamations: readOnlyExclamations.map((item) => ({ ...item, slideNumber: 12 })),
+  },
+};
+
+// 閲覧専用の表示は ←、→、Space だけで切り替え、フォーカスのあるボタンは Enter で押せる
+export const ReadOnlySlideKeys: Story = {
+  args: {
+    ...readOnlyArgs,
+    slideNumber: 4,
+    nextSlideImageUrl: slideImageUrl,
+    exclamations: readOnlyExclamations.map((item) => ({ ...item, slideNumber: 4 })),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const { onSwitchSlide } = readOnlyArgs;
+    canvas.getByRole("button", { name: "次のスライド" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(onSwitchSlide).toHaveBeenLastCalledWith("next");
+    canvas.getByRole("button", { name: "前のスライド" }).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(onSwitchSlide).toHaveBeenLastCalledWith("previous");
+    await userEvent.keyboard("[Space]");
+    await expect(onSwitchSlide).toHaveBeenLastCalledWith("next");
+    await expect(onSwitchSlide).toHaveBeenCalledTimes(3);
+    await userEvent.keyboard("{ArrowDown}{ArrowUp}{PageDown}{PageUp}{Home}{End}");
+    await expect(onSwitchSlide).toHaveBeenCalledTimes(3);
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(onSwitchSlide).toHaveBeenLastCalledWith("previous");
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(onSwitchSlide).toHaveBeenLastCalledWith("next");
+    await expect(onSwitchSlide).toHaveBeenCalledTimes(5);
+
+    const [first] = canvas.getAllByRole("button", { name: "ワァ！" });
+    first!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(await canvas.findByText("この視点はなかった！")).toBeVisible();
+    await expect(onSwitchSlide).toHaveBeenCalledTimes(5);
   },
 };

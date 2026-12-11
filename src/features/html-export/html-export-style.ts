@@ -48,6 +48,8 @@ img { display: block; }
 /* 吹き出しの下の「○」の中心が「！」の位置に来るように、アイコンの幅の半分と、アイコンと「○」の高さから「○」の半径を引いた分だけずらす */
 .callout { display: flex; align-items: flex-start; gap: 20px; width: max-content; transform: translate(-30px, -78px); }
 .marker[aria-pressed="true"], .callout[aria-pressed="false"] { display: none; }
+/* 吹き出しを出している間は、ほかの「○」を薄くして吹き出しを目立たせる。振り返り画面と同じ値にする */
+.page:has(.callout[aria-pressed="true"]) .marker { opacity: 0.3; }
 /* 選んだ吹き出しが、DOM で後ろにある「○」に隠れないようにする */
 .callout[aria-pressed="true"] { z-index: 1; }
 .callout-pin { display: flex; flex-direction: column; align-items: center; gap: 10px; }
