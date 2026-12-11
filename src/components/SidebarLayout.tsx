@@ -20,8 +20,11 @@ const sidebarColumn = cva("relative flex shrink-0 flex-col border-primary", {
 });
 
 // 左右の余白と中の間は画面ごとに違うので、header に渡す中身の側で付ける
-const sidebarHeader = cva("flex h-16 shrink-0 items-center border-primary", {
-  variants: { tone: { light: "border-b", dark: "border-b-2" } },
+const sidebarHeader = cva("flex shrink-0 items-center border-primary", {
+  variants: {
+    tone: { light: "border-b", dark: "border-b-2" },
+    headerSize: { regular: "h-16", tall: "h-18" },
+  },
 });
 
 const handleBar = cva("h-11 w-1", {
@@ -29,9 +32,11 @@ const handleBar = cva("h-11 w-1", {
 });
 
 type Tone = NonNullable<VariantProps<typeof layout>["tone"]>;
+type HeaderSize = NonNullable<VariantProps<typeof sidebarHeader>["headerSize"]>;
 
 export function SidebarLayout({
   tone,
+  headerSize,
   initialSidebarWidth,
   header,
   sidebar,
@@ -40,6 +45,7 @@ export function SidebarLayout({
   children,
 }: {
   tone: Tone;
+  headerSize: HeaderSize;
   initialSidebarWidth: number;
   header?: ReactNode;
   sidebar: ReactNode;
@@ -53,7 +59,7 @@ export function SidebarLayout({
   return (
     <main className={layout({ tone })}>
       <div className={sidebarColumn({ tone })} style={{ width: sidebarWidth }}>
-        <div className={sidebarHeader({ tone })}>{header}</div>
+        <div className={sidebarHeader({ tone, headerSize })}>{header}</div>
         <div className="flex-1 overflow-y-auto">{sidebar}</div>
         {sidebarFooter}
         <div

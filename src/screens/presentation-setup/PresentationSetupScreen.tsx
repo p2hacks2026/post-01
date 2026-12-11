@@ -52,12 +52,15 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   const [chosenIndex, setSelectedIndex] = useState(0);
 
   const header = (
-    <div className="flex min-w-0 flex-1 items-center gap-2 px-3">
-      {/* truncate の overflow: hidden では、g や y の下が normal の行の高さからはみ出して切れる */}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 font-bold *:overflow-x-clip *:text-ellipsis *:whitespace-nowrap">
-        <p className="min-h-lh text-xl/[normal]">{props.names.presentationName}</p>
+    // 下の線の 2px を上にも空け、線を含めた帯の上下中央にそろえる
+    <div className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 pt-0.5">
+      {/* truncate の overflow: hidden では、g や y の下が行の高さからはみ出して切れる */}
+      <div
+        className={`flex min-w-0 flex-1 flex-col gap-2 font-bold *:overflow-x-clip *:text-ellipsis *:whitespace-nowrap ${props.names.presenterName ? "self-start pt-1.5" : ""}`}
+      >
+        <p className="min-h-lh text-xl/6">{props.names.presentationName}</p>
         {props.names.presenterName && (
-          <p className="leading-[normal] text-dark-text-muted">{props.names.presenterName}</p>
+          <p className="text-base/5 text-dark-text-muted">{props.names.presenterName}</p>
         )}
       </div>
       <SettingsCard
@@ -72,6 +75,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
     return (
       <SidebarLayout
         tone="dark"
+        headerSize="tall"
         initialSidebarWidth={280}
         header={header}
         sidebar={null}
@@ -111,6 +115,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
   return (
     <SidebarLayout
       tone="dark"
+      headerSize="tall"
       initialSidebarWidth={280}
       header={header}
       sidebar={
