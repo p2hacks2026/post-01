@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[122-reload-presentation-on-slides-changed-and-reconnect-and-on-state-change-in-presenter-switch.md](122-reload-presentation-on-slides-changed-and-reconnect-and-on-state-change-in-presenter-switch.md) を参照）
 
 ## 背景
 
