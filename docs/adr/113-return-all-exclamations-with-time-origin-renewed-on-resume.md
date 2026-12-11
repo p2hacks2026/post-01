@@ -8,7 +8,7 @@
 
 「！」の一覧の中身と、時間の起点の求め方は [071](071-return-all-exclamations-with-time-origin-in-one-response.md) で決めていた。071 は準備中の発表では `timerStartedAt` も `startedAt` も null なので、起点は null になるとしていた。
 
-発表中の発表を準備中に戻す操作と、一度開始した発表を発表中に戻す操作が加わった（[108](108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。準備に戻した発表では、準備中でも `startedAt` に値が入る。発表に戻す操作は `startedAt` を書き直し、`timerStartedAt` を null にする。071 の準備中の起点の行が変わるので、071 を全体で置き換える。
+発表中の発表を準備中に戻す操作と、一度開始した発表を発表中に戻す操作が加わった（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。準備に戻した発表では、準備中でも `startedAt` に値が入る。発表に戻す操作は `startedAt` を書き直し、`timerStartedAt` を null にする。071 の準備中の起点の行が変わるので、071 を全体で置き換える。
 
 仕様書の「[！](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=102-148)」の「時間の表示」は、次のように定めている。
 

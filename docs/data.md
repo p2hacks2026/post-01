@@ -196,11 +196,11 @@ CREATE TABLE IF NOT EXISTS progress (
 | 入れ直した PDF の枚数に収める | なし | `currentSlide` と `maxShownSlide`（新しい枚数を超えていれば、新しい枚数にする） | なし |
 
 - 経過時間を始めた時刻は、ルートが1回だけ作ってメソッドに渡し、応答にも同じ値を使う（[066](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)）
-- 終了しても、準備に戻しても、`timerStartedAt` は消さない。発表に戻すと null にする（[108](adr/108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）
+- 終了しても、準備に戻しても、`timerStartedAt` は消さない。発表に戻すと null にする（[111](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）
 - 準備に戻しても、`currentSlide` と `maxShownSlide` は消さない。発表に戻す操作は、残っている値から続ける
-- 入れ直した PDF の枚数に収める操作は、入れ直しを完了するルートが呼ぶ（[111](adr/111-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
+- 入れ直した PDF の枚数に収める操作は、入れ直しを完了するルートが呼ぶ（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 
-「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。発表に戻す操作がどちらも書き直すので、発表に戻る前の「！」は起点より前になる（[110](adr/110-return-all-exclamations-with-time-origin-renewed-on-resume.md)）。
+「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。発表に戻す操作がどちらも書き直すので、発表に戻る前の「！」は起点より前になる（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）。
 
 ### WebSocket の接続
 
@@ -312,7 +312,7 @@ sequenceDiagram
 - 切り替えの `UPDATE` の条件には、画像を確かめたバージョンを入れる。確かめている間に別の PDF で入れ直していたら、切り替えずに409を返す
 - 入れ直している途中にもう一度入れ直すと、入れ直しているバージョンとページ数を後の値で上書きする
 - 発表名は変えない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
-- 「！」が1件でも届いた発表では、PDF を保存せずに409を返す（[111](adr/111-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
+- 「！」が1件でも届いた発表では、PDF を保存せずに409を返す（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 
 ### 発表の途中で変わる値を変える
 
@@ -425,14 +425,14 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [発表は URL に出さない ID で識別し、3種類の URL の文字列から D1 でその ID を引く](adr/039-identify-presentation-by-internal-id-and-resolve-urls-in-d1.md)
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
-- [開始の時刻は最後に発表中になった時刻にし、発表者用と聴取者用の発表を引く応答で、終了の時刻と一緒に返す](adr/109-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md)
+- [開始の時刻は最後に発表中になった時刻にし、発表者用と聴取者用の発表を引く応答で、終了の時刻と一緒に返す](adr/112-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md)
 - [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/105-keep-presentation-and-presenter-names-in-presentations.md)
 - [R2 のキーと画像の URL に、PDF を取り込むたびに作るバージョンの文字列を入れる](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
 - [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)
 - [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
-- [準備に戻す操作と発表に戻す操作を足し、状態を変える操作は受け付ける状態でないとき409と `invalid_state` で断る](adr/108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)
+- [準備に戻す操作と発表に戻す操作を足し、状態を変える操作は受け付ける状態でないとき409と `invalid_state` で断る](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)
 - [スライドの画像は1枚ずつフォームで受け取り、置くバージョンの全ページがそろってから発表に使う](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)
 - [PDF の入れ直しでは、新しいバージョンに PDF と画像を置き、全ページがそろったときに1文の UPDATE で切り替える](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)
-- [「！」が届いた発表では PDF の入れ直しを断り、入れ直しを終えたら現在のスライドと出した範囲を新しい枚数に収める](adr/111-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)
+- [「！」が届いた発表では PDF の入れ直しを断り、入れ直しを終えたら現在のスライドと出した範囲を新しい枚数に収める](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)
 - [動いている経過時間を始める操作は409で断り、`timer_changed` は発表者用 URL の接続にだけ配る](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)

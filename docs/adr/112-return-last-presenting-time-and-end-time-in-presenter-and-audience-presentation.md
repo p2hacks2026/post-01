@@ -8,7 +8,7 @@
 
 開始と終了の時刻を返す応答は [106](106-return-start-and-end-times-in-presenter-and-audience-presentation.md) で決めていた。106 は開始の時刻を発表中になった時刻とし、準備中は両方の時刻が null、発表中は `endedAt` だけが null になるとしていた。
 
-発表中の発表を準備中に戻す操作と、一度開始した発表を発表中に戻す操作が加わった（[108](108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。発表に戻す操作は発表中になった時刻（`startedAt`）を書き直し、終了した時刻（`endedAt`）を null にする。準備に戻した発表では、準備中でも `startedAt` に値が入る。106 の、状態ごとに返す値の行と、開始の時刻の行が変わるので、106 を全体で置き換える。
+発表中の発表を準備中に戻す操作と、一度開始した発表を発表中に戻す操作が加わった（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。発表に戻す操作は発表中になった時刻（`startedAt`）を書き直し、終了した時刻（`endedAt`）を null にする。準備に戻した発表では、準備中でも `startedAt` に値が入る。106 の、状態ごとに返す値の行と、開始の時刻の行が変わるので、106 を全体で置き換える。
 
 仕様書の「[振り返り画面](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=148-2)」と「[HTML 出力](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=148-40)」は、日付と、発表の開始と終了の時間を出す。発表に戻った発表では、最後に発表中になった時刻と、最後に終了した時刻を出すと定めている。
 
@@ -28,7 +28,7 @@
 
 ### 106 から変えた決定
 
-- 発表に戻す操作は経過時間を0:00に戻すために `startedAt` を書き直す（[108](108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。応答は保存した値をそのまま返すので、開始の時刻は最後に発表中になった時刻になる。仕様書の振り返り画面の行とも合う
+- 発表に戻す操作は経過時間を0:00に戻すために `startedAt` を書き直す（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。応答は保存した値をそのまま返すので、開始の時刻は最後に発表中になった時刻になる。仕様書の振り返り画面の行とも合う
 - 最初に発表中になった時刻を別の値として持つ案は、下の「検討したほかの案」のとおり採用しなかった
 - 一度開始した発表かどうかを見分ける値を足さずに済むよう、準備に戻した発表でも `startedAt` を消さない
 - 準備に戻した発表でも `startedAt` が返るので、発表準備画面は、発表に戻す操作を出すかどうかを `startedAt` が null かどうかで決められる

@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[110-return-all-exclamations-with-time-origin-renewed-on-resume.md](110-return-all-exclamations-with-time-origin-renewed-on-resume.md) を参照）
+置き換え済み（[113-return-all-exclamations-with-time-origin-renewed-on-resume.md](113-return-all-exclamations-with-time-origin-renewed-on-resume.md) を参照）
 
 ## 背景
 

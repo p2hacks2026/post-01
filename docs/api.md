@@ -28,7 +28,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### PDF の入れ直し
 
-準備中の発表の PDF を入れ直す流れは次のとおりである（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。「！」が1件でも届いた発表では、入れ直せない（[111](adr/111-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）。
+準備中の発表の PDF を入れ直す流れは次のとおりである（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。「！」が1件でも届いた発表では、入れ直せない（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）。
 
 1. `PUT …/pdf` で PDF を送る。204が返る
 2. ページごとに `PUT …/slides/:slideNumber/images` で、新しい PDF の画像を送る
@@ -89,13 +89,13 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `POST …/timer/reset` | 経過時間を止めて0:00に戻す | なし | 200、`PresenterTimer` | 409 `invalid_state` |
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
-- 開始を受け付けるのは、一度も開始していない準備中の発表だけである。終了、準備に戻す操作、スライドの切り替えを受け付けるのは、発表中の発表だけである。発表に戻す操作を受け付けるのは、一度開始した準備中の発表と、終了した発表だけである（[108](adr/108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）
+- 開始を受け付けるのは、一度も開始していない準備中の発表だけである。終了、準備に戻す操作、スライドの切り替えを受け付けるのは、発表中の発表だけである。発表に戻す操作を受け付けるのは、一度開始した準備中の発表と、終了した発表だけである（[111](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）
 - 受け付ける状態でないときは、409と `invalid_state` を返す。もう行き先の状態になっている発表に同じ操作が届いたときも同じである。発表者用 URL を複数の画面で開いていて、同じ操作が重ねて届いたときに起きる
 - 準備に戻す操作は、状態だけを変える。現在のスライド、発表者が出したスライドの範囲、経過時間、届いた「！」は残る
 - 発表に戻す操作は、最後に出していたスライドから続け、経過時間を0:00に戻す。`state_changed` のあとに、`timer_changed` を発表者用 URL の接続に配る
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、発表名と発表者名の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
-- 「！」が1件でも届いた発表への PDF の入れ直しには、409と `invalid_state` を返す（[111](adr/111-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
+- 「！」が1件でも届いた発表への PDF の入れ直しには、409と `invalid_state` を返す（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 - PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
 - 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
 - 画像の保存を受け付けるのは、画像がそろう前の発表と、PDF を入れ直している発表だけである。ほかの発表には409と `invalid_state` を返す。入れ直している発表では、スライド番号を新しいページ数で確かめる
@@ -129,8 +129,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 - 「！」を受け付けるのは、発表中の発表だけである
 - 「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
-- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[110](adr/110-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
-- 「！」の一覧に、件数の上限とページ分けはない（[110](adr/110-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
+- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
+- 「！」の一覧に、件数の上限とページ分けはない（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
 - 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す。取り出せなかったときは、前後の空白を除いて全角英数字と半角カナの幅を揃えた文章を1つの言葉にする（「！」は「!」になる）（[093](adr/093-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[096](adr/096-queue-word-extraction-per-presentation-in-durable-object.md)）
 
 ### スライドの画像
@@ -217,8 +217,8 @@ type PresenterTimer = { timerStartedAt: number | null };
 - 表示用の応答には、台本、発表名、発表者名、参加リンクの文字列、発表者用の文字列が入らない。聴取者用の応答には、台本、参加リンクの文字列、発表者用の文字列が入らない
 - 発表名の初期値は、元の PDF のファイル名から末尾の `.pdf` を外した値である。発表者名は、入力していないときは空の文字列である
 - `maxShownSlide` は発表者が出した中で最大のスライド番号である。一度も開始していない発表では0である。準備に戻しても、発表に戻しても下がらない。発表者が一度でも出したスライドは、1からこの番号までである
-- `hasExclamations` は、その発表に「！」が1件でも届いていれば true になる。true の発表では PDF を入れ直せない。入るのは発表者用の応答だけである（[111](adr/111-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
-- `startedAt` は最後に発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。一度も開始していない発表では両方が null である。一度開始した発表では、準備中でも `startedAt` が入る。`endedAt` が入るのは終了している間だけで、発表に戻すと null に戻る。入るのは発表者用と聴取者用の応答で、表示用の応答には入らない（[109](adr/109-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md)）
+- `hasExclamations` は、その発表に「！」が1件でも届いていれば true になる。true の発表では PDF を入れ直せない。入るのは発表者用の応答だけである（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
+- `startedAt` は最後に発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。一度も開始していない発表では両方が null である。一度開始した発表では、準備中でも `startedAt` が入る。`endedAt` が入るのは終了している間だけで、発表に戻すと null に戻る。入るのは発表者用と聴取者用の応答で、表示用の応答には入らない（[112](adr/112-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md)）
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である。経過時間を始めていれば `timerStartedAt`、始めていないときと0:00に戻したあとは最後に発表中になった時刻で、一度も開始していない発表では null になる。発表に戻すと起点が新しくなり、戻る前の「！」は起点より前になる
 - `exclamations` は送信時刻の古い順に並ぶ
 - `exclamationWords` には、言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない。`Word` の `id` は発表の中で同じ反応の言葉に共通で、`text` は最初に保存した表記である。1つの「！」の `words` に同じ言葉は1つだけ入る（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）

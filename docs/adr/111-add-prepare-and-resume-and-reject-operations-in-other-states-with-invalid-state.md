@@ -21,7 +21,7 @@
 
 - 値を変えるメソッドは操作ごとに1つ置く。メソッドは同期で、確かめる、保存する、配るを行い、結果を `ChangeResult` で返す（[061](061-change-durable-object-values-with-one-sync-method-per-operation.md)）
 - 発表の途中で変わる値は Durable Object の1行の JSON に持つ。値は、状態、現在のスライド、発表者が出した中で最大のスライド番号、発表中になった時刻（`startedAt`）、経過時間を最後に数え始めた時刻（`timerStartedAt`）、終了した時刻（`endedAt`）の6つである（[067](067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)）
-- 「！」の時間の起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である（[110](110-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
+- 「！」の時間の起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である（[113](113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
 - 画面は発表の状態と現在のスライドを、WebSocket で届いたメッセージだけで変える（[047](047-update-screens-only-from-websocket-messages.md)）
 
 ## 決めたこと

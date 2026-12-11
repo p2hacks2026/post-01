@@ -8,7 +8,7 @@
 
 PDF の入れ直しは準備中の発表だけが受け付ける（[083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。083 を決めたときは、準備中の発表はまだ開始していない発表だけだった。
 
-発表中の発表を準備中に戻す操作が加わり（[108](108-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）、スライドを出して「！」が届いたあとの発表も準備中になる。準備に戻した発表は現在のスライドと、発表者が出した中で最大のスライド番号を残している。
+発表中の発表を準備中に戻す操作が加わり（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）、スライドを出して「！」が届いたあとの発表も準備中になる。準備に戻した発表は現在のスライドと、発表者が出した中で最大のスライド番号を残している。
 
 仕様書の「[発表準備画面](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=114-2)」は、次のように定めている。
 
