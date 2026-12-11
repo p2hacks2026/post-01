@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[107-hold-multiple-views-of-one-screen-in-one-screen-with-view.md](107-hold-multiple-views-of-one-screen-in-one-screen-with-view.md) を参照）
+置き換え済み（[108-hold-multiple-views-of-one-screen-in-one-screen-with-view.md](108-hold-multiple-views-of-one-screen-in-one-screen-with-view.md) を参照）
 
 ## 背景
 

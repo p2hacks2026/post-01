@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[109-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md](109-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md) を参照）
+置き換え済み（[110-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md](110-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md) を参照）
 
 ## 背景
 
