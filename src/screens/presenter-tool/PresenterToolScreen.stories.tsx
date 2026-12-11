@@ -70,6 +70,12 @@ const cloudExclamations = (
 );
 const cloudWords = countWords(cloudExclamations, wholeTextWords(cloudExclamations));
 
+// 合成のイベントでは Chrome がフォーカスの移し方を見分けないので、:focus-visible を指定して移す
+function moveFocus(element: HTMLElement, by: "tab" | "mouse") {
+  element.blur();
+  element.focus({ focusVisible: by === "tab" });
+}
+
 function InteractiveScreen(props: PresenterToolScreenProps) {
   const [currentSlide, setCurrentSlide] = useState(props.currentSlide);
   const [elapsedTime, setElapsedTime] = useState(props.elapsedTime);
@@ -249,7 +255,7 @@ export const JoinLinkCopyFailed: Story = {
   },
 };
 
-// Enter のほかのキーはフォーカスのあるボタンを押さず、Enter はボタンを押してスライドを切り替えないことを確かめる
+// Enter のほかのキーはフォーカスのあるボタンを押さず、Enter は Tab で移したボタンを押してスライドを切り替えないことを確かめる
 export const SlideNavigation: Story = {
   args: { currentSlide: 1, exclamations: [], elapsedTime: null },
   play: async ({ canvas, canvasElement, userEvent, args }) => {
@@ -290,19 +296,19 @@ export const SlideNavigation: Story = {
     await shows(3);
     await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
     await shows(2);
-    canvas.getByRole("button", { name: "次のスライド" }).focus();
+    moveFocus(canvas.getByRole("button", { name: "次のスライド" }), "tab");
     await userEvent.keyboard("{Enter}");
     await shows(3);
     await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
     await expect(args.onStartTimer).not.toHaveBeenCalled();
 
-    start.focus();
+    moveFocus(start, "tab");
     await userEvent.keyboard("{Enter}");
     await expect(args.onStartTimer).toHaveBeenCalledOnce();
     await expect(await canvas.findByRole("timer")).toHaveTextContent("0:00");
     const body = within(canvasElement.ownerDocument.body);
     const menu = canvas.getByRole("button", { name: "発表メニュー" });
-    menu.focus();
+    moveFocus(menu, "tab");
     await userEvent.keyboard("{Enter}");
     await expect(await body.findByRole("menu")).toBeVisible();
     await userEvent.keyboard("{ArrowDown}{ArrowRight}{End}{Escape}");
@@ -315,7 +321,7 @@ export const SlideNavigation: Story = {
     await expect(await canvas.findByRole("button", { name: "発表計測スタート" })).toBeVisible();
 
     const end = canvas.getByRole("button", { name: "終了" });
-    end.focus();
+    moveFocus(end, "tab");
     await userEvent.keyboard("{Enter}");
     (await body.findByRole("button", { name: "キャンセル" })).focus();
     await userEvent.keyboard("{Enter}");
@@ -326,5 +332,41 @@ export const SlideNavigation: Story = {
     await userEvent.click(end);
     await userEvent.click(await body.findByRole("button", { name: "発表を終了" }));
     await expect(args.onEnd).toHaveBeenCalledOnce();
+  },
+};
+
+// マウスで押したボタンにフォーカスが残っていても、Enter は次のスライドに切り替える
+export const EnterAfterClickingButton: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    const previous = canvas.getByRole("button", { name: "前のスライド" });
+    await userEvent.click(previous);
+    moveFocus(previous, "mouse");
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 3" })).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 4" })).toBeVisible();
+
+    const writeText = spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    moveFocus(canvas.getByRole("button", { name: "参加リンクをコピー" }), "mouse");
+    await userEvent.keyboard("{Enter}");
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 5" })).toBeVisible();
+    await expect(args.onSwitchSlide).toHaveBeenLastCalledWith("next");
+    await expect(writeText).not.toHaveBeenCalled();
+  },
+};
+
+// Tab でフォーカスを移したボタンは Enter で押され、スライドは切り替わらない
+export const EnterOnTabFocusedButton: Story = {
+  play: async ({ canvas, canvasElement, userEvent, args }) => {
+    moveFocus(canvas.getByRole("button", { name: "前のスライド" }), "tab");
+    await userEvent.keyboard("{Enter}");
+    await expect(await canvas.findByRole("img", { name: "現在のスライド 3" })).toBeVisible();
+
+    moveFocus(canvas.getByRole("button", { name: "終了" }), "tab");
+    await userEvent.keyboard("{Enter}");
+    await expect(
+      await within(canvasElement.ownerDocument.body).findByRole("alertdialog"),
+    ).toBeVisible();
+    await expect(args.onSwitchSlide).toHaveBeenCalledOnce();
+    await expect(args.onSwitchSlide).toHaveBeenLastCalledWith("previous");
   },
 };

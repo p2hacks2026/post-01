@@ -1,20 +1,5 @@
-import { beforeEach, expect, test, vi } from "vitest";
-import { slideNumberAfter, slideStepOf } from "./slide-keys";
-
-// Workers で動くテストには DOM がないので、ボタンの中かどうかだけを答える Element で代える
-class FakeElement extends EventTarget {
-  constructor(private readonly inButton: boolean) {
-    super();
-  }
-  closest() {
-    return this.inButton ? this : null;
-  }
-}
-
-beforeEach(() => {
-  vi.stubGlobal("Element", FakeElement);
-  return () => vi.unstubAllGlobals();
-});
+import { expect, test } from "vitest";
+import { pressesKeyboardFocusedButton, slideNumberAfter, slideStepOf } from "./slide-keys";
 
 const plain = {
   altKey: false,
@@ -22,9 +7,7 @@ const plain = {
   metaKey: false,
   shiftKey: false,
   isComposing: false,
-  target: new FakeElement(false),
 };
-const onButton = new FakeElement(true);
 
 const NEXT_KEYS = ["ArrowRight", "ArrowDown", " ", "Enter", "PageDown"];
 const PREVIOUS_KEYS = ["ArrowLeft", "ArrowUp", "PageUp"];
@@ -56,16 +39,13 @@ test("コメント画面は ← で前、→ と Space で次になり、ほか�
   }
 });
 
-test("発表者ツール画面の Enter は、ボタンにフォーカスがあるときだけ切り替えにならない", () => {
-  expect(slideStepOf({ ...plain, key: "Enter", target: onButton }, "presenterTool")).toBeNull();
-  expect(slideStepOf({ ...plain, key: "Enter" }, "presenterTool")).toBe("next");
-  for (const key of [" ", "ArrowRight", "PageDown", "Home"]) {
-    expect(slideStepOf({ ...plain, key, target: onButton }, "presenterTool")).not.toBeNull();
+test("キーボードでフォーカスを移したボタンを押させるキーは、発表者ツール画面の Enter だけ", () => {
+  expect(pressesKeyboardFocusedButton("Enter", "presenterTool")).toBe(true);
+  for (const key of [" ", "ArrowRight", "ArrowDown", "PageDown", "Home", "End"]) {
+    expect(pressesKeyboardFocusedButton(key, "presenterTool")).toBe(false);
   }
-});
-
-test("発表画面に映る画面の Enter は、ボタンにフォーカスがあっても次への向きになる", () => {
-  expect(slideStepOf({ ...plain, key: "Enter", target: onButton }, "projection")).toBe("next");
+  expect(pressesKeyboardFocusedButton("Enter", "projection")).toBe(false);
+  expect(pressesKeyboardFocusedButton("Enter", "comment")).toBe(false);
 });
 
 test("ほかのキーは切り替えにならない", () => {

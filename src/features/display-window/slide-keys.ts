@@ -17,7 +17,7 @@ const DIRECTION_KEYS = {
 
 type ScreenKeys = {
   steps: Readonly<Record<string, SlideStep>>;
-  // ボタンにフォーカスがあるときはそのボタンを押させ、スライドを切り替えないキー
+  // キーボードでボタンにフォーカスを移したときはそのボタンを押させ、スライドを切り替えないキー
   buttonKeys: readonly string[];
 };
 
@@ -34,25 +34,21 @@ export type SlideKeys = keyof typeof SLIDE_KEYS;
 type StepsOf<K extends SlideKeys> = (typeof SLIDE_KEYS)[K]["steps"];
 export type SlideStepIn<K extends SlideKeys> = StepsOf<K>[keyof StepsOf<K>];
 
-function isOnButton(target: EventTarget | null) {
-  return target instanceof Element && target.closest("button") !== null;
-}
-
 // keys の画面でスライドを切り替えるキーなら切り替え方を返し、それ以外のキーと修飾キー付きのキーは null を返す
 export function slideStepOf<K extends SlideKeys>(
-  event: Pick<
-    KeyboardEvent,
-    "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing" | "target"
-  >,
+  event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing">,
   keys: K,
 ): SlideStepIn<K> | null {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) {
     return null;
   }
-  const { steps, buttonKeys }: ScreenKeys = SLIDE_KEYS[keys];
-  if (!Object.hasOwn(steps, event.key)) return null;
-  if (buttonKeys.includes(event.key) && isOnButton(event.target)) return null;
-  return steps[event.key] as SlideStepIn<K>;
+  const { steps }: ScreenKeys = SLIDE_KEYS[keys];
+  return Object.hasOwn(steps, event.key) ? (steps[event.key] as SlideStepIn<K>) : null;
+}
+
+export function pressesKeyboardFocusedButton(key: string, keys: SlideKeys) {
+  const { buttonKeys }: ScreenKeys = SLIDE_KEYS[keys];
+  return buttonKeys.includes(key);
 }
 
 // 切り替え先のスライドの番号を返し、最初と最後より先と、今のスライドのままのときは null を返す
