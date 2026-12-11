@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[103-reload-join-presentation-on-every-websocket-open-and-slides-changed.md](103-reload-join-presentation-on-every-websocket-open-and-slides-changed.md) を参照）
 
 ## 背景
 

@@ -5,6 +5,7 @@ import { CommentScreenContainer } from "../comment/CommentScreenContainer";
 import { StartScreenContainer } from "../start/StartScreenContainer";
 import { LookupFallback } from "./LookupFallback";
 import { joinScreenFor } from "./screen-for-state";
+import { reloadOnOpenAndSlidesChanged } from "./slides-reload";
 import { useAudiencePresentation } from "./useAudiencePresentation";
 import { useReceivedProgress } from "./useReceivedProgress";
 
@@ -28,18 +29,7 @@ function Connected({
   const { listen, status } = connection;
   const { reload } = lookup;
 
-  useEffect(
-    () =>
-      listen({
-        onOpen: (isReconnect) => {
-          if (isReconnect) reload();
-        },
-        onMessage: (message) => {
-          if (message.type === "slides_changed") reload();
-        },
-      }),
-    [listen, reload],
-  );
+  useEffect(() => listen(reloadOnOpenAndSlidesChanged(reload)), [listen, reload]);
 
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { presentation } = lookup;
