@@ -1,3 +1,5 @@
+import { CLOUD_AREA } from "./cloud-area";
+
 // 寸法と色は Figma の HTML 出力のフレーム（node 624:9797）にしたがう。
 // ファイルは単独で開くので、アプリの Tailwind のテーマは使えず、値をここに直接書く
 export const HTML_EXPORT_STYLE = `
@@ -9,8 +11,8 @@ body {
   /* TODO: ファイルで使うフォントは md に書かれていない。決まるまでは、フォントをファイルに入れず開いた端末のフォントで出す */
   font-family: system-ui, sans-serif;
 }
-h1, h2, p, ol { margin: 0; padding: 0; }
-ol { list-style: none; }
+h1, h2, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
 button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
 img { display: block; }
 .icon { display: block; flex-shrink: 0; background: center / contain no-repeat; }
@@ -20,22 +22,26 @@ img { display: block; }
 .header { display: flex; flex-direction: column; font-weight: 700; overflow-wrap: anywhere; }
 .presentation-name { font-size: 32px; }
 .presenter-name { font-size: 24px; color: #b6b6b6; }
-.presentation-time { margin-top: 21px; font-size: 24px; letter-spacing: 0.04em; }
+.presentation-time { margin-top: 21px; font-size: 20px; letter-spacing: 0.04em; }
 
-.summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.box { min-height: 320px; border: 1px solid #404040; border-radius: 12px; background: #2c2c2c; }
+/* 「！の個数」とワードクラウドは、振り返り画面と同じく縦に積む */
+.summary { display: flex; flex-direction: column; gap: 32px; }
+.box { border: 1px solid #404040; border-radius: 12px; background: #2c2c2c; }
 
-/* 列の幅は .count の幅（アイコン 60px + 間隔 12px + 文字 86px）。箱の幅が足りないときは列の数を減らす */
-.counts { padding: 16px 4px; display: grid; grid-template-columns: repeat(auto-fit, 158px); justify-content: center; align-content: center; column-gap: 48px; row-gap: 52px; }
-.count { display: flex; align-items: center; gap: 12px; }
-.count-icon { width: 60px; height: 60px; }
-.count-text { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 86px; font-weight: 700; white-space: nowrap; }
-.count-number { font-size: 48px; line-height: 1.1; }
-.count-name { font-size: 13px; letter-spacing: 0.01em; }
+.counts { container-type: inline-size; display: flex; align-items: center; justify-content: center; min-height: 160px; padding: 16px; }
+/* 振り返り画面と同じく、6つが1行に並ばない幅では3つずつの2行にする。max-width は、フレームと同じ間隔になる幅 */
+.count-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; row-gap: 16px; width: 100%; max-width: 996px; }
+@container (min-width: 52rem) { .count-list { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.count { display: flex; align-items: flex-end; gap: 10px; }
+.count-icon { width: 48px; height: 48px; }
+.count-text { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 80px; font-weight: 700; white-space: nowrap; }
+.count-number { font-size: 40px; line-height: 1; }
+.count-name { font-size: 12px; letter-spacing: 0.01em; }
 
-.cloud { display: flex; flex-direction: column; gap: 32px; padding: 33px 96px; }
-.box-heading { font-size: 16px; font-weight: 700; }
-.cloud-words { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 24px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.cloud { display: flex; flex-direction: column; gap: 32px; padding: 48px; }
+.box-heading { font-size: 16px; font-weight: 700; line-height: 1.18; }
+/* 言葉は Noto Sans JP の太字で形を測って置いたので、同じ書体で描く */
+.cloud-words { display: block; width: 100%; max-width: ${CLOUD_AREA[0]}px; height: auto; margin: 0 auto; font-family: "Noto Sans JP", system-ui, sans-serif; font-weight: 700; }
 
 .slide { display: flex; align-items: flex-start; gap: 32px; }
 /* 一覧がスライドより長いときに、一覧を読み進めてもスライドと吹き出しが画面に残るようにする */
