@@ -4,16 +4,15 @@ export function SlideList({
   onSelect,
 }: {
   thumbnailUrls: readonly string[];
-  // 渡さないと、スライドを選べない一覧にする
-  selectedIndex?: number;
-  onSelect?: (index: number) => void;
+  selectedIndex: number;
+  onSelect: (index: number) => void;
 }) {
   return (
     <ol className="flex flex-col gap-4 py-6 pr-12 pl-4">
       {thumbnailUrls.map((thumbnailUrl, index) => {
         const selected = index === selectedIndex;
         return (
-          // 差し替えで URL が替わっても img を作り直さず、次の画像が読めるまで前の画像を残す
+          // 画像の URL が替わっても img を作り直さず、灰色の枠を挟まない
           // oxlint-disable-next-line react/no-array-index-key
           <li key={index} className="flex items-start gap-2">
             <span
@@ -25,9 +24,8 @@ export function SlideList({
               type="button"
               aria-label={`スライド ${index + 1}`}
               aria-current={selected}
-              disabled={!onSelect}
-              className={`block min-w-0 flex-1 overflow-hidden rounded-[4px] border-2 enabled:cursor-pointer ${selected ? "border-primary" : "border-transparent"}`}
-              onClick={() => onSelect?.(index)}
+              className={`block min-w-0 flex-1 cursor-pointer overflow-hidden rounded-[4px] border-2 ${selected ? "border-primary" : "border-transparent"}`}
+              onClick={() => onSelect(index)}
             >
               <img
                 src={thumbnailUrl}

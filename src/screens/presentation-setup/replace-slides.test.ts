@@ -22,7 +22,9 @@ async function replace() {
   let pages = 0;
   await replaceSlides("token", new File(["%PDF-"], "new.pdf"), new AbortController().signal, {
     addPage: () => events.push(`add ${++pages}`),
-    discardPages: () => events.push("discard"),
+    restore: async () => {
+      events.push("restore");
+    },
     notify: (message) => events.push(`notify ${message}`),
     reload: async () => {
       events.push("reload");
@@ -31,10 +33,10 @@ async function replace() {
   return events;
 }
 
-test("全ページを送れたとき、描いたページから順に出し、引き直してから描いたページを捨てる", async () => {
+test("全ページを送れたとき、描いたページから順に出して引き直す", async () => {
   fakePdf.pageCount = 3;
 
-  expect(await replace()).toEqual(["add 1", "add 2", "add 3", "reload", "discard"]);
+  expect(await replace()).toEqual(["add 1", "add 2", "add 3", "reload"]);
   expect(fakeServer.uploaded.toSorted((a, b) => a - b)).toEqual([1, 2, 3]);
   expect(fakeServer.completed).toBe(1);
 });
@@ -42,7 +44,7 @@ test("全ページを送れたとき、描いたページから順に出し、�
 test("1ページの PDF のとき、そのページを送って引き直す", async () => {
   fakePdf.pageCount = 1;
 
-  expect(await replace()).toEqual(["add 1", "reload", "discard"]);
+  expect(await replace()).toEqual(["add 1", "reload"]);
   expect(fakeServer.uploaded).toEqual([1]);
 });
 
@@ -50,46 +52,65 @@ test.each([
   ["1ページの PDF のそのページ", 1, 1],
   ["最初のページ", 8, 1],
   ["最後のページ", 8, 8],
-])(
-  "%sを送れないとき、描いたページを捨てて古い一覧に戻し、失敗を知らせる",
-  async (_, pageCount, failing) => {
-    fakePdf.pageCount = pageCount;
-    fakeServer.failingSlide = failing;
+])("%sを送れないとき、古い一覧に戻してから、失敗を知らせる", async (_, pageCount, failing) => {
+  fakePdf.pageCount = pageCount;
+  fakeServer.failingSlide = failing;
 
-    const events = await replace();
+  const events = await replace();
 
-    expect(events.slice(-2)).toEqual([`notify ${FAILED}`, "discard"]);
-    expect(events).not.toContain("reload");
-    expect(fakeServer.completed).toBe(0);
-  },
-);
+  expect(events.slice(-2)).toEqual(["restore", `notify ${FAILED}`]);
+  expect(events).not.toContain("reload");
+  expect(fakeServer.completed).toBe(0);
+});
 
 test.each([
   ["1ページの PDF のそのページ", 1, 1],
   ["最初のページ", 8, 1],
   ["最後のページ", 8, 8],
-])(
-  "%sを描けないとき、描いたページを捨てて古い一覧に戻し、失敗を知らせる",
-  async (_, pageCount, failing) => {
-    fakePdf.pageCount = pageCount;
-    fakePdf.failingPage = failing;
+])("%sを描けないとき、古い一覧に戻してから、失敗を知らせる", async (_, pageCount, failing) => {
+  fakePdf.pageCount = pageCount;
+  fakePdf.failingPage = failing;
 
-    const events = await replace();
+  const events = await replace();
 
-    expect(events.slice(-2)).toEqual([`notify ${FAILED}`, "discard"]);
-    expect(events.filter((event) => event.startsWith("add"))).toHaveLength(failing - 1);
-    expect(fakeServer.completed).toBe(0);
-  },
-);
+  expect(events.slice(-2)).toEqual(["restore", `notify ${FAILED}`]);
+  expect(events.filter((event) => event.startsWith("add"))).toHaveLength(failing - 1);
+  expect(fakeServer.completed).toBe(0);
+});
 
 test("PDF の送信を断られたとき、理由を知らせ、そのあとはページを出さない", async () => {
   fakePdf.pageCount = 8;
-  fakeServer.pdfStatus = 415;
+  fakeServer.rejectedPdfStatus = 415;
 
   const events = await replace();
   await fakePdf.closed();
 
-  expect(events.slice(-2)).toEqual(["notify PDF ファイルを選んでください", "discard"]);
+  expect(events.slice(-2)).toEqual(["restore", "notify PDF ファイルを選んでください"]);
   expect(events.length).toBeLessThan(8);
   expect(fakeServer.uploaded).toEqual([]);
+});
+
+test("画面を離れたときは画面を変えず、残りのページを描かず、画像を送らない", async () => {
+  fakePdf.pageCount = 8;
+  const left = new AbortController();
+  const events: string[] = [];
+
+  await replaceSlides("token", new File(["%PDF-"], "new.pdf"), left.signal, {
+    addPage: () => {
+      events.push("add");
+      left.abort();
+    },
+    restore: async () => {
+      events.push("restore");
+    },
+    notify: () => events.push("notify"),
+    reload: async () => {
+      events.push("reload");
+    },
+  });
+  await fakePdf.closed();
+
+  expect(events).toEqual(["add"]);
+  expect(fakeServer.uploaded).toEqual([]);
+  expect(fakeServer.completed).toBe(0);
 });
