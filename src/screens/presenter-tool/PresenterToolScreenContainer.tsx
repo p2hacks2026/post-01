@@ -4,7 +4,11 @@ import type { PresenterTimer } from "@shared/timer";
 import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
-import { type SlideDirection, useSlideKeyListener } from "../../features/display-window/slide-keys";
+import {
+  type SlideStep,
+  slideNumberAfter,
+  useSlideKeyListener,
+} from "../../features/display-window/slide-keys";
 import { addExclamationWords, countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { joinUrl } from "../../features/presentation-links/join-url";
@@ -135,9 +139,9 @@ function ConnectedPresenterTool({
   }
 
   // current_slide_changed が届く前にもう一度押したときは、同じ番号をもう一度送る
-  function switchSlide(direction: SlideDirection) {
-    const slideNumber = currentSlide + (direction === "previous" ? -1 : 1);
-    if (slideNumber < 1 || slideNumber > presentation.slides.length) return;
+  function switchSlide(step: SlideStep) {
+    const slideNumber = slideNumberAfter(step, currentSlide, presentation.slides.length);
+    if (slideNumber === null) return;
     return operate("スライドを切り替えられませんでした", () =>
       presenter["current-slide"].$put({ param, json: { slideNumber } }),
     );
@@ -174,8 +178,7 @@ function ConnectedPresenterTool({
           />
         }
         joinUrl={joinUrl(presentation.joinCode)}
-        onPreviousSlide={() => switchSlide("previous")}
-        onNextSlide={() => switchSlide("next")}
+        onSwitchSlide={switchSlide}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
         onCopyJoinLinkFailed={() => setFailure("参加リンクをコピーできませんでした")}
         onStartTimer={() =>

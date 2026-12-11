@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[099-choose-slide-keys-per-screen-by-name-in-one-table.md](099-choose-slide-keys-per-screen-by-name-in-one-table.md) を参照）
 
 ## 背景
 
