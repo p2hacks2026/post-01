@@ -83,23 +83,18 @@ function viewKey(view: ProjectionScreenProps) {
 }
 
 function SlideTransition({ view }: { view: ProjectionScreenProps }) {
-  const [front, setFront] = useState(view);
-  const [back, setBack] = useState<ProjectionScreenProps | null>(null);
+  const [shown, setShown] = useState(view);
   const targetKey = viewKey(view);
-  const frontKey = viewKey(front);
+  const shownKey = viewKey(shown);
   const targetImage = view.state === "preparing" ? undefined : view.imageUrl;
 
-  // 切り替える直前の「！」も画像と一緒に薄くなるよう、表示中の内容を保持する。
-  if (frontKey === targetKey && front !== view) setFront(view);
-  const beginFade = useEffectEvent(() => {
-    setBack(front);
-    setFront(view);
-  });
+  if (shownKey === targetKey && shown !== view) setShown(view);
+  const showTarget = useEffectEvent(() => setShown(view));
   useEffect(() => {
-    if (frontKey === targetKey || back !== null) return;
+    if (shownKey === targetKey) return;
     let cancelled = false;
     const show = () => {
-      if (!cancelled) beginFade();
+      if (!cancelled) showTarget();
     };
     if (targetImage) {
       const image = new Image();
@@ -112,34 +107,20 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
     return () => {
       cancelled = true;
     };
-  }, [targetKey, frontKey, targetImage, back]);
+  }, [targetKey, shownKey, targetImage]);
 
-  // 背景を含む次の画面を重ね、不透明度を0から1にすることで前後の画面を混ぜる。
-  const endingOnSameSlide =
-    back?.state === "presenting" && front.state === "ended" && back.imageUrl === front.imageUrl;
-  return (back ? [back, front] : [front]).map((layer) => {
-    const fadingIn = back !== null && layer === front;
-    return (
-      <div
-        key={viewKey(layer)}
-        aria-hidden={layer !== front}
-        className={`absolute inset-0 grid place-items-center bg-black ${fadingIn ? "projection-crossfade" : ""}`}
-        style={fadingIn ? { animationDuration: endingOnSameSlide ? "300ms" : "200ms" } : undefined}
-        onAnimationEnd={(event) => {
-          if (fadingIn && event.target === event.currentTarget) setBack(null);
-        }}
-      >
-        {layer.state === "preparing" ? (
-          <JoinInvitation joinUrl={layer.joinUrl} joinCode={layer.joinCode} />
-        ) : (
-          <ProjectedSlide
-            imageUrl={layer.imageUrl}
-            exclamations={layer.state === "presenting" ? layer.exclamations : []}
-          />
-        )}
-      </div>
-    );
-  });
+  return (
+    <div key={shownKey} className="absolute inset-0 grid place-items-center bg-black">
+      {shown.state === "preparing" ? (
+        <JoinInvitation joinUrl={shown.joinUrl} joinCode={shown.joinCode} />
+      ) : (
+        <ProjectedSlide
+          imageUrl={shown.imageUrl}
+          exclamations={shown.state === "presenting" ? shown.exclamations : []}
+        />
+      )}
+    </div>
+  );
 }
 
 // 端に近いときだけ、キャラクターと名前を画像の内側に寄せる（% はキャラクターと名前の列、cqw は画像に重ねたコンテナーの幅）
