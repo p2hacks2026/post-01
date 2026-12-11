@@ -17,6 +17,7 @@ import { htmlFileName } from "../../features/html-export/file-name";
 import { slideImageToDataUrl } from "../../features/html-export/slide-image";
 import { formatPresentationTime } from "./presentation-time";
 import type { ReviewContent } from "./ReviewScreen";
+import { textlessCountsByKind } from "./review-exclamations";
 
 export type HtmlExportSource = Pick<
   ReviewContent,
@@ -36,6 +37,10 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
       exclamations: slide.exclamations.map((exclamation) => ({
         ...exclamation,
         time: formatExclamationTime(exclamation.sentAt, source.timeOrigin),
+      })),
+      textlessCounts: textlessCountsByKind(slide.exclamations).map(({ kind, count }) => ({
+        kindId: kind.id,
+        count,
       })),
     });
   }

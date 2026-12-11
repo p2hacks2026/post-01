@@ -63,7 +63,8 @@ function Callout({ exclamation }: { exclamation: Exclamation }) {
 }
 
 // 左に何枚目かと全体の枚数を、右に一覧に出さなかった文章のない「！」の数を種類ごとに出す。
-// 文章のない「！」がないスライドでも行の高さを保ち、まとまりごとに画像の上端の位置をそろえる
+// 文章のない「！」がないスライドでも行の高さを保ち、まとまりごとに画像の上端の位置をそろえる。
+// 数の組が1行に入らない幅では、組を縮めずに折り返す
 function SlideHeading({
   slideNumber,
   slideCount,
@@ -75,16 +76,24 @@ function SlideHeading({
 }) {
   const counts = textlessCountsByKind(exclamations);
   return (
-    <div className="flex h-8 items-center justify-between gap-4 font-bold">
-      <p className="flex items-baseline gap-1 whitespace-nowrap">
+    <div className="flex min-h-8 items-center justify-between gap-x-4 font-bold">
+      {/* 「/ 12」の前の間は字の空白で取り、文字として読んだときも「3 / 12」になるようにする */}
+      <p className="whitespace-nowrap">
         <span className="text-xl">{slideNumber}</span>
-        <span className="text-sm text-dark-text-muted">/ {slideCount}</span>
+        <span className="text-sm text-dark-text-muted"> / {slideCount}</span>
       </p>
       {counts.length > 0 && (
-        <ul aria-label="文章のない「！」の数" className="flex items-center gap-3">
+        <ul
+          aria-label="文章のない「！」の数"
+          className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"
+        >
           {counts.map(({ kind, count }) => (
             <li key={kind.id} className="flex items-center gap-1">
-              <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt={kind.name} className="size-6" />
+              <img
+                src={EXCLAMATION_KIND_ICONS[kind.id]}
+                alt={kind.name}
+                className="size-6 shrink-0"
+              />
               {count}
             </li>
           ))}

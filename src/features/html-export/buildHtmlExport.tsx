@@ -18,6 +18,8 @@ export type HtmlExportSlide = {
   imageDataUrl: string;
   // そのスライドの「！」で、送信時刻の古い順に並ぶ
   exclamations: readonly HtmlExportExclamation[];
+  // 見出しの行に出す、一覧から外した文章のない「！」の種類ごとの数。数え方と並びは振り返り画面と同じものを受け取る
+  textlessCounts: readonly { kindId: ExclamationKindId; count: number }[];
 };
 
 // x と y は CLOUD_AREA の中心を原点にした、文字の横の中心とベースラインの位置
@@ -185,32 +187,27 @@ function SlideMarkers({ exclamations }: { exclamations: readonly HtmlExportExcla
   });
 }
 
-// 振り返り画面の見出しの行と同じに、何枚目かと全体の枚数、一覧に出さなかった文章のない「！」の数を出す
+// 振り返り画面の見出しの行と同じく、何枚目かと全体の枚数、一覧に出さなかった文章のない「！」の数を出す
 function SlideHeading({
   slideNumber,
   slideCount,
-  exclamations,
+  textlessCounts,
 }: {
   slideNumber: number;
   slideCount: number;
-  exclamations: readonly HtmlExportExclamation[];
+  textlessCounts: HtmlExportSlide["textlessCounts"];
 }) {
-  const textless = exclamations.filter((exclamation) => exclamation.text === null);
-  const counts = KINDS_IN_COUNT_ORDER.map((kind) => ({
-    kind,
-    count: textless.filter((exclamation) => exclamation.kind === kind.id).length,
-  })).filter(({ count }) => count > 0);
   return (
     <div className="slide-heading">
       <p className="slide-number">
         <span className="slide-number-current">{slideNumber}</span>
-        <span className="slide-number-total">/ {slideCount}</span>
+        <span className="slide-number-total"> / {slideCount}</span>
       </p>
-      {counts.length > 0 && (
+      {textlessCounts.length > 0 && (
         <ul className="textless-counts" aria-label="文章のない「！」の数">
-          {counts.map(({ kind, count }) => (
-            <li key={kind.id} className="textless-count">
-              <KindIcon kind={kind} className="textless-icon" />
+          {textlessCounts.map(({ kindId, count }) => (
+            <li key={kindId} className="textless-count">
+              <KindIcon kind={KINDS_BY_ID[kindId]} className="textless-icon" />
               {count}
             </li>
           ))}
@@ -220,7 +217,7 @@ function SlideHeading({
   );
 }
 
-// 一覧には文章のある「！」だけを出す。文章のない「！」は「○」と見出しの行の数と個数にだけ出る
+// 一覧には文章のある「！」だけを出す。文章のない「！」は、「○」、見出しの行の数、「！の個数」にだけ出る
 function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportExclamation[] }) {
   const withText = exclamations.filter((exclamation) => exclamation.text !== null);
   if (withText.length === 0) {
@@ -335,7 +332,7 @@ function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
                   <SlideHeading
                     slideNumber={index + 1}
                     slideCount={input.slides.length}
-                    exclamations={slide.exclamations}
+                    textlessCounts={slide.textlessCounts}
                   />
                   <div className="slide-frame">
                     <div className="slide-canvas">
