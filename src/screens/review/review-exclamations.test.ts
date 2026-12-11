@@ -1,7 +1,7 @@
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import { describe, expect, test } from "vitest";
-import { countByKind, groupBySlide } from "./review-exclamations";
+import { countByKind, exclamationsWithText, groupBySlide } from "./review-exclamations";
 
 let nextId = 0;
 function exclamation(slideNumber: number, kind: ExclamationKindId = "wa"): Exclamation {
@@ -62,5 +62,15 @@ describe("countByKind", () => {
       omoshiroi: 0,
       kininaru: 0,
     });
+  });
+});
+
+describe("exclamationsWithText", () => {
+  test("文章のない「！」を外し、文章のある「！」を渡された順のまま返す", () => {
+    const first = { ...exclamation(1), text: "おもしろい" };
+    const textless = exclamation(1);
+    const second = { ...exclamation(1), text: "なるほど" };
+
+    expect(exclamationsWithText([first, textless, second])).toEqual([first, second]);
   });
 });
