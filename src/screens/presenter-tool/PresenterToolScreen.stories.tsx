@@ -16,6 +16,13 @@ import nextImageUrl from "./stories/next-slide.webp";
 const script =
   '例えば、小さくなる日本で日本の高齢者率は上がり続け、人口に占める割合は3割近くなっていますほかにも昨年の死亡者数のうち8割が高齢者だったり、65歳以上の約五人に一人が認知症になるという推計が出るなど、\n大切な人と突然話せなくなる"もしも"は、誰にでも訪れうる問題になっています';
 
+const longScript = [
+  "まず最初に、このプロジェクトを始めたきっかけからお話しします。発表の場で聴衆の反応が分からないまま話し続けると、どの説明が伝わっていて、どこで疑問が生まれているのかがつかみにくくなります。",
+  "そこで私たちは、聴衆がスライドの気になった箇所にその場で「！」と短いコメントを送れる仕組みを作りました。発表者は手元の画面で新着の反応と注目の言葉を追いながら、話す速さや補足の量をその場で調整できます。",
+  "次のスライドでは、実際の画面の流れを順にお見せします。準備画面で PDF を取り込んでスライドごとの台本を書くと、発表中には現在のスライド、次のスライド、台本、経過時間、そして聴衆の反応が一つの画面に並びます。",
+  "発表が終わったあとも、どのスライドのどの位置にどんな反応が集まったかを一覧で振り返ることができます。最後に、今後の改善として考えているポイントとデモのまとめをお話しします。",
+].join("\n\n");
+
 const slides = Array.from({ length: 16 }, (_, index) => ({
   imageUrl: index % 2 === 1 ? currentImageUrl : nextImageUrl,
   script: index === 3 ? script : `スライド ${index + 1} の台本です。`,
@@ -212,6 +219,70 @@ export const NoExclamations: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("「！」はまだありません")).toBeVisible();
     await expect(canvas.getByText("コメントはまだありません")).toBeVisible();
+  },
+};
+
+export const EmptyScript: Story = {
+  args: {
+    currentSlide: 1,
+    slides: [
+      { imageUrl: currentImageUrl, script: "" },
+      { imageUrl: nextImageUrl, script: " \u3000\n\t " },
+      { imageUrl: currentImageUrl, script: "スライド 3 の台本です。" },
+    ],
+  },
+  play: async ({ canvas, userEvent }) => {
+    const scriptSection = within(canvas.getByRole("region", { name: "現在のスライドの台本" }));
+    await expect(scriptSection.getByText("台本はありません")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
+    await expect(scriptSection.getByText("台本はありません")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
+    await expect(scriptSection.getByText("スライド 3 の台本です。")).toBeVisible();
+    await expect(scriptSection.queryByText("台本はありません")).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
+    await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
+    await expect(scriptSection.getByText("台本はありません")).toBeVisible();
+  },
+};
+
+export const LongScript: Story = {
+  args: {
+    currentSlide: 1,
+    slides: [
+      { imageUrl: currentImageUrl, script: longScript },
+      { imageUrl: nextImageUrl, script: "次のスライドの台本です。" },
+    ],
+  },
+  play: async ({ canvas, userEvent }) => {
+    const scriptSection = within(canvas.getByRole("region", { name: "現在のスライドの台本" }));
+    const small = scriptSection.getByRole("button", { name: "小" });
+    const medium = scriptSection.getByRole("button", { name: "標準" });
+    const large = scriptSection.getByRole("button", { name: "大" });
+    const textElement = scriptSection.getByText(/まず最初に/);
+
+    await expect(medium).toHaveAttribute("aria-pressed", "true");
+    await expect(getComputedStyle(textElement).fontWeight).toBe("700");
+    await expect(getComputedStyle(textElement).fontSize).toBe("22px");
+    await expect(textElement.scrollHeight).toBeGreaterThan(textElement.clientHeight);
+
+    await userEvent.click(large);
+    await expect(large).toHaveAttribute("aria-pressed", "true");
+    await expect(getComputedStyle(textElement).fontSize).toBe("26px");
+
+    await userEvent.click(small);
+    await expect(small).toHaveAttribute("aria-pressed", "true");
+    await expect(getComputedStyle(textElement).fontSize).toBe("18px");
+
+    await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
+    await expect(small).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      getComputedStyle(scriptSection.getByText("次のスライドの台本です。")).fontSize,
+    ).toBe("18px");
+
+    await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
+    await userEvent.click(medium);
+    medium.blur();
+    await expect(medium).toHaveAttribute("aria-pressed", "true");
   },
 };
 
