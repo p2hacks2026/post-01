@@ -185,7 +185,42 @@ function SlideMarkers({ exclamations }: { exclamations: readonly HtmlExportExcla
   });
 }
 
-// 一覧には文章のある「！」だけを出す。文章のない「！」は「○」と個数にだけ出る
+// 振り返り画面の見出しの行と同じに、何枚目かと全体の枚数、一覧に出さなかった文章のない「！」の数を出す
+function SlideHeading({
+  slideNumber,
+  slideCount,
+  exclamations,
+}: {
+  slideNumber: number;
+  slideCount: number;
+  exclamations: readonly HtmlExportExclamation[];
+}) {
+  const textless = exclamations.filter((exclamation) => exclamation.text === null);
+  const counts = KINDS_IN_COUNT_ORDER.map((kind) => ({
+    kind,
+    count: textless.filter((exclamation) => exclamation.kind === kind.id).length,
+  })).filter(({ count }) => count > 0);
+  return (
+    <div className="slide-heading">
+      <p className="slide-number">
+        <span className="slide-number-current">{slideNumber}</span>
+        <span className="slide-number-total">/ {slideCount}</span>
+      </p>
+      {counts.length > 0 && (
+        <ul className="textless-counts" aria-label="文章のない「！」の数">
+          {counts.map(({ kind, count }) => (
+            <li key={kind.id} className="textless-count">
+              <KindIcon kind={kind} className="textless-icon" />
+              {count}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// 一覧には文章のある「！」だけを出す。文章のない「！」は「○」と見出しの行の数と個数にだけ出る
 function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportExclamation[] }) {
   const withText = exclamations.filter((exclamation) => exclamation.text !== null);
   if (withText.length === 0) {
@@ -296,14 +331,21 @@ function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
                 className="slide"
                 aria-label={`スライド ${index + 1}`}
               >
-                <div className="slide-frame">
-                  <div className="slide-canvas">
-                    <img
-                      src={slide.imageDataUrl}
-                      alt={`スライド ${index + 1}`}
-                      className="slide-image"
-                    />
-                    <SlideMarkers exclamations={slide.exclamations} />
+                <div className="slide-side">
+                  <SlideHeading
+                    slideNumber={index + 1}
+                    slideCount={input.slides.length}
+                    exclamations={slide.exclamations}
+                  />
+                  <div className="slide-frame">
+                    <div className="slide-canvas">
+                      <img
+                        src={slide.imageDataUrl}
+                        alt={`スライド ${index + 1}`}
+                        className="slide-image"
+                      />
+                      <SlideMarkers exclamations={slide.exclamations} />
+                    </div>
                   </div>
                 </div>
                 <ExclamationRows exclamations={slide.exclamations} />

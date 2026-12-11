@@ -3,7 +3,7 @@ import { formatExclamationTime } from "../../features/exclamation/exclamation-ti
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import type { ReviewSlide } from "./ReviewScreen";
 import { kindOf } from "./kinds";
-import { exclamationsWithText } from "./review-exclamations";
+import { exclamationsWithText, textlessCountsByKind } from "./review-exclamations";
 
 const SHADOW = "drop-shadow-[0_4px_2px_rgb(0_0_0/0.25)]";
 
@@ -62,9 +62,42 @@ function Callout({ exclamation }: { exclamation: Exclamation }) {
   );
 }
 
+// 左に何枚目かと全体の枚数を、右に一覧に出さなかった文章のない「！」の数を種類ごとに出す。
+// 文章のない「！」がないスライドでも行の高さを保ち、まとまりごとに画像の上端の位置をそろえる
+function SlideHeading({
+  slideNumber,
+  slideCount,
+  exclamations,
+}: {
+  slideNumber: number;
+  slideCount: number;
+  exclamations: readonly Exclamation[];
+}) {
+  const counts = textlessCountsByKind(exclamations);
+  return (
+    <div className="flex h-8 items-center justify-between gap-4 font-bold">
+      <p className="flex items-baseline gap-1 whitespace-nowrap">
+        <span className="text-xl">{slideNumber}</span>
+        <span className="text-sm text-dark-text-muted">/ {slideCount}</span>
+      </p>
+      {counts.length > 0 && (
+        <ul aria-label="文章のない「！」の数" className="flex items-center gap-3">
+          {counts.map(({ kind, count }) => (
+            <li key={kind.id} className="flex items-center gap-1">
+              <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt={kind.name} className="size-6" />
+              {count}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function SlideSection({
   id,
   slideNumber,
+  slideCount,
   slide,
   timeOrigin,
   selectedId,
@@ -72,6 +105,7 @@ export function SlideSection({
 }: {
   id: string;
   slideNumber: number;
+  slideCount: number;
   slide: ReviewSlide;
   timeOrigin: number;
   selectedId: string | null;
@@ -83,27 +117,34 @@ export function SlideSection({
       aria-label={`スライド ${slideNumber}`}
       className="flex scroll-mt-3 items-start gap-5"
     >
-      {/* sticky の止まる範囲は親の section の中なので、「！」の一覧が終わると次のまとまりと入れ替わる。
+      {/* 見出しの行と画像を一緒に止める。sticky の止まる範囲は親の section の中なので、「！」の一覧が終わると次のまとまりと入れ替わる。
           top はスクロールする場所の上の余白から数えるので、0 で余白のすぐ下に止まる。
           吹き出しを出しているまとまりは手前に出す。下にはみ出た吹き出しが、次のまとまりの画像に隠れるため */}
       <div
-        className={`sticky top-0 min-w-0 flex-1 border border-dark-slide-border ${
+        className={`sticky top-0 flex min-w-0 flex-1 flex-col gap-3 ${
           slide.exclamations.some((exclamation) => exclamation.id === selectedId) ? "z-10" : ""
         }`}
       >
-        <img
-          src={slide.imageUrl}
-          alt={`スライド ${slideNumber}`}
-          loading="lazy"
-          className="block aspect-video w-full object-contain"
+        <SlideHeading
+          slideNumber={slideNumber}
+          slideCount={slideCount}
+          exclamations={slide.exclamations}
         />
-        {slide.exclamations.map((exclamation) =>
-          exclamation.id === selectedId ? (
-            <Callout key={exclamation.id} exclamation={exclamation} />
-          ) : (
-            <Marker key={exclamation.id} exclamation={exclamation} dimmed={selectedId !== null} />
-          ),
-        )}
+        <div className="relative border border-dark-slide-border">
+          <img
+            src={slide.imageUrl}
+            alt={`スライド ${slideNumber}`}
+            loading="lazy"
+            className="block aspect-video w-full object-contain"
+          />
+          {slide.exclamations.map((exclamation) =>
+            exclamation.id === selectedId ? (
+              <Callout key={exclamation.id} exclamation={exclamation} />
+            ) : (
+              <Marker key={exclamation.id} exclamation={exclamation} dimmed={selectedId !== null} />
+            ),
+          )}
+        </div>
       </div>
       <ExclamationList
         exclamations={exclamationsWithText(slide.exclamations)}

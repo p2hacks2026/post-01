@@ -217,3 +217,44 @@ test("ワードクラウドの言葉は、決めた位置と大きさと色で S
     '<text x="-120.5" y="30" text-anchor="middle" font-size="40" fill="#ff2d42">おもしろい</text>',
   );
 });
+
+// 見出しの行1つ分の HTML
+function headingsOf(html: string): string[] {
+  return html.match(/<div class="slide-heading">[\s\S]*?<\/p>(?:<ul[\s\S]*?<\/ul>)?<\/div>/g) ?? [];
+}
+
+test("見出しの行に、何枚目かと全体の枚数、一覧にない文章のない「！」の種類ごとの数を出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          exclamations: [
+            exclamation({ id: "a", kind: "naichau", text: null }),
+            exclamation({ id: "b", kind: "wa", text: null }),
+            exclamation({ id: "c", kind: "atsui" }),
+            exclamation({ id: "d", kind: "naichau", text: null }),
+          ],
+        },
+        { imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ id: "e" })] },
+      ],
+    }),
+  );
+  const [first, second] = headingsOf(html);
+
+  expect(first).toContain('<span class="slide-number-current">1</span>');
+  expect(first).toContain('<span class="slide-number-total">/ 2</span>');
+  // 「！の個数」と同じ順（ワァ、ナイチャウ）に並び、文章のあるアツイは数えない
+  expect(
+    [...(first ?? "").matchAll(/aria-label="([^"]+)"[^>]*><\/span>(\d+)<\/li>/g)].map((match) => [
+      match[1],
+      match[2],
+    ]),
+  ).toEqual([
+    ["ワァ！", "1"],
+    ["ナイチャウ！", "2"],
+  ]);
+  // 文章のない「！」がないスライドは番号だけを出す
+  expect(second).toContain('<span class="slide-number-current">2</span>');
+  expect(second).not.toContain("<ul");
+});

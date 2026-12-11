@@ -125,6 +125,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
             <SlideSection
               id={sectionId(index)}
               slideNumber={index + 1}
+              slideCount={slides.length}
               slide={slide}
               timeOrigin={timeOrigin}
               selectedId={selectedExclamationId}
