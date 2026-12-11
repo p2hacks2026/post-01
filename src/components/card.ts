@@ -3,4 +3,4 @@ export const cardClass =
   "w-130 rounded-xl border border-dark-border bg-dark-surface p-12 text-dark-text antialiased";
 
 export const cardInputClass =
-  "rounded-lg border-2 border-dark-border bg-dark-bg p-4 text-xl/[normal]";
+  "rounded-lg border-2 border-dark-border bg-dark-bg p-4 text-xl/[normal] placeholder:text-dark-text-muted";
