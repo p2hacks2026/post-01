@@ -8,6 +8,7 @@ const handover = {
     currentSlide: null,
     startedAt: null,
     endedAt: null,
+    hasExclamations: false,
     joinCode: "ABC123",
     presentationName: "a",
     presenterName: "",
