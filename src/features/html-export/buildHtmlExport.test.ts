@@ -35,6 +35,7 @@ function input(overrides: Partial<HtmlExportInput> = {}): HtmlExportInput {
     kindIconDataUrls: Object.fromEntries(
       EXCLAMATION_KIND_IDS.map((id) => [id, ICON]),
     ) as HtmlExportInput["kindIconDataUrls"],
+    fontFaceCss: "",
     ...overrides,
   };
 }
@@ -50,7 +51,10 @@ test("ファイルの外を指す URL を含まない", () => {
   const urls = [
     ...html.matchAll(/(?:src|href)="([^"]*)"/g),
     ...html.matchAll(/url\((?:&quot;|")?([^)]*)\)/g),
-  ].map((match) => match[1]);
+  ]
+    .map((match) => match[1])
+    // スライドの一覧のリンクは、同じファイルの中のまとまりを指す
+    .filter((url) => !url?.startsWith("#"));
   // スライドの画像1枚と、種類のアイコン6個
   expect(urls).toHaveLength(7);
   expect(urls.every((url) => url?.startsWith("data:"))).toBe(true);
@@ -144,4 +148,48 @@ test("「！の個数」は、すべてのスライドの「！」を種類ご�
 
 test("日付と時間は、開始の日付と開始から終了までの時刻を出す", () => {
   expect(buildHtmlExport(input())).toContain("12月13日 12:45~12:52");
+});
+
+test("スライドの一覧の1枚ごとに、同じ番号のまとまりへのリンクを出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        { imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] },
+        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+      ],
+    }),
+  );
+  const links = [...html.matchAll(/class="thumb-link" href="#([^"]+)"/g)].map((match) => match[1]);
+  expect(links).toEqual(["slide-1", "slide-2"]);
+  for (const id of links) expect(html).toContain(`<section id="${id}"`);
+});
+
+test("スライドの一覧の件数は、「！」が1件以上のスライドにだけ出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          exclamations: [exclamation({ id: "a" }), exclamation({ id: "b" })],
+        },
+        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+      ],
+    }),
+  );
+  expect([...html.matchAll(/class="thumb-count"[^>]*>(\d+)</g)].map((match) => match[1])).toEqual([
+    "2",
+  ]);
+});
+
+test("スライドの一覧の画像には data URL を入れず、ファイルに同じ画像を2回入れない", () => {
+  const html = buildHtmlExport(input());
+  expect(html.split(SLIDE_IMAGE)).toHaveLength(2);
+  expect(html).toContain('data-thumbnail-of="slide-1"');
+});
+
+test("書体の CSS に </style> があっても、<style> の外に出ない", () => {
+  const html = buildHtmlExport(input({ fontFaceCss: "a{}</style><script>alert(1)</script>" }));
+  // <script> は <style> の中の文字のままになる
+  expect(html).not.toContain("</style><script>alert(1)");
+  expect(html).toMatch(/<style>a\{\}<\/[^s][^<]*<script>alert\(1\)<\/script><\/style>/);
 });

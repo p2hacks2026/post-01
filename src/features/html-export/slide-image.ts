@@ -1,3 +1,5 @@
+import { blobToDataUrl } from "./data-url";
+
 // HTML 出力の md の「ファイル」で決まっている、スライドの画像の長辺の上限
 export const MAX_LONG_SIDE_PX = 1280;
 const WEBP_QUALITY = 0.8;
@@ -11,15 +13,6 @@ export function fitWithin({ width, height }: Size, maxLongSide: number): Size {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   };
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => resolve(reader.result as string));
-    reader.addEventListener("error", () => reject(reader.error ?? new Error("FileReader failed")));
-    reader.readAsDataURL(blob);
-  });
 }
 
 // url の画像を長辺 MAX_LONG_SIDE_PX までに縮め、WebP の data URL にする

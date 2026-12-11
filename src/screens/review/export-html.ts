@@ -2,8 +2,14 @@ import type { ExclamationWords } from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICON_DATA_URLS } from "../../features/exclamation/kind-icon-data-urls";
 import { countWords, sizeWords } from "../../features/exclamation/word-cloud";
-import { buildHtmlExport, type HtmlExportSlide } from "../../features/html-export/buildHtmlExport";
+import {
+  buildHtmlExport,
+  type HtmlExportInput,
+  type HtmlExportSlide,
+  WORD_CLOUD_HEADING,
+} from "../../features/html-export/buildHtmlExport";
 import { downloadHtml } from "../../features/html-export/download";
+import { embedFonts } from "../../features/html-export/embed-fonts";
 import { htmlFileName } from "../../features/html-export/file-name";
 import { slideImageToDataUrl } from "../../features/html-export/slide-image";
 import type { ReviewScreenProps } from "./ReviewScreen";
@@ -37,7 +43,7 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
     ),
     { minFontSize: 20 },
   );
-  const html = buildHtmlExport({
+  const input: Omit<HtmlExportInput, "fontFaceCss"> = {
     title: source.presentationName,
     presentationName: source.presentationName,
     presenterName: source.presenterName,
@@ -46,6 +52,12 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
     slides,
     words: words.map(({ label, fontSize, color }) => ({ label, fontSize, color })),
     kindIconDataUrls: EXCLAMATION_KIND_ICON_DATA_URLS,
+  };
+  // 入れる書体を選ぶために、書体なしで一度作ったファイルの文字を使う
+  const fontFaceCss = await embedFonts({
+    sans: buildHtmlExport({ ...input, fontFaceCss: "" }),
+    cloud: WORD_CLOUD_HEADING + input.words.map((word) => word.label).join(""),
   });
+  const html = buildHtmlExport({ ...input, fontFaceCss });
   downloadHtml(html, htmlFileName(source.presentationName));
 }

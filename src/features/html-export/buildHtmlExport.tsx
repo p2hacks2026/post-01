@@ -32,6 +32,8 @@ export type HtmlExportInput = {
   // 件数の多い順に並んだワードクラウドの言葉
   words: readonly HtmlExportWord[];
   kindIconDataUrls: Record<ExclamationKindId, string>;
+  // 書体の @font-face と規約のコメント。embedFonts で作る
+  fontFaceCss: string;
 };
 
 // 「！の個数」は、定義の順ではなく Figma の HTML 出力のフレームの順に並べる。
@@ -55,6 +57,12 @@ const KINDS_BY_ID = Object.fromEntries(EXCLAMATION_KINDS.map((kind) => [kind.id,
 >;
 
 const ANONYMOUS_NAME = "匿名";
+
+export const WORD_CLOUD_HEADING = "みんなの注目！";
+
+function slideId(index: number) {
+  return `slide-${index + 1}`;
+}
 
 function formatClock(date: Date) {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
@@ -121,7 +129,7 @@ function ExclamationCounts({ input }: { input: HtmlExportInput }) {
 function WordCloud({ words }: { words: readonly HtmlExportWord[] }) {
   return (
     <section className="box cloud">
-      <h2 className="box-heading">みんなの注目！</h2>
+      <h2 className="box-heading">{WORD_CLOUD_HEADING}</h2>
       {/* TODO: フレームは言葉を散らして置いている。ファイルの中で位置を決める方法が決まるまで、中央に寄せて折り返す */}
       <div className="cloud-words">
         {words.map((word, index) => (
@@ -199,6 +207,43 @@ function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportEx
   );
 }
 
+// 振り返り画面のスライドの一覧と同じ並び。画像は、ファイルに同じ data URL を2回入れないよう、
+// html-export-script.ts が開いたときにスライドのまとまりの画像から写す
+function SlideList({ slides }: { slides: readonly HtmlExportSlide[] }) {
+  return (
+    <ol className="thumbs">
+      {slides.map((slide, index) => {
+        const count = slide.exclamations.length;
+        const kinds = KINDS_IN_COUNT_ORDER.filter((kind) =>
+          slide.exclamations.some((exclamation) => exclamation.kind === kind.id),
+        );
+        return (
+          <li key={slideId(index)} className="thumb">
+            <span className="thumb-number">{index + 1}</span>
+            <a
+              className="thumb-link"
+              href={`#${slideId(index)}`}
+              aria-label={`スライド ${index + 1}、「！」${count} 件`}
+            >
+              <img className="thumb-image" alt="" data-thumbnail-of={slideId(index)} />
+              {count > 0 && (
+                <span className="thumb-count" aria-hidden>
+                  {count}
+                </span>
+              )}
+            </a>
+            <span className="thumb-kinds" aria-hidden>
+              {kinds.map((kind) => (
+                <span key={kind.id} style={{ backgroundColor: kind.color }} />
+              ))}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
   return (
     <html lang="ja">
@@ -206,39 +251,56 @@ function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{input.title}</title>
+        {/* React は <style> の子の文字列にある </style を書き換えるので、要素の外には出ない */}
+        <style>{input.fontFaceCss}</style>
         <style dangerouslySetInnerHTML={{ __html: HTML_EXPORT_STYLE }} />
       </head>
       <body>
-        <main className="page" style={iconVariables(input.kindIconDataUrls)}>
-          <header className="header">
-            <h1 className="presentation-name">{input.presentationName}</h1>
-            <p className="presenter-name">{input.presenterName}</p>
-            <p className="presentation-time">
-              {formatPresentationTime(input.startedAt, input.endedAt)}
-            </p>
-          </header>
-          <div className="summary">
-            <ExclamationCounts input={input} />
-            <WordCloud words={input.words} />
-          </div>
-          {input.slides.map((slide, index) => (
-            // スライドには ID がない。renderToStaticMarkup で1回出力するだけで並び替えないので、添字でも困らない
-            // oxlint-disable-next-line react/no-array-index-key
-            <section key={index} className="slide" aria-label={`スライド ${index + 1}`}>
-              <div className="slide-frame">
-                <div className="slide-canvas">
-                  <img
-                    src={slide.imageDataUrl}
-                    alt={`スライド ${index + 1}`}
-                    className="slide-image"
-                  />
-                  <SlideMarkers exclamations={slide.exclamations} />
-                </div>
+        <div className="layout">
+          <aside className="band" aria-label="スライドの一覧">
+            <div className="band-header">
+              <h1 className="band-name">{input.presentationName}</h1>
+              <p className="band-presenter">{input.presenterName}</p>
+            </div>
+            <SlideList slides={input.slides} />
+          </aside>
+          <main className="page" style={iconVariables(input.kindIconDataUrls)}>
+            <header className="header">
+              {/* 帯は印刷しないので、印刷したときだけ発表名と発表者名をここに出す */}
+              <div className="print-title" aria-hidden>
+                <p className="presentation-name">{input.presentationName}</p>
+                <p className="presenter-name">{input.presenterName}</p>
               </div>
-              <ExclamationRows exclamations={slide.exclamations} />
-            </section>
-          ))}
-        </main>
+              <p className="presentation-time">
+                {formatPresentationTime(input.startedAt, input.endedAt)}
+              </p>
+            </header>
+            <div className="summary">
+              <ExclamationCounts input={input} />
+              <WordCloud words={input.words} />
+            </div>
+            {input.slides.map((slide, index) => (
+              <section
+                key={slideId(index)}
+                id={slideId(index)}
+                className="slide"
+                aria-label={`スライド ${index + 1}`}
+              >
+                <div className="slide-frame">
+                  <div className="slide-canvas">
+                    <img
+                      src={slide.imageDataUrl}
+                      alt={`スライド ${index + 1}`}
+                      className="slide-image"
+                    />
+                    <SlideMarkers exclamations={slide.exclamations} />
+                  </div>
+                </div>
+                <ExclamationRows exclamations={slide.exclamations} />
+              </section>
+            ))}
+          </main>
+        </div>
         <script dangerouslySetInnerHTML={{ __html: HTML_EXPORT_SCRIPT }} />
       </body>
     </html>
