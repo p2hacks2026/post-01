@@ -41,12 +41,12 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
         }}
       >
         <label className="flex w-full flex-col gap-2">
-          ユーザーネーム
+          ユーザーネーム（任意）
           <input
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             maxLength={USERNAME_MAX_LENGTH}
-            placeholder="ゲスト"
+            placeholder="匿名"
             autoComplete="off"
             className={cardInputClass}
           />
