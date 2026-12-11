@@ -11,7 +11,8 @@ import { SlideSection } from "./SlideSection";
 // exclamations はそのスライドの「！」で、送信時刻の古い順に並ぶ
 export type ReviewSlide = Slide & { exclamations: readonly Exclamation[] };
 
-export type ReviewScreenProps = {
+// 発表者用と聴取者用の表示で共通の props
+export type ReviewContent = {
   presentationName: string;
   presenterName: string;
   // 発表の開始と終了の時刻（Unix 時刻のミリ秒）
@@ -22,9 +23,14 @@ export type ReviewScreenProps = {
   exclamationCounts: Record<ExclamationKindId, number>;
   // 「みんなの注目！」に置くワードクラウド
   wordCloud: ReactNode;
-  exportHtmlStatus: ExportHtmlStatus;
-  onExportHtml: () => void;
 };
+
+// 発表者用 URL では発表者用の表示、参加リンクでは HTML 出力ボタンのない聴取者用の表示にする
+export type ReviewScreenProps = ReviewContent &
+  (
+    | { view: "presenter"; exportHtmlStatus: ExportHtmlStatus; onExportHtml: () => void }
+    | { view: "audience" }
+  );
 
 // HTML ファイルを作っている間は exporting で、done は画像を入れ終えたスライドの枚数。作れなかったら failed
 export type ExportHtmlStatus =
@@ -41,31 +47,17 @@ function formatPresentationTime(startedAt: number, endedAt: number) {
   return `${start.getMonth() + 1}月${start.getDate()}日 ${formatClock(start)}~${formatClock(new Date(endedAt))}`;
 }
 
-// 枚数が増えてもボタンの幅が変わらないよう、最後の枚数の文で幅を取っておく
-function ExportProgress({ done, total }: { done: number; total: number }) {
-  const label = (count: number) => `作成中 ${count} / ${total}ページ`;
-  return (
-    <span className="grid tabular-nums">
-      <span aria-hidden className="invisible [grid-area:1/1]">
-        {label(total)}
-      </span>
-      <span className="[grid-area:1/1]">{label(done)}</span>
-    </span>
-  );
-}
-
-export function ReviewScreen({
-  presentationName,
-  presenterName,
-  startedAt,
-  endedAt,
-  slides,
-  timeOrigin,
-  exclamationCounts,
-  wordCloud,
-  exportHtmlStatus,
-  onExportHtml,
-}: ReviewScreenProps) {
+export function ReviewScreen(props: ReviewScreenProps) {
+  const {
+    presentationName,
+    presenterName,
+    startedAt,
+    endedAt,
+    slides,
+    timeOrigin,
+    exclamationCounts,
+    wordCloud,
+  } = props;
   const sectionIdPrefix = useId();
   const [selectedExclamationId, setSelectedExclamationId] = useState<string | null>(null);
 
@@ -97,25 +89,9 @@ export function ReviewScreen({
           <p className="flex-1 text-[32px] font-bold tracking-[0.04em]">
             {formatPresentationTime(startedAt, endedAt)}
           </p>
-          {/* TODO: 作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
-          {exportHtmlStatus.kind === "failed" && (
-            <p role="alert" className="shrink-0 text-sm font-bold text-error">
-              HTMLファイルを作れませんでした
-            </p>
+          {props.view === "presenter" && (
+            <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
           )}
-          <button
-            type="button"
-            disabled={exportHtmlStatus.kind === "exporting"}
-            className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold"
-            onClick={onExportHtml}
-          >
-            <IconFileExport aria-hidden className="size-6" />
-            {exportHtmlStatus.kind === "exporting" ? (
-              <ExportProgress done={exportHtmlStatus.done} total={exportHtmlStatus.total} />
-            ) : (
-              "HTML出力"
-            )}
-          </button>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
         <div className="h-99.5">{wordCloud}</div>
@@ -134,5 +110,50 @@ export function ReviewScreen({
         ))}
       </div>
     </SidebarLayout>
+  );
+}
+
+function HtmlExportButton({
+  status,
+  onExport,
+}: {
+  status: ExportHtmlStatus;
+  onExport: () => void;
+}) {
+  return (
+    <>
+      {/* TODO: 作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
+      {status.kind === "failed" && (
+        <p role="alert" className="shrink-0 text-sm font-bold text-error">
+          HTMLファイルを作れませんでした
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={status.kind === "exporting"}
+        className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold"
+        onClick={onExport}
+      >
+        <IconFileExport aria-hidden className="size-6" />
+        {status.kind === "exporting" ? (
+          <ExportProgress done={status.done} total={status.total} />
+        ) : (
+          "HTML出力"
+        )}
+      </button>
+    </>
+  );
+}
+
+// 枚数が増えてもボタンの幅が変わらないよう、最後の枚数の文で幅を取っておく
+function ExportProgress({ done, total }: { done: number; total: number }) {
+  const label = (count: number) => `作成中 ${count} / ${total}ページ`;
+  return (
+    <span className="grid tabular-nums">
+      <span aria-hidden className="invisible [grid-area:1/1]">
+        {label(total)}
+      </span>
+      <span className="[grid-area:1/1]">{label(done)}</span>
+    </span>
   );
 }

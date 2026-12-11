@@ -70,6 +70,7 @@ function argsFor(exclamationCounts: readonly number[]) {
   const slides = mockSlides(exclamationCounts);
   const exclamations = slides.flatMap((slide) => slide.exclamations);
   return {
+    view: "presenter" as const,
     presentationName: "P2HACKS2026",
     presenterName: "FUtureNova",
     startedAt: STARTED_AT,
@@ -106,4 +107,9 @@ export const ExportingHtml: Story = {
 
 export const ExportHtmlFailed: Story = {
   args: { ...argsFor([3, 0, 2]), exportHtmlStatus: { kind: "failed" } },
+};
+
+// 終了した発表の参加リンクで開く表示
+export const Audience: Story = {
+  args: { ...argsFor([3, 0, 2, 1, 0, 4]), view: "audience" },
 };

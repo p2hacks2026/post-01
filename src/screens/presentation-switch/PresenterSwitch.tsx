@@ -59,6 +59,7 @@ function ByState({
         <>
           <ConnectionLostNotice status={status} />
           <ReviewScreenContainer
+            view="presenter"
             presenterToken={presenterToken}
             openedPresentation={stateChanged ? null : presentation}
           />

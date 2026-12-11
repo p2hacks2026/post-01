@@ -9,15 +9,12 @@ const VERTICAL_PADDING = 117 + 96;
 type CommentSlideStageProps = {
   slideNumber: number;
   slideImageUrl: string;
-  // スライドの下に少し見せる次のスライド。発表中は、発表者がまだ出していないスライドを出さないので null
-  nextSlideImageUrl: string | null;
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: Exclamation[];
   bubbles: ExclamationBubbles;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
   onExclamationPress: (id: string) => void;
-  showCurrentSlideMarker: boolean;
   // スライドの下に置く部品と、スライドとの間の高さ
   footer: ReactNode;
   footerGap: number;
@@ -26,16 +23,14 @@ type CommentSlideStageProps = {
   children?: ReactNode;
 };
 
-// コメント画面の発表中と閲覧専用で共通の、スライドとスライド上の「！」
+// コメント画面の、スライドとスライド上の「！」
 export function CommentSlideStage({
   slideNumber,
   slideImageUrl,
-  nextSlideImageUrl,
   exclamations,
   bubbles,
   onBackgroundPress,
   onExclamationPress,
-  showCurrentSlideMarker,
   footer,
   footerGap,
   footerHeight,
@@ -69,22 +64,11 @@ export function CommentSlideStage({
           aria-hidden="true"
           className="pointer-events-none absolute bottom-full left-0 mb-20 h-[562px] w-full bg-linear-to-b from-dark-peek/0 from-[80.769%] to-dark-peek"
         />
-        {nextSlideImageUrl !== null && (
-          <img
-            src={nextSlideImageUrl}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="pointer-events-none absolute top-full left-0 mt-[100px] aspect-video w-full object-cover select-none"
-          />
-        )}
-        {showCurrentSlideMarker && (
-          // 現在のスライドを示す印。動きは付けない
-          <div
-            aria-hidden="true"
-            className="absolute top-1/2 -left-[18px] h-18 w-1.5 -translate-y-1/2 rounded-[3px] bg-primary"
-          />
-        )}
+        {/* 現在のスライドを示す印。動きは付けない */}
+        <div
+          aria-hidden="true"
+          className="absolute top-1/2 -left-[18px] h-18 w-1.5 -translate-y-1/2 rounded-[3px] bg-primary"
+        />
         <img
           src={slideImageUrl}
           alt={`${slideNumber} 枚目のスライド`}
