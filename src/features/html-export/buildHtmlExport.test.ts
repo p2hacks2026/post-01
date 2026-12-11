@@ -30,7 +30,7 @@ function input(overrides: Partial<HtmlExportInput> = {}): HtmlExportInput {
     presenterName: "FUtureNova",
     presentationTime: "12月13日 6分30秒",
     slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] }],
-    words: [{ label: "おもしろい", fontSize: 64, color: "#ff2d42" }],
+    words: [{ label: "おもしろい", x: 0, y: 0, fontSize: 64, color: "#ff2d42" }],
     kindIconDataUrls: Object.fromEntries(
       EXCLAMATION_KIND_IDS.map((id) => [id, ICON]),
     ) as HtmlExportInput["kindIconDataUrls"],
@@ -70,7 +70,7 @@ test("文章とユーザーネームの <script> は、タグにならず文字�
           ],
         },
       ],
-      words: [{ label: "<script>alert(1)</script>", fontSize: 20, color: "#ff2d42" }],
+      words: [{ label: "<script>alert(1)</script>", x: 0, y: 0, fontSize: 20, color: "#ff2d42" }],
     }),
   );
   // ファイルに入れた動きのスクリプトだけが <script> になる
@@ -147,4 +147,14 @@ test("「！の個数」は、すべてのスライドの「！」を種類ご�
 
 test("日付と発表した長さは、受け取った文字列をそのまま出す", () => {
   expect(buildHtmlExport(input())).toContain("12月13日 6分30秒");
+});
+
+test("ワードクラウドの言葉は、決めた位置と大きさと色で SVG の text に書く", () => {
+  const html = buildHtmlExport(
+    input({ words: [{ label: "おもしろい", x: -120.5, y: 30, fontSize: 40, color: "#ff2d42" }] }),
+  );
+  expect(html).toContain('<svg class="cloud-words" viewBox="-495 -124.5 990 249">');
+  expect(html).toContain(
+    '<text x="-120.5" y="30" text-anchor="middle" font-size="40" fill="#ff2d42">おもしろい</text>',
+  );
 });

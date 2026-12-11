@@ -48,27 +48,46 @@ const recent: RecentExclamation[] = [
   },
 ];
 
-// デザインのフレームの言葉を、件数の差が大きさに出るように送ったときの「！」
-const cloudExclamations = (
-  [
-    ["おじかわいい", 12, "wa"],
-    ["完成度高い", 5, "naruhodo"],
-    ["おじ変身", 5, "atsui"],
-    ["なぜおじさん", 2, "kininaru"],
-    ["おもしろい", 1, "omoshiroi"],
-  ] satisfies [string, number, ExclamationKindId][]
-).flatMap(([text, count, kind], textIndex) =>
-  Array.from({ length: count }, (_, i) => ({
-    id: `${textIndex}-${i}`,
-    slideNumber: (i % 4) + 1,
-    position: { x: 0.5, y: 0.5 },
-    kind,
-    text,
-    username: null,
-    sentAt: textIndex * 100 + i,
-  })),
-);
-const cloudWords = countWords(cloudExclamations, wholeTextWords(cloudExclamations));
+function cloudWordsFrom(entries: readonly [string, number, ExclamationKindId][]) {
+  const exclamations = entries.flatMap(([text, count, kind], textIndex) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `${textIndex}-${i}`,
+      slideNumber: (i % 4) + 1,
+      position: { x: 0.5, y: 0.5 },
+      kind,
+      text,
+      username: null,
+      sentAt: textIndex * 100 + i,
+    })),
+  );
+  return countWords(exclamations, wholeTextWords(exclamations));
+}
+
+// デザインのフレームの言葉を、件数の差が大きさに出るように数える
+const cloudWords = cloudWordsFrom([
+  ["おじかわいい", 12, "wa"],
+  ["完成度高い", 5, "naruhodo"],
+  ["おじ変身", 5, "atsui"],
+  ["なぜおじさん", 2, "kininaru"],
+  ["おもしろい", 1, "omoshiroi"],
+]);
+
+// 幅 1280px で下の行が 240px より低いと、1語落ちる組
+const tightWords = cloudWordsFrom([
+  ["完成度高い", 5, "naruhodo"],
+  ["おじかわいい", 4, "wa"],
+  ["使ってみたい", 3, "atsui"],
+  ["なぜおじさん", 2, "kininaru"],
+  ["おじ変身", 1, "omoshiroi"],
+]);
+const tightCloud = <WordCloud words={tightWords} variant="presenterTool" />;
+
+async function expectAllTightWords(canvasElement: HTMLElement) {
+  const cloud = within(canvasElement).getByRole("region", { name: "みんなの注目！" });
+  await waitFor(() => expect(cloud.querySelectorAll("text")).toHaveLength(tightWords.length), {
+    timeout: 3000,
+  });
+}
 
 // 合成のイベントでは Chrome がフォーカスの移し方を見分けないので、:focus-visible を指定して移す
 function moveFocus(element: HTMLElement, by: "tab" | "mouse") {
@@ -100,9 +119,33 @@ function InteractiveScreen(props: PresenterToolScreenProps) {
   );
 }
 
+const viewport = (width: number, height: number) => ({
+  name: `${width}×${height}`,
+  styles: { width: `${width}px`, height: `${height}px` },
+});
+
+// 文字の幅と折り返しは、書体を読み込んでから測る
+const loadFont = () =>
+  document.fonts.load('700 26px "Noto Sans JP"', "発表計測スタート0123456789:");
+
+function lineCount(element: HTMLElement) {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getClientRects().length;
+}
+
 const meta = {
   component: PresenterToolScreen,
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    viewport: {
+      options: {
+        smallestTarget: viewport(1280, 640),
+        tallerTarget: viewport(1280, 800),
+        belowTarget: viewport(1279, 639),
+      },
+    },
+  },
   args: {
     slides,
     currentSlide: 4,
@@ -374,5 +417,66 @@ export const EnterOnTabFocusedButton: Story = {
     ).toBeVisible();
     await expect(args.onSwitchSlide).toHaveBeenCalledOnce();
     await expect(args.onSwitchSlide).toHaveBeenLastCalledWith("previous");
+  },
+};
+
+// 大きさの stories の play は、globals で指定した大きさで開いたときに通る
+export const SmallestTargetSize: Story = {
+  globals: { viewport: { value: "smallestTarget" } },
+  args: {
+    elapsedTime: null,
+    exclamations: Array.from({ length: 6 }, (_, i) => ({
+      id: String(i),
+      slideNumber: 4,
+      kind: "wa" as const,
+      username: "聴取者",
+      presentationTime: "0:12",
+      text: `2行になる長さのコメントでも、新しい2件が見える ${i}`,
+    })),
+    wordCloud: tightCloud,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvasElement.ownerDocument.documentElement;
+    await expect([page.clientWidth, page.clientHeight]).toEqual([1280, 640]);
+    await expect([page.scrollWidth, page.scrollHeight]).toEqual([1280, 640]);
+    await loadFont();
+    const start = canvas.getByRole("button", { name: "発表計測スタート" });
+    await expect(getComputedStyle(start).fontSize).toBe("26px");
+    await expect(lineCount(start)).toBe(1);
+    await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth);
+    const recentCard = within(canvas.getByRole("region", { name: "みんなの新着！" }));
+    const list = recentCard.getByRole("list");
+    const { bottom } = list.getBoundingClientRect();
+    const visible = recentCard
+      .getAllByRole("listitem")
+      .filter((item) => item.getBoundingClientRect().bottom <= bottom);
+    await expect(visible.length).toBeGreaterThanOrEqual(2);
+    await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    await expectAllTightWords(canvasElement);
+  },
+};
+
+export const TallerTargetSize: Story = {
+  globals: { viewport: { value: "tallerTarget" } },
+  args: { wordCloud: tightCloud },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.ownerDocument.documentElement.clientHeight).toBe(800);
+    await expectAllTightWords(canvasElement);
+  },
+};
+
+export const BelowTargetSize: Story = {
+  globals: { viewport: { value: "belowTarget" } },
+  args: { elapsedTime: "100:00" },
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvasElement.ownerDocument.documentElement;
+    await expect([page.clientWidth, page.clientHeight]).toEqual([1279, 639]);
+    await expect([page.scrollWidth, page.scrollHeight]).toEqual([1280, 640]);
+    await loadFont();
+    const timer = canvas.getByRole("timer");
+    await expect(getComputedStyle(timer).fontSize).toBe("64px");
+    await expect(timer.getBoundingClientRect().width).toBeLessThanOrEqual(
+      timer.parentElement!.clientWidth,
+    );
   },
 };
