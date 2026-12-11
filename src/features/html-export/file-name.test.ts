@@ -36,3 +36,25 @@ test("前後の空白と改行は削る", () => {
 test("空白だけの発表名は、発表名の部分を飛ばす", () => {
   expect(htmlFileName(" \n ", STARTED_AT)).toBe("Premote_2026-12-13.html");
 });
+
+const byteLength = (text: string) => new TextEncoder().encode(text).length;
+
+test("長い発表名は、ファイル名が255バイトに収まるまで発表名を切り、日付は残す", () => {
+  const fileName = htmlFileName("あ".repeat(100), STARTED_AT);
+  // 「Premote_」と「_2026-12-13.html」の24バイトを除いた231バイトに、3バイトの文字が77文字入る
+  expect(fileName).toBe(`Premote_${"あ".repeat(77)}_2026-12-13.html`);
+  expect(byteLength(fileName)).toBe(255);
+});
+
+test("発表名を切るときは、2つの UTF-16 の単位でできた文字を途中で割らない", () => {
+  const fileName = htmlFileName("😀".repeat(100), STARTED_AT);
+  // 4バイトの文字は231バイトに57文字入る
+  expect(fileName).toBe(`Premote_${"😀".repeat(57)}_2026-12-13.html`);
+  expect(fileName).not.toContain("�");
+});
+
+test("切ったあとの末尾の空白は削る", () => {
+  expect(htmlFileName(`${"あ".repeat(76)} い`, STARTED_AT)).toBe(
+    `Premote_${"あ".repeat(76)}_2026-12-13.html`,
+  );
+});

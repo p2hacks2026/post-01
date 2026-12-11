@@ -6,6 +6,7 @@ import {
 } from "@shared/exclamation-kinds";
 import { type CSSProperties, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { CLOUD_AREA } from "./cloud-area";
 import { HTML_EXPORT_SCRIPT } from "./html-export-script";
 import { HTML_EXPORT_STYLE } from "./html-export-style";
 
@@ -18,9 +19,6 @@ export type HtmlExportSlide = {
   // そのスライドの「！」で、送信時刻の古い順に並ぶ
   exclamations: readonly HtmlExportExclamation[];
 };
-
-// 言葉を置く領域。振り返り画面のフレームで言葉を置いている領域と同じ大きさにする
-export const CLOUD_AREA = [990, 249] as const;
 
 // x と y は CLOUD_AREA の中心を原点にした、文字の横の中心とベースラインの位置
 export type HtmlExportWord = {

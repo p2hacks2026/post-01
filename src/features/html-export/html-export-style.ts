@@ -1,3 +1,5 @@
+import { CLOUD_AREA } from "./cloud-area";
+
 // 寸法と色は Figma の HTML 出力のフレーム（node 624:9797）にしたがう。
 // ファイルは単独で開くので、アプリの Tailwind のテーマは使えず、値をここに直接書く
 export const HTML_EXPORT_STYLE = `
@@ -39,7 +41,7 @@ img { display: block; }
 .cloud { display: flex; flex-direction: column; gap: 32px; padding: 48px; }
 .box-heading { font-size: 16px; font-weight: 700; line-height: 1.18; }
 /* 言葉は Noto Sans JP の太字で形を測って置いたので、同じ書体で描く */
-.cloud-words { display: block; width: 100%; max-width: 990px; height: auto; margin: 0 auto; font-family: "Noto Sans JP", system-ui, sans-serif; font-weight: 700; }
+.cloud-words { display: block; width: 100%; max-width: ${CLOUD_AREA[0]}px; height: auto; margin: 0 auto; font-family: "Noto Sans JP", system-ui, sans-serif; font-weight: 700; }
 
 .slide { display: flex; align-items: flex-start; gap: 32px; }
 /* 一覧がスライドより長いときに、一覧を読み進めてもスライドと吹き出しが画面に残るようにする */

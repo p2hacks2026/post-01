@@ -4,11 +4,8 @@ import { EXCLAMATION_KIND_ICON_DATA_URLS } from "../../features/exclamation/kind
 import { loadCloudFont, placeWords } from "../../features/exclamation/cloud-layout";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { VARIANT_STYLES } from "../../features/exclamation/WordCloud";
-import {
-  buildHtmlExport,
-  CLOUD_AREA,
-  type HtmlExportSlide,
-} from "../../features/html-export/buildHtmlExport";
+import { buildHtmlExport, type HtmlExportSlide } from "../../features/html-export/buildHtmlExport";
+import { CLOUD_AREA } from "../../features/html-export/cloud-area";
 import { downloadHtml } from "../../features/html-export/download";
 import { htmlFileName } from "../../features/html-export/file-name";
 import { slideImageToDataUrl } from "../../features/html-export/slide-image";
