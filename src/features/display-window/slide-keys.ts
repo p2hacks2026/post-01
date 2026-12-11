@@ -2,23 +2,68 @@ import { normalizeJoinCode } from "@shared/join-code";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 export type SlideDirection = "previous" | "next";
+export type SlideStep = SlideDirection | "first" | "last";
 
-// スライドを切り替えるキーなら向きを返し、それ以外のキーと修飾キー付きのキーは null を返す
-export function slideDirectionOf(
+const DIRECTION_KEYS = {
+  ArrowRight: "next",
+  ArrowDown: "next",
+  " ": "next",
+  Enter: "next",
+  PageDown: "next",
+  ArrowLeft: "previous",
+  ArrowUp: "previous",
+  PageUp: "previous",
+} as const;
+
+type ScreenKeys = {
+  steps: Readonly<Record<string, SlideStep>>;
+  // キーボードでボタンにフォーカスを移したときはそのボタンを押させ、スライドを切り替えないキー
+  buttonKeys: readonly string[];
+};
+
+const SLIDE_KEYS = {
+  presenterTool: {
+    steps: { ...DIRECTION_KEYS, Home: "first", End: "last" },
+    buttonKeys: ["Enter"],
+  },
+  projection: { steps: DIRECTION_KEYS, buttonKeys: [] },
+  comment: { steps: { ArrowRight: "next", " ": "next", ArrowLeft: "previous" }, buttonKeys: [] },
+} as const satisfies Record<string, ScreenKeys>;
+
+export type SlideKeys = keyof typeof SLIDE_KEYS;
+type StepsOf<K extends SlideKeys> = (typeof SLIDE_KEYS)[K]["steps"];
+export type SlideStepIn<K extends SlideKeys> = StepsOf<K>[keyof StepsOf<K>];
+
+// keys の画面でスライドを切り替えるキーなら切り替え方を返し、それ以外のキーと修飾キー付きのキーは null を返す
+export function slideStepOf<K extends SlideKeys>(
   event: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing">,
-): SlideDirection | null {
+  keys: K,
+): SlideStepIn<K> | null {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) {
     return null;
   }
-  switch (event.key) {
-    case "ArrowLeft":
-      return "previous";
-    case "ArrowRight":
-    case " ":
-      return "next";
-    default:
-      return null;
-  }
+  const { steps }: ScreenKeys = SLIDE_KEYS[keys];
+  return Object.hasOwn(steps, event.key) ? (steps[event.key] as SlideStepIn<K>) : null;
+}
+
+export function pressesKeyboardFocusedButton(key: string, keys: SlideKeys) {
+  const { buttonKeys }: ScreenKeys = SLIDE_KEYS[keys];
+  return buttonKeys.includes(key);
+}
+
+// 切り替え先のスライドの番号を返し、最初と最後より先と、今のスライドのままのときは null を返す
+export function slideNumberAfter(
+  step: SlideStep,
+  slideNumber: number,
+  lastSlideNumber: number,
+): number | null {
+  const target = {
+    previous: slideNumber - 1,
+    next: slideNumber + 1,
+    first: 1,
+    last: lastSlideNumber,
+  }[step];
+  return target < 1 || target > lastSlideNumber || target === slideNumber ? null : target;
 }
 
 function channelName(joinCode: string) {
