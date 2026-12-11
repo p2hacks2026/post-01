@@ -1,3 +1,5 @@
+import { SlideNumber } from "../../components/SlideNumber";
+
 export function SlideList({
   thumbnailUrls,
   selectedIndex,
@@ -15,11 +17,7 @@ export function SlideList({
           // 画像の URL が替わっても img を作り直さず、灰色の枠を挟まない
           // oxlint-disable-next-line react/no-array-index-key
           <li key={index} className="flex items-start gap-2">
-            <span
-              className={`w-6 shrink-0 text-right text-xs font-bold ${selected ? "text-dark-text" : "text-dark-text-muted"}`}
-            >
-              {index + 1}
-            </span>
+            <SlideNumber number={index + 1} selected={selected} />
             <button
               type="button"
               aria-label={`スライド ${index + 1}`}
