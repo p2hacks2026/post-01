@@ -12,12 +12,12 @@ const found = {
   pageCount: presentations.pageCount,
   slidesVersion: presentations.slidesVersion,
 };
-const foundWithScripts = {
+const foundWithNames = {
   ...found,
   presentationName: presentations.presentationName,
   presenterName: presentations.presenterName,
-  scripts: presentations.scripts,
 };
+const foundWithScripts = { ...foundWithNames, scripts: presentations.scripts };
 const foundForImport = {
   ...found,
   slidesCompletedAt: presentations.slidesCompletedAt,
@@ -76,6 +76,16 @@ export async function findPresentationByJoinCode(db: Db, input: string) {
   if (joinCode === null) return undefined;
   const rows = await db
     .select(found)
+    .from(presentations)
+    .where(and(eq(presentations.joinCode, joinCode), slidesCompleted));
+  return rows[0];
+}
+
+export async function findPresentationWithNamesByJoinCode(db: Db, input: string) {
+  const joinCode = normalizeJoinCode(input);
+  if (joinCode === null) return undefined;
+  const rows = await db
+    .select(foundWithNames)
     .from(presentations)
     .where(and(eq(presentations.joinCode, joinCode), slidesCompleted));
   return rows[0];

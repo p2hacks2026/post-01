@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
+import { cardClass, cardInputClass } from "../../components/card";
 import { setupButtonClass } from "./setup-button";
 
 export type PresentationNames = { presentationName: string; presenterName: string };
@@ -62,7 +63,7 @@ export function SettingsCard({
         <Dialog.Backdrop className="fixed inset-0 bg-black/50" />
         <Dialog.Popup
           aria-label="設定"
-          className="fixed top-1/2 left-1/2 w-130 max-w-[calc(100%-2rem)] -translate-1/2 rounded-xl border border-dark-border bg-dark-surface p-12 text-dark-text antialiased"
+          className={`${cardClass} fixed top-1/2 left-1/2 max-w-[calc(100%-2rem)] -translate-1/2`}
         >
           <form
             className="flex flex-col items-center gap-12 leading-[normal]"
@@ -77,7 +78,7 @@ export function SettingsCard({
                 name="presentationName"
                 defaultValue={names.presentationName}
                 autoComplete="off"
-                className="rounded-lg border-2 border-dark-border bg-dark-bg p-4 text-xl/[normal]"
+                className={cardInputClass}
               />
             </label>
             <label className="flex w-full flex-col gap-2">
@@ -86,7 +87,7 @@ export function SettingsCard({
                 name="presenterName"
                 defaultValue={names.presenterName}
                 autoComplete="off"
-                className="rounded-lg border-2 border-dark-border bg-dark-bg p-4 text-xl/[normal]"
+                className={cardInputClass}
               />
             </label>
             <div className="flex flex-col items-center gap-2">
