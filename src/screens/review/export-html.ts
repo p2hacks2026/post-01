@@ -9,10 +9,10 @@ import { CLOUD_AREA } from "../../features/html-export/cloud-area";
 import { downloadHtml } from "../../features/html-export/download";
 import { htmlFileName } from "../../features/html-export/file-name";
 import { slideImageToDataUrl } from "../../features/html-export/slide-image";
-import type { ReviewScreenProps } from "./ReviewScreen";
+import type { ReviewContent } from "./ReviewScreen";
 
 export type HtmlExportSource = Pick<
-  ReviewScreenProps,
+  ReviewContent,
   "presentationName" | "presenterName" | "startedAt" | "endedAt" | "slides" | "timeOrigin"
 > & {
   exclamationWords: readonly ExclamationWords[];

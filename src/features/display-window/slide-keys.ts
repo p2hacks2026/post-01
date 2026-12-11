@@ -27,7 +27,6 @@ const SLIDE_KEYS = {
     buttonKeys: ["Enter"],
   },
   projection: { steps: DIRECTION_KEYS, buttonKeys: [] },
-  comment: { steps: { ArrowRight: "next", " ": "next", ArrowLeft: "previous" }, buttonKeys: [] },
 } as const satisfies Record<string, ScreenKeys>;
 
 export type SlideKeys = keyof typeof SLIDE_KEYS;

@@ -299,7 +299,7 @@ return <ConnectionLostNotice status={status} />;
 - hook が返す状態は最初につないでいる間の `connecting`、つながっている間の `open`、つなぎ直している間の `reconnecting` の3つである
 - 接続が切れたら、間隔を1秒から倍ずつ5秒まで延ばしてつなぎ直す。回数の上限はない
 - hook を使う部品が外れると、接続を閉じる
-- `ConnectionLostNotice` は状態が `reconnecting` のときだけ出る。見た目はデザインが決まるまでの仮のものである
+- `ConnectionLostNotice` は状態が `reconnecting` の間だけ知らせを出す。知らせの出し方は [107](adr/107-show-notices-one-at-a-time-with-base-ui-toast-from-root.md) に従う
 - つなぎ直したあとに「！」を取り直すかどうかは、画面ごとに決める。取り直す画面は `onOpen` の中で「！」の一覧を返すルートを呼ぶ
 
 ### 1本の接続を複数の部品で受け取る
@@ -320,4 +320,4 @@ useEffect(
 ```
 
 - あとから受け取り始めた部品には、つないだ直後の `snapshot` は届かない。状態と現在のスライドは切り替える部分が持ち、props で渡す
-- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる（[101](adr/101-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）
+- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる（[110](adr/110-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）

@@ -1,3 +1,5 @@
+import { SlideNumber } from "../../components/SlideNumber";
+
 export function SlideList({
   thumbnailUrls,
   selectedIndex,
@@ -13,11 +15,7 @@ export function SlideList({
         const selected = index === selectedIndex;
         return (
           <li key={thumbnailUrl} className="flex items-start gap-2">
-            <span
-              className={`w-6 shrink-0 text-right text-xs font-bold ${selected ? "text-dark-text" : "text-dark-text-muted"}`}
-            >
-              {index + 1}
-            </span>
+            <SlideNumber number={index + 1} selected={selected} />
             <button
               type="button"
               aria-label={`スライド ${index + 1}`}
