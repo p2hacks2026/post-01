@@ -81,7 +81,7 @@ export function SlideSection({
     <section
       id={id}
       aria-label={`スライド ${slideNumber}`}
-      className="flex scroll-mt-10 items-start gap-5"
+      className="flex scroll-mt-3 items-start gap-5"
     >
       {/* sticky の止まる範囲は親の section の中なので、「！」の一覧が終わると次のまとまりと入れ替わる。
           top はスクロールする場所の上の余白から数えるので、0 で余白のすぐ下に止まる。

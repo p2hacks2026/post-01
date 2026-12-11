@@ -20,7 +20,7 @@ img { display: block; }
 .header { display: flex; flex-direction: column; font-weight: 700; overflow-wrap: anywhere; }
 .presentation-name { font-size: 32px; }
 .presenter-name { font-size: 24px; color: #b6b6b6; }
-.presentation-time { margin-top: 21px; font-size: 24px; letter-spacing: 0.04em; }
+.presentation-time { margin-top: 21px; font-size: 20px; letter-spacing: 0.04em; }
 
 .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .box { min-height: 320px; border: 1px solid #404040; border-radius: 12px; background: #2c2c2c; }
