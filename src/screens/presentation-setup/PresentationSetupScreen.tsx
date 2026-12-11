@@ -27,8 +27,11 @@ type PreparedProps = {
   slides: readonly Slide[];
   joinUrl: string;
   scriptSaveFailed: boolean;
+  // 一度開始した発表では、開始ボタンの代わりに「発表に戻る」を出し、onStart で発表に戻す
+  started: boolean;
+  // 「！」が届いた発表では、PDF を差し替えられない
+  hasExclamations: boolean;
   starting?: boolean;
-  startFailed?: boolean;
   replacing: boolean;
   reloadFailed: boolean;
   onScriptChange: (slideIndex: number, script: string) => void;
@@ -130,6 +133,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
           <PdfReplaceButton
             replacing={props.replacing}
             disabled={props.starting ?? false}
+            locked={props.hasExclamations}
             onReplace={props.onPdfReplace}
             onReject={props.onPdfReject}
           />
@@ -169,14 +173,9 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
                 PDFを差し替えました。ページを再読み込みしてください
               </p>
             )}
-            {props.startFailed && (
-              <p role="alert" className="text-sm font-bold text-primary">
-                発表を開始できませんでした。もう一度お試しください
-              </p>
-            )}
           </div>
           <div className="flex w-41 shrink-0 flex-col gap-2">
-            <StartButton disabled={busy} onStart={props.onStart} />
+            <StartButton started={props.started} disabled={busy} onStart={props.onStart} />
             <CopyJoinLinkButton
               joinUrl={props.joinUrl}
               className={`${setupButtonClass} w-full`}

@@ -83,6 +83,7 @@ function argsFor(exclamationCounts: readonly number[]) {
     ),
     exportHtmlStatus: "idle" as const,
     onExportHtml: fn(),
+    onResume: fn(),
   };
 }
 

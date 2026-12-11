@@ -2,6 +2,8 @@ import type { ExclamationList, ExclamationWords } from "@shared/exclamation";
 import type { AudiencePresentation, PresenterPresentation } from "@shared/presentation";
 import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
+import { useNotice } from "../../components/Notice";
+import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
@@ -115,22 +117,42 @@ function useReviewWords(lookup: PresentationLookup<ReviewData>) {
   );
 }
 
+type PresenterReviewProps = {
+  presenterToken: string;
+  joinCode: string;
+  onDisplayOpen: (opened: boolean) => void;
+};
+
 type ReviewScreenContainerProps =
-  | { view: "presenter"; presenterToken: string }
+  | ({ view: "presenter" } & PresenterReviewProps)
   | { view: "audience"; joinCode: string };
 
 export function ReviewScreenContainer(props: ReviewScreenContainerProps) {
   return props.view === "presenter" ? (
-    <PresenterReview presenterToken={props.presenterToken} />
+    <PresenterReview {...props} />
   ) : (
     <AudienceReview joinCode={props.joinCode} />
   );
 }
 
-function PresenterReview({ presenterToken }: { presenterToken: string }) {
+function PresenterReview({ presenterToken, joinCode, onDisplayOpen }: PresenterReviewProps) {
   const lookup = useSettledReview(presenterToken, loadPresenterReview);
   const words = useReviewWords(lookup);
   const htmlExport = useHtmlExport();
+  const notice = useNotice();
+
+  // 画面は WebSocket のメッセージで発表者ツール画面に替わるので、応答は失敗を出すことにだけ使う
+  async function resume() {
+    onDisplayOpen(openDisplayWindow(joinCode));
+    const succeeded = await client.api.presenter[":presenterToken"].resume
+      .$post({ param: { presenterToken } })
+      .then(
+        (res) => res.status === 200,
+        () => false,
+      );
+    if (!succeeded) notice.show("発表に戻れませんでした");
+  }
+
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { exclamationWords: _, ...review } = lookup.presentation;
   return (
@@ -140,6 +162,7 @@ function PresenterReview({ presenterToken }: { presenterToken: string }) {
       wordCloud={<WordCloud words={words} variant="review" />}
       exportHtmlStatus={htmlExport.status}
       onExportHtml={() => htmlExport.run(lookup.presentation)}
+      onResume={() => void resume()}
     />
   );
 }
