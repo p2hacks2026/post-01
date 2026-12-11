@@ -1,7 +1,7 @@
 import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import {
@@ -121,17 +121,6 @@ function ConnectedPresenterTool({
     },
   );
 
-  // 失敗は応答が返ったときに出すので、そのときの接続の状態を見られるようにする
-  const reconnecting = useRef(false);
-  useEffect(() => {
-    reconnecting.current = status === "reconnecting";
-  }, [status]);
-
-  // 通信が切れている間は切れたことの知らせを出し続けるので、失敗の知らせで隠さない
-  function showFailure(message: string) {
-    if (!reconnecting.current) notice.show(message);
-  }
-
   usePersistentNotice(
     loadFailed ? "最新の状態を取得できませんでした。ページを再読み込みしてください" : null,
   );
@@ -155,7 +144,7 @@ function ConnectedPresenterTool({
       (res) => res.status === 200,
       () => false,
     );
-    if (!succeeded) showFailure(failureMessage);
+    if (!succeeded) notice.show(failureMessage);
   }
 
   // current_slide_changed が届く前にもう一度押したときは、同じ番号をもう一度送る
@@ -192,7 +181,7 @@ function ConnectedPresenterTool({
         joinUrl={joinUrl(presentation.joinCode)}
         onSwitchSlide={switchSlide}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
-        onCopyJoinLinkFailed={() => showFailure("参加リンクをコピーできませんでした")}
+        onCopyJoinLinkFailed={() => notice.show("参加リンクをコピーできませんでした")}
         onStartTimer={() =>
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }
