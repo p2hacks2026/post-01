@@ -19,7 +19,17 @@ export type HtmlExportSlide = {
   exclamations: readonly HtmlExportExclamation[];
 };
 
-export type HtmlExportWord = { label: string; fontSize: number; color: string };
+// 言葉を置く領域。振り返り画面のフレームで言葉を置いている領域と同じ大きさにする
+export const CLOUD_AREA = [990, 249] as const;
+
+// x と y は CLOUD_AREA の中心を原点にした、文字の横の中心とベースラインの位置
+export type HtmlExportWord = {
+  label: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  color: string;
+};
 
 export type HtmlExportInput = {
   title: string;
@@ -29,7 +39,7 @@ export type HtmlExportInput = {
   startedAt: number;
   endedAt: number;
   slides: readonly HtmlExportSlide[];
-  // 件数の多い順に並んだワードクラウドの言葉
+  // 位置を決めたワードクラウドの言葉
   words: readonly HtmlExportWord[];
   kindIconDataUrls: Record<ExclamationKindId, string>;
 };
@@ -101,19 +111,20 @@ function KindIcon({
 function ExclamationCounts({ input }: { input: HtmlExportInput }) {
   const exclamations = input.slides.flatMap((slide) => slide.exclamations);
   return (
-    // TODO: フレームではこの箱にワードクラウドと同じ見出しがある。md とフレームが食い違っていて未決なので、見出しは出さない
     <section className="box counts" aria-label="！の個数">
-      {KINDS_IN_COUNT_ORDER.map((kind) => (
-        <div key={kind.id} className="count">
-          <KindIcon kind={kind} className="count-icon" decorative />
-          <div className="count-text">
-            <span className="count-number">
-              {exclamations.filter((exclamation) => exclamation.kind === kind.id).length}
-            </span>
-            <span className="count-name">{kind.name}</span>
-          </div>
-        </div>
-      ))}
+      <ul className="count-list">
+        {KINDS_IN_COUNT_ORDER.map((kind) => (
+          <li key={kind.id} className="count">
+            <KindIcon kind={kind} className="count-icon" decorative />
+            <div className="count-text">
+              <span className="count-number">
+                {exclamations.filter((exclamation) => exclamation.kind === kind.id).length}
+              </span>
+              <span className="count-name">{kind.name}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -122,17 +133,25 @@ function WordCloud({ words }: { words: readonly HtmlExportWord[] }) {
   return (
     <section className="box cloud">
       <h2 className="box-heading">みんなの注目！</h2>
-      {/* TODO: フレームは言葉を散らして置いている。ファイルの中で位置を決める方法が決まるまで、中央に寄せて折り返す */}
-      <div className="cloud-words">
-        {words.map((word, index) => (
-          // 省略した言葉は同じ文字列になることがあるので、並び順を key にする。
-          // renderToStaticMarkup で1回出力するだけで並び替えないので、添字でも困らない
-          // oxlint-disable-next-line react/no-array-index-key
-          <span key={index} style={{ fontSize: `${word.fontSize}px`, color: word.color }}>
+      {/* 箱が狭いときは、言葉の位置を保ったまま全体を縮める */}
+      <svg
+        className="cloud-words"
+        viewBox={`${-CLOUD_AREA[0] / 2} ${-CLOUD_AREA[1] / 2} ${CLOUD_AREA[0]} ${CLOUD_AREA[1]}`}
+      >
+        {words.map((word) => (
+          // 省略した言葉は同じ文字列になることがあるが、置いた言葉は重ならないので位置は重ならない
+          <text
+            key={`${word.x},${word.y}`}
+            x={word.x}
+            y={word.y}
+            textAnchor="middle"
+            fontSize={word.fontSize}
+            fill={word.color}
+          >
             {word.label}
-          </span>
+          </text>
         ))}
-      </div>
+      </svg>
     </section>
   );
 }

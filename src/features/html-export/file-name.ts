@@ -1,10 +1,19 @@
 // ファイル名に使えない文字と制御文字
 // oxlint-disable-next-line no-control-regex
 const UNSAFE_CHARS = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
-const FALLBACK_NAME = "presentation";
+const SERVICE_NAME = "Premote";
 
-// 発表名の初期値は元の PDF のファイル名から .pdf を外した値なので、書き換えていなければ元の名前の拡張子を .html に替えた名前になる
-export function htmlFileName(presentationName: string): string {
+// ファイルを作る端末のタイムゾーンで、年-月-日にする
+function formatDate(time: number): string {
+  const date = new Date(time);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+// 「Premote_発表名_日付.html」にする。日付はファイルの上の行に出す発表の日（startedAt）
+export function htmlFileName(presentationName: string, startedAt: number): string {
   const name = presentationName.trim().replace(UNSAFE_CHARS, "_");
-  return `${name || FALLBACK_NAME}.html`;
+  const parts = [SERVICE_NAME, ...(name ? [name] : []), formatDate(startedAt)];
+  return `${parts.join("_")}.html`;
 }
