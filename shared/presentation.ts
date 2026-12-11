@@ -23,6 +23,12 @@ export type PresenterPresentation = PresentationProgress & {
 export type ScreenPresentation = PresentationProgress & { slides: Slide[] };
 
 export type AudiencePresentation = PresentationProgress & {
+  // 発表中になった時刻と終了した時刻。Unix 時刻のミリ秒で、その時点になるまでは null
+  startedAt: number | null;
+  endedAt: number | null;
+  presentationName: string;
+  // 入力していないときは空の文字列
+  presenterName: string;
   slides: Slide[];
   // 発表者が出した中で最大のスライド番号で、準備中は0
   maxShownSlide: number;

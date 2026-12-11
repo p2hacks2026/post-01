@@ -355,16 +355,17 @@ test.each([
   expect(await res.json()).toEqual({ error: "invalid_input" });
 });
 
-test("発表名と発表者名を保存しても、表示用と参加リンクで引いた応答には入らない", async () => {
+test("発表名と発表者名を保存すると、参加リンクで引いた応答には入り、表示用で引いた応答には入らない", async () => {
   const { presenterToken, joinCode } = await create();
   await put(presenterToken, "/names", { presentationName: "発表名", presenterName: "名前" });
 
-  for (const kind of ["screen", "join"]) {
-    const res = await exports.default.fetch(`http://example.com/api/${kind}/${joinCode}`);
-    const body = await res.json();
-    expect(body).not.toHaveProperty("presentationName");
-    expect(body).not.toHaveProperty("presenterName");
-  }
+  const joinRes = await exports.default.fetch(`http://example.com/api/join/${joinCode}`);
+  const screenRes = await exports.default.fetch(`http://example.com/api/screen/${joinCode}`);
+
+  expect(await joinRes.json()).toMatchObject({ presentationName: "発表名", presenterName: "名前" });
+  const screenBody = await screenRes.json();
+  expect(screenBody).not.toHaveProperty("presentationName");
+  expect(screenBody).not.toHaveProperty("presenterName");
 });
 
 test("スライド番号が整数でないとき400で invalid_input を返す", async () => {
