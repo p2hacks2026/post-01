@@ -2,8 +2,9 @@ import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
 import { IconFileExport } from "@tabler/icons-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import { currentSlideIndex } from "./current-slide";
 import { ExclamationCounts } from "./ExclamationCounts";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
@@ -11,7 +12,8 @@ import { SlideSection } from "./SlideSection";
 // exclamations はそのスライドの「！」で、送信時刻の古い順に並ぶ
 export type ReviewSlide = Slide & { exclamations: readonly Exclamation[] };
 
-export type ReviewScreenProps = {
+// 発表者用と聴取者用の表示で共通の props
+export type ReviewContent = {
   presentationName: string;
   presenterName: string;
   // 発表の開始と終了の時刻（Unix 時刻のミリ秒）
@@ -22,9 +24,14 @@ export type ReviewScreenProps = {
   exclamationCounts: Record<ExclamationKindId, number>;
   // 「みんなの注目！」に置くワードクラウド
   wordCloud: ReactNode;
-  exportHtmlStatus: ExportHtmlStatus;
-  onExportHtml: () => void;
 };
+
+// 発表者用 URL では発表者用の表示、参加リンクでは HTML 出力ボタンのない聴取者用の表示にする
+export type ReviewScreenProps = ReviewContent &
+  (
+    | { view: "presenter"; exportHtmlStatus: ExportHtmlStatus; onExportHtml: () => void }
+    | { view: "audience" }
+  );
 
 // HTML ファイルを作っている間は exporting、作れなかったら failed
 export type ExportHtmlStatus = "idle" | "exporting" | "failed";
@@ -38,22 +45,48 @@ function formatPresentationTime(startedAt: number, endedAt: number) {
   return `${start.getMonth() + 1}月${start.getDate()}日 ${formatClock(start)}~${formatClock(new Date(endedAt))}`;
 }
 
-export function ReviewScreen({
-  presentationName,
-  presenterName,
-  startedAt,
-  endedAt,
-  slides,
-  timeOrigin,
-  exclamationCounts,
-  wordCloud,
-  exportHtmlStatus,
-  onExportHtml,
-}: ReviewScreenProps) {
+export function ReviewScreen(props: ReviewScreenProps) {
+  const {
+    presentationName,
+    presenterName,
+    startedAt,
+    endedAt,
+    slides,
+    timeOrigin,
+    exclamationCounts,
+    wordCloud,
+  } = props;
   const sectionIdPrefix = useId();
   const [selectedExclamationId, setSelectedExclamationId] = useState<string | null>(null);
+  const [currentIndex, setCurrentIndex] = useState<number | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
-  const sectionId = (index: number) => `${sectionIdPrefix}-slide-${index + 1}`;
+  const sectionId = useCallback(
+    (index: number) => `${sectionIdPrefix}-slide-${index + 1}`,
+    [sectionIdPrefix],
+  );
+
+  // 画像はスクロールする場所の上の余白のすぐ下に止まるので、その位置を線にして、止まっているまとまりを求める
+  useEffect(() => {
+    const scroller = contentRef.current?.parentElement;
+    if (!scroller) return;
+    const update = () => {
+      const line =
+        scroller.getBoundingClientRect().top + parseFloat(getComputedStyle(scroller).paddingTop);
+      const tops = slides.map(
+        (_, index) =>
+          document.getElementById(sectionId(index))?.getBoundingClientRect().top ?? Infinity,
+      );
+      setCurrentIndex(currentSlideIndex(tops, line));
+    };
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [slides, sectionId]);
 
   function scrollToSlide(index: number) {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -73,46 +106,69 @@ export function ReviewScreen({
           <p className="truncate text-base text-dark-text-muted">{presenterName}</p>
         </div>
       }
-      sidebar={<ReviewSlideList slides={slides} onSelect={scrollToSlide} />}
+      sidebar={
+        <ReviewSlideList slides={slides} currentIndex={currentIndex} onSelect={scrollToSlide} />
+      }
       contentClassName="px-8 py-10"
     >
-      <div className="flex flex-col gap-8">
+      <div ref={contentRef} className="flex flex-col gap-8">
         <div className="flex items-center gap-4">
           <p className="flex-1 text-[32px] font-bold tracking-[0.04em]">
             {formatPresentationTime(startedAt, endedAt)}
           </p>
-          {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
-          {exportHtmlStatus === "failed" && (
-            <p role="alert" className="shrink-0 text-sm font-bold text-error">
-              HTMLファイルを作れませんでした
-            </p>
+          {props.view === "presenter" && (
+            <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
           )}
-          <button
-            type="button"
-            disabled={exportHtmlStatus === "exporting"}
-            className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold disabled:opacity-50"
-            onClick={onExportHtml}
-          >
-            <IconFileExport aria-hidden className="size-6" />
-            {exportHtmlStatus === "exporting" ? "作成中…" : "HTML出力"}
-          </button>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
         <div className="h-99.5">{wordCloud}</div>
         {slides.map((slide, index) => (
-          <SlideSection
+          // 最後のまとまりにも画面の高さから上下の余白（py-10）を除いた高さを持たせ、画面の上まで動かせるようにする
+          <div
             key={slide.imageUrl}
-            id={sectionId(index)}
-            slideNumber={index + 1}
-            slide={slide}
-            timeOrigin={timeOrigin}
-            selectedId={selectedExclamationId}
-            onSelectExclamation={(id) =>
-              setSelectedExclamationId((current) => (current === id ? null : id))
-            }
-          />
+            className={index === slides.length - 1 ? "min-h-[calc(100dvh-80px)]" : undefined}
+          >
+            <SlideSection
+              id={sectionId(index)}
+              slideNumber={index + 1}
+              slide={slide}
+              timeOrigin={timeOrigin}
+              selectedId={selectedExclamationId}
+              onSelectExclamation={(id) =>
+                setSelectedExclamationId((current) => (current === id ? null : id))
+              }
+            />
+          </div>
         ))}
       </div>
     </SidebarLayout>
+  );
+}
+
+function HtmlExportButton({
+  status,
+  onExport,
+}: {
+  status: ExportHtmlStatus;
+  onExport: () => void;
+}) {
+  return (
+    <>
+      {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
+      {status === "failed" && (
+        <p role="alert" className="shrink-0 text-sm font-bold text-error">
+          HTMLファイルを作れませんでした
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={status === "exporting"}
+        className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold disabled:opacity-50"
+        onClick={onExport}
+      >
+        <IconFileExport aria-hidden className="size-6" />
+        {status === "exporting" ? "作成中…" : "HTML出力"}
+      </button>
+    </>
   );
 }

@@ -2,7 +2,12 @@ import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { createDb } from "./index";
-import { insertExclamation, listExclamations, newExclamationId } from "./exclamations";
+import {
+  hasExclamation,
+  insertExclamation,
+  listExclamations,
+  newExclamationId,
+} from "./exclamations";
 import { newPresentationId } from "./presentations";
 import { exclamations } from "./schema";
 import { saveTestExclamation } from "../test-helpers";
@@ -56,4 +61,16 @@ test("一覧を引いたときほかの発表の「！」を除き送信時刻�
 
 test("「！」のない発表の一覧を引いたとき空の配列を返す", async () => {
   expect(await listExclamations(createDb(env.DB), newPresentationId())).toEqual([]);
+});
+
+test("hasExclamation はその発表の「！」が1件でもあれば true を返し、ほかの発表の「！」は数えない", async () => {
+  const db = createDb(env.DB);
+  const presentationId = newPresentationId();
+  await saveTestExclamation(db, newPresentationId());
+
+  expect(await hasExclamation(db, presentationId)).toBe(false);
+
+  await saveTestExclamation(db, presentationId);
+
+  expect(await hasExclamation(db, presentationId)).toBe(true);
 });
