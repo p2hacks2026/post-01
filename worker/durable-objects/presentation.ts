@@ -78,7 +78,10 @@ export class Presentation extends DurableObject<Env> {
 
   start(): ChangeResult<"invalid_state"> {
     const progress = this.getProgress();
-    if (progress.state !== "preparing") return { ok: false, error: "invalid_state" };
+    // 準備に戻した発表は resume で続きから入るので、ここでは受け付けない
+    if (progress.state !== "preparing" || progress.startedAt !== null) {
+      return { ok: false, error: "invalid_state" };
+    }
     return this.changeState({
       ...progress,
       state: "presenting",
@@ -92,6 +95,40 @@ export class Presentation extends DurableObject<Env> {
     const progress = this.getProgress();
     if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
     return this.changeState({ ...progress, state: "ended", endedAt: Date.now() });
+  }
+
+  prepare(): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
+    return this.changeState({ ...progress, state: "preparing" });
+  }
+
+  // 最後に出していたスライドから続け、経過時間は0:00に戻す
+  resume(): ChangeResult<"invalid_state"> {
+    const progress = this.getProgress();
+    const started = progress.state === "preparing" && progress.startedAt !== null;
+    if (!started && progress.state !== "ended") return { ok: false, error: "invalid_state" };
+    const result = this.changeState({
+      ...progress,
+      state: "presenting",
+      startedAt: Date.now(),
+      timerStartedAt: null,
+      endedAt: null,
+    });
+    this.broadcast({ type: "timer_changed", timerStartedAt: null }, ["presenter"]);
+    return result;
+  }
+
+  // 準備中の画面は現在のスライドを使わないので、配らない
+  fitSlides(pageCount: number): ChangeResult<never> {
+    const progress = this.getProgress();
+    const currentSlide =
+      progress.currentSlide === null ? null : Math.min(progress.currentSlide, pageCount);
+    const maxShownSlide = Math.min(progress.maxShownSlide, pageCount);
+    if (currentSlide !== progress.currentSlide || maxShownSlide !== progress.maxShownSlide) {
+      this.saveProgress({ ...progress, currentSlide, maxShownSlide });
+    }
+    return { ok: true, progress: { state: progress.state, currentSlide } };
   }
 
   switchSlide(
