@@ -2,18 +2,17 @@ import type { Exclamation, ExclamationPosition } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useEffectEvent, useState } from "react";
 import { type SlideDirection, slideStepOf } from "../../features/display-window/slide-keys";
-import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import { animationDurationMs } from "../../features/exclamation/kind-animations";
+import { KindAnimation } from "../../features/exclamation/KindAnimation";
 import {
-  CHARACTER_SIZE,
-  DOT_SIZE,
-  GAP,
   NAME_FONT_SIZE,
   NAME_LINE_HEIGHT,
+  animationBox,
+  dotPosition,
   inSlide,
-  placeExclamation,
+  nameBottom,
 } from "./exclamation-placement";
 import { JoinInvitation } from "./JoinInvitation";
-import { DISPLAY_DURATION_MS } from "./projection-state";
 import "./projection.css";
 
 type ProjectedExclamation = Pick<Exclamation, "id" | "kind"> & {
@@ -135,7 +134,7 @@ function EndedNotice() {
   );
 }
 
-// 端に近いときだけ、キャラクターと名前を画像の内側に寄せる（% はキャラクターと名前の列、cqw は画像に重ねたコンテナーの幅）
+// 端に近いときだけ、名前を画像の内側に寄せる（% は名前、cqw は画像に重ねたコンテナーの幅）
 function shiftIntoSlide(percent: number) {
   return `clamp(${-percent}cqw, -50%, calc(${100 - percent}cqw - 100%))`;
 }
@@ -164,7 +163,7 @@ function ProjectedSlide({
       {ratio !== null && (
         <div className="[container-type:size] absolute inset-0">
           {exclamations.map((item) => (
-            <ExclamationMark key={item.id} item={item} slideRatio={ratio} />
+            <ExclamationMark key={item.id} item={item} />
           ))}
         </div>
       )}
@@ -172,57 +171,46 @@ function ProjectedSlide({
   );
 }
 
-function ExclamationMark({ item, slideRatio }: { item: ProjectedExclamation; slideRatio: number }) {
+function ExclamationMark({ item }: { item: ProjectedExclamation }) {
   const { kind, position, expiresAt } = item;
-  // 画像の読み込みを待った場合も、受信時刻から数えて3秒で消える。
-  const [delay] = useState(() =>
-    expiresAt === undefined
-      ? undefined
-      : Math.min(0, expiresAt - DISPLAY_DURATION_MS - performance.now()),
+  const duration = animationDurationMs(kind);
+  // 画像の読み込みを待った場合も、受信時刻から数えてアニメーションの長さで消える。expiresAt がないときはくり返す
+  const [elapsed] = useState(() =>
+    expiresAt === undefined ? undefined : Math.max(0, performance.now() - (expiresAt - duration)),
   );
   const { name, color } = getExclamationKind(kind);
-  const { dot, below } = placeExclamation(position, slideRatio);
+  const box = animationBox(kind);
   return (
-    <div
-      className="absolute size-0"
-      style={{
-        ...dot,
-        animation:
-          delay === undefined
-            ? undefined
-            : `projection-reaction ${DISPLAY_DURATION_MS}ms linear ${delay}ms both`,
-      }}
-    >
-      <span
-        aria-hidden="true"
-        className="absolute -translate-1/2 rounded-full"
-        style={{ width: inSlide(DOT_SIZE), height: inSlide(DOT_SIZE), backgroundColor: color }}
-      />
-      <div
-        className={`absolute flex w-max items-center ${below ? "flex-col-reverse" : "flex-col"}`}
+    <div className="absolute size-0" style={dotPosition(position)}>
+      <KindAnimation
+        kind={kind}
+        startAtMs={elapsed}
+        loop={elapsed === undefined}
         style={{
-          gap: inSlide(GAP),
-          [below ? "top" : "bottom"]: inSlide(DOT_SIZE / 2 + GAP),
+          position: "absolute",
+          left: inSlide(box.left),
+          top: inSlide(box.top),
+          width: inSlide(box.width),
+          height: inSlide(box.height),
+        }}
+      />
+      <span
+        className="absolute font-bold whitespace-nowrap"
+        style={{
+          color,
+          fontSize: inSlide(NAME_FONT_SIZE),
+          lineHeight: inSlide(NAME_LINE_HEIGHT),
+          bottom: inSlide(nameBottom(kind)),
           left: 0,
           translate: shiftIntoSlide(position.x * 100),
+          animation:
+            elapsed === undefined
+              ? undefined
+              : `projection-name ${duration}ms linear ${-elapsed}ms both`,
         }}
       >
-        <span
-          className="font-bold whitespace-nowrap"
-          style={{
-            color,
-            fontSize: inSlide(NAME_FONT_SIZE),
-            lineHeight: inSlide(NAME_LINE_HEIGHT),
-          }}
-        >
-          {name}
-        </span>
-        <img
-          src={EXCLAMATION_KIND_ICONS[kind]}
-          alt=""
-          style={{ width: inSlide(CHARACTER_SIZE), height: inSlide(CHARACTER_SIZE) }}
-        />
-      </div>
+        {name}
+      </span>
     </div>
   );
 }

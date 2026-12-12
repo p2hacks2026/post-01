@@ -4,11 +4,11 @@ import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import { PositionedCommentBubble } from "./PositionedCommentBubble";
 
 const DOT_SIZE = 16;
-const CHARACTER_SIZE = 52;
+export const CHARACTER_SIZE = 52;
 // 点の中心から、キャラクターの中心までの高さ
-const CHARACTER_CENTER_ABOVE_DOT = 50;
+export const CHARACTER_CENTER_ABOVE_DOT = 50;
 // 指す相手の端から、吹き出しの端までの幅
-const BUBBLE_GAP = 10;
+export const BUBBLE_GAP = 10;
 
 type AnchoredBubbleProps = {
   position: { x: number; y: number };

@@ -1,5 +1,5 @@
 import type { Exclamation } from "@shared/exclamation";
-import { Fragment, useMemo, useRef, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { buildCommentFeed } from "./comment-feed";
 import { CommentItem } from "./CommentItem";
 import { useFollowBottom } from "./useFollowBottom";
@@ -11,6 +11,10 @@ type CommentPanelProps = {
   autoScrollPaused: boolean;
   // コメントの文章の下に出す、リアクションの行
   renderReactions: (exclamationId: string) => ReactNode;
+  // 値が増えるたびに、さかのぼっていてもコメント欄をいちばん下へ動かす
+  scrollToBottomTrigger?: number;
+  // コメントの一覧の下に置く入力欄
+  footer?: ReactNode;
 };
 
 // コメント画面の右のコメント欄のパネル
@@ -18,6 +22,8 @@ export function CommentPanel({
   exclamations,
   autoScrollPaused,
   renderReactions,
+  scrollToBottomTrigger = 0,
+  footer,
 }: CommentPanelProps) {
   const feed = useMemo(() => buildCommentFeed(exclamations), [exclamations]);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -26,6 +32,13 @@ export function CommentPanel({
     feed.length,
     autoScrollPaused,
   );
+  const previousTriggerRef = useRef(scrollToBottomTrigger);
+
+  useLayoutEffect(() => {
+    if (scrollToBottomTrigger <= previousTriggerRef.current) return;
+    previousTriggerRef.current = scrollToBottomTrigger;
+    scrollToBottom();
+  }, [scrollToBottomTrigger, scrollToBottom]);
 
   return (
     <aside
@@ -77,6 +90,7 @@ export function CommentPanel({
           </button>
         )}
       </div>
+      {footer}
     </aside>
   );
 }
