@@ -10,7 +10,7 @@
 
 仕様書の「[スタート画面](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=115-2)」は、一度始まった発表が準備に戻っている間、待機の表示に「発表が再開するまでお待ちください」と出すと定めている。参加リンクの画面は一度開始した発表かどうかを知る必要がある。
 
-一度開始した発表かどうかは、`startedAt` が null かどうかで見分ける（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。参加リンクの切り替える部分は開いたときに発表を引き、そのあとは状態が変わっても引き直さない（[128](128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。開始前に参加した聴取者では、開いたときの応答の `startedAt` が null のまま残る。`state_changed` に入れない1行が変わるので、112 を全体で置き換える。
+一度開始した発表かどうかは、`startedAt` が null かどうかで見分ける（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。参加リンクの切り替える部分は開いたときに発表を引き、そのあとは状態が変わっても引き直さない（[129](129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。開始前に参加した聴取者では、開いたときの応答の `startedAt` が null のまま残る。`state_changed` に入れない1行が変わるので、112 を全体で置き換える。
 
 112 を書いたときの背景は次のとおりである。
 
@@ -41,7 +41,7 @@
 
 - 画面は発表の状態を WebSocket のメッセージで変える（[047](047-update-screens-only-from-websocket-messages.md)）。状態を知らせるメッセージに `startedAt` が入っていれば、待機の表示は、状態が変わったのと同じメッセージで見出しを選べる。発表を引く `GET` を待たず、`GET` が失敗したときに見出しが変わらない場面もない
 - つないだ直後とつなぎ直したあとに届く `snapshot` にも入れるので、準備に戻っている間に参加リンクを開いた聴取者にも、切れている間に準備に戻った発表にも、同じ値が届く
-- `endedAt` を使うのは振り返り画面と HTML 出力である。振り返り画面は替わったときに発表を引くので（[129](129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）、メッセージに入れなくてよい
+- `endedAt` を使うのは振り返り画面と HTML 出力である。振り返り画面は替わったときに発表を引くので（[130](130-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）、メッセージに入れなくてよい
 - 106 が `state_changed` に入れなかったのは、時刻を出すのが振り返り画面と HTML 出力だけだったためである。待機の表示が `startedAt` を使うようになり、この前提が変わった
 - 開始、終了、準備に戻す操作、発表に戻す操作の `state_changed` と、`snapshot` に `startedAt` が入ることを、Durable Object のテストで確かめた。準備に戻したあとにつないだ接続の `snapshot` に、null でない `startedAt` が入ることも確かめた
 - 開始前に参加した聴取者が、準備に戻した発表で「発表が再開するまでお待ちください」を見ることを、手元の開発サーバーで確かめた

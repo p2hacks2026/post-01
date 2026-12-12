@@ -8,7 +8,7 @@
 
 参加リンクと発表者用 URL で WebSocket につなぐ部分と、発表を引く部分は [110](110-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md) で決めていた。110 は、発表者用 URL では発表者ツール画面が自分で発表を引くとしていた。発表準備画面は、切り替える部分が開いたときに引いた発表を受け取っていた。
 
-発表中の発表を準備中に戻す操作が加わり（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）、発表者用 URL の切り替える部分は状態が変わるたびに発表を引き直すことになった（[128](128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。発表者ツール画面が自分で引く1行が変わるので、110 を全体で置き換える。
+発表中の発表を準備中に戻す操作が加わり（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）、発表者用 URL の切り替える部分は状態が変わるたびに発表を引き直すことになった（[129](129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。発表者ツール画面が自分で引く1行が変わるので、110 を全体で置き換える。
 
 110 を書いたときの背景は次のとおりである。
 
@@ -37,7 +37,7 @@
 ### 発表者用 URL と表示用 URL
 
 - 発表者用 URL の切り替える部分は、発表が見つかったあとにつなぐ。発表者ツール画面は自分で `usePresentationConnection` につなぐ。1つのタブから発表への接続が2本になる
-- 発表者用 URL の切り替える部分は、状態が変わるたびに引き直した発表を（[128](128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）、発表準備画面と発表者ツール画面に props で渡す。この2つの画面は、開くときに発表を引く API を呼ばない。発表準備画面は、PDF を入れ直したあとにだけ自分でスライドを引き直す
+- 発表者用 URL の切り替える部分は、状態が変わるたびに引き直した発表を（[129](129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）、発表準備画面と発表者ツール画面に props で渡す。この2つの画面は、開くときに発表を引く API を呼ばない。発表準備画面は、PDF を入れ直したあとにだけ自分でスライドを引き直す
 - 振り返り画面の発表者用の表示は、替わったときに発表と「！」の一覧を同時に引く。発表画面のウィンドウを開くための参加コードと、開けたかを知らせる関数は、切り替える部分から props で受け取る
 - 表示用 URL はどの状態でも発表画面に映る画面を出すので、切り替える部分は WebSocket につながない
 
@@ -50,7 +50,7 @@
 
 ### 110 から変えた決定
 
-- 発表者ツール画面が自分で発表を引いていたのは、切り替える部分の発表が準備中のときのもので、開始の前に直した台本が入っていないかもしれなかったためである。切り替える部分が状態の変化で引き直すので（[128](128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）、渡された発表は発表中になってから引いたものになる
+- 発表者ツール画面が自分で発表を引いていたのは、切り替える部分の発表が準備中のときのもので、開始の前に直した台本が入っていないかもしれなかったためである。切り替える部分が状態の変化で引き直すので（[129](129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）、渡された発表は発表中になってから引いたものになる
 - 状態が変わったときに、切り替える部分と発表者ツール画面が同じ `GET` をそれぞれ送ることがなくなる。発表の値を持つのは切り替える部分だけになる
 - 発表準備画面も、準備中になってから引いた発表を受け取る。準備に戻ったときに、発表中に届いた「！」と、一度開始したことが入っている
 - 振り返り画面の発表者用の表示は、「！」の一覧と、言葉が出そろったあとの取り直しのために、これまでどおり自分で引く。参加コードは発表のあいだ変わらないので、切り替える部分の値を使う
