@@ -1,7 +1,8 @@
 import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import type { ReviewSlide } from "./ReviewScreen";
+import { ReactionCounts } from "../../features/exclamation/ReactionCounts";
+import type { ReviewExclamation, ReviewSlide } from "./ReviewScreen";
 import { kindOf } from "./kinds";
 import { exclamationsWithText, textlessCountsByKind } from "./review-exclamations";
 
@@ -174,14 +175,47 @@ export function SlideSection({
   );
 }
 
-// 出す「！」がないときは枠を出さず、幅だけ空けてスライドの画像の大きさをほかのまとまりとそろえる
+// 余白は負のマージンで打ち消して、押した行の背景を付けても行の位置を変えない
+const ROW_CLASS = "-m-1 flex w-[calc(100%+8px)] items-start gap-3 rounded-lg p-1 text-left";
+
+function RowContent({
+  exclamation,
+  timeOrigin,
+}: {
+  exclamation: ReviewExclamation & { text: string };
+  timeOrigin: number;
+}) {
+  const kind = kindOf(exclamation.kind);
+  return (
+    <>
+      <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt={kind.name} className="size-9 shrink-0" />
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex flex-col gap-1">
+          <p className="flex items-baseline gap-1.5" style={{ color: kind.commentTextColor }}>
+            <span className="text-[11px] tracking-[0.05em]">{exclamation.username ?? "匿名"}</span>
+            <span className="text-[8px] tracking-[0.05em]">
+              {formatExclamationTime(exclamation.sentAt, timeOrigin)}
+            </span>
+          </p>
+          <p className="text-lg leading-normal font-bold tracking-[0.1em] wrap-anywhere">
+            {exclamation.text}
+          </p>
+        </div>
+        <ReactionCounts counts={exclamation.reactionCounts} />
+      </div>
+    </>
+  );
+}
+
+// 出す「！」がないときは枠を出さず、幅だけ空けてスライドの画像の大きさをほかのまとまりとそろえる。
+// 位置のない「！」の行は、押しても何も起きないようにボタンにしない
 function ExclamationList({
   exclamations,
   timeOrigin,
   selectedId,
   onSelectExclamation,
 }: {
-  exclamations: readonly Exclamation[];
+  exclamations: readonly (ReviewExclamation & { text: string })[];
   timeOrigin: number;
   selectedId: string | null;
   onSelectExclamation: (id: string) => void;
@@ -191,39 +225,25 @@ function ExclamationList({
   }
   return (
     <ol className="flex w-89 shrink-0 flex-col gap-4 rounded-xl border border-base-bg bg-dark-surface px-6 py-4">
-      {exclamations.map((exclamation) => {
-        const kind = kindOf(exclamation.kind);
-        return (
-          <li key={exclamation.id}>
+      {exclamations.map((exclamation) => (
+        <li key={exclamation.id}>
+          {hasPosition(exclamation) ? (
             <button
               type="button"
               aria-pressed={exclamation.id === selectedId}
-              // 押した行の背景は HTML 出力の行と同じにする。余白は負のマージンで打ち消して、行の位置を変えない
-              className="-m-1 flex w-[calc(100%+8px)] items-start gap-3 rounded-lg p-1 text-left aria-pressed:bg-dark-border"
+              // 押した行の背景は HTML 出力の行と同じにする
+              className={`${ROW_CLASS} aria-pressed:bg-dark-border`}
               onClick={() => onSelectExclamation(exclamation.id)}
             >
-              <img
-                src={EXCLAMATION_KIND_ICONS[kind.id]}
-                alt={kind.name}
-                className="size-9 shrink-0"
-              />
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="flex items-baseline gap-1.5" style={{ color: kind.commentTextColor }}>
-                  <span className="text-[11px] tracking-[0.05em]">
-                    {exclamation.username ?? "匿名"}
-                  </span>
-                  <span className="text-[8px] tracking-[0.05em]">
-                    {formatExclamationTime(exclamation.sentAt, timeOrigin)}
-                  </span>
-                </p>
-                <p className="text-lg leading-normal font-bold tracking-[0.1em] wrap-anywhere">
-                  {exclamation.text}
-                </p>
-              </div>
+              <RowContent exclamation={exclamation} timeOrigin={timeOrigin} />
             </button>
-          </li>
-        );
-      })}
+          ) : (
+            <div className={ROW_CLASS}>
+              <RowContent exclamation={exclamation} timeOrigin={timeOrigin} />
+            </div>
+          )}
+        </li>
+      ))}
     </ol>
   );
 }
