@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { ScreenSizeGuard } from "../presentation-switch/ScreenSizeGuard";
 import { readJoinRecord, saveJoinRecord } from "./join-record";
 import { StartScreen } from "./StartScreen";
 
@@ -18,18 +19,23 @@ export function StartScreenContainer({
 }) {
   const [record, setRecord] = useState(() => readJoinRecord(joinCode));
 
-  if (record === null) {
-    return (
-      <StartScreen
-        view="form"
-        onJoin={(username) => {
-          const joined = { username };
-          saveJoinRecord(joinCode, joined);
-          setRecord(joined);
-        }}
-      />
-    );
+  if (record !== null && state === "presenting") {
+    return <ScreenSizeGuard screen="comment">{renderComment(record.username)}</ScreenSizeGuard>;
   }
-  if (state === "preparing") return <StartScreen view="waiting" resuming={started} />;
-  return renderComment(record.username);
+  return (
+    <ScreenSizeGuard screen="start">
+      {record === null ? (
+        <StartScreen
+          view="form"
+          onJoin={(username) => {
+            const joined = { username };
+            saveJoinRecord(joinCode, joined);
+            setRecord(joined);
+          }}
+        />
+      ) : (
+        <StartScreen view="waiting" resuming={started} />
+      )}
+    </ScreenSizeGuard>
+  );
 }

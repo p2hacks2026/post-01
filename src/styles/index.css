@@ -50,6 +50,11 @@
   }
 }
 
+/* 通知は別の Portal にあるので、小さい画面の案内を出している間はこちらも隠す */
+body:has([data-small-screen-notice]) [data-notice-viewport] {
+  display: none;
+}
+
 /* Base UI の Quick start にある設定（https://base-ui.com/react/overview/quick-start） */
 @layer base {
   /* Base UI のポップアップが、ページの z-index に関係なく前面に出るようにする */
