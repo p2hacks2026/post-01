@@ -1,6 +1,11 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["*.md", "src/routeTree.gen.ts", "migrations"],
+  "ignorePatterns": [
+    "*.md",
+    "src/routeTree.gen.ts",
+    "migrations",
+    "src/features/exclamation/animations"
+  ],
   "sortTailwindcss": {
     "functions": ["cva"],
     "stylesheet": "./src/styles/index.css"
