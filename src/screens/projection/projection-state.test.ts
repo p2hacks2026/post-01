@@ -24,16 +24,16 @@ function reaction(id: string, slideNumber: number): ServerMessage {
   };
 }
 
-test("現在のスライドの「！」は位置と種類を表示し、それぞれ受信から3秒で消える", () => {
+test("現在のスライドの「！」は位置と種類を表示し、それぞれ受信からアニメーションの長さの1.5秒で消える", () => {
   const first = updateProjection(presenting, reaction("a", 1), 1000);
   const both = updateProjection(first, reaction("b", 1), 2000);
-  expect(expireExclamations(both, 3999).exclamations).toEqual([
-    { id: "a", kind: "wa", position: { x: 0.25, y: 0.75 }, expiresAt: 4000 },
-    { id: "b", kind: "wa", position: { x: 0.25, y: 0.75 }, expiresAt: 5000 },
+  expect(expireExclamations(both, 2499).exclamations).toEqual([
+    { id: "a", kind: "wa", position: { x: 0.25, y: 0.75 }, expiresAt: 2500 },
+    { id: "b", kind: "wa", position: { x: 0.25, y: 0.75 }, expiresAt: 3500 },
   ]);
-  const afterFirst = expireExclamations(both, 4000);
+  const afterFirst = expireExclamations(both, 2500);
   expect(afterFirst.exclamations.map((item) => item.id)).toEqual(["b"]);
-  expect(expireExclamations(afterFirst, 5000).exclamations).toEqual([]);
+  expect(expireExclamations(afterFirst, 3500).exclamations).toEqual([]);
 });
 
 test("別のスライドに届いた「！」は、そのスライドに移っても出さない", () => {
@@ -137,33 +137,35 @@ test("再接続時の snapshot で現在のスライドに追いつき、前の�
   expect(reconnected).toMatchObject({ state: "presenting", currentSlide: 3, exclamations: [] });
 });
 
-test("ページをまたいでも直近1秒で5件まで受け付け、超えた分は後から表示しない", () => {
+test("ページをまたいでも直近1秒で30件まで受け付け、超えた分は後から表示しない", () => {
   let state = updateProjection(presenting, reaction("別ページ", 2), 950);
-  for (let i = 0; i < 5; i++) {
-    state = updateProjection(state, reaction(String(i), 1), 999 + i * 10);
+  for (let i = 0; i < 30; i++) {
+    state = updateProjection(state, reaction(String(i), 1), i === 0 ? 960 : 970 + i);
   }
-  expect(state.exclamations.map((item) => item.id)).toEqual(["0", "1", "2", "3", "4"]);
+  expect(state.exclamations.map((item) => item.id)).toEqual(
+    Array.from({ length: 30 }, (_, i) => String(i)),
+  );
   state = updateProjection(state, { type: "current_slide_changed", currentSlide: 2 }, 1100);
-  state = updateProjection(state, reaction("6件目", 2), 1998);
+  state = updateProjection(state, reaction("31件目", 2), 1959);
   expect(state.exclamations).toEqual([]);
-  state = updateProjection(state, reaction("解禁後", 2), 1999);
-  state = updateProjection(state, reaction("まだ上限", 2), 2000);
+  state = updateProjection(state, reaction("解禁後", 2), 1960);
+  state = updateProjection(state, reaction("まだ上限", 2), 1961);
   expect(state.exclamations.map((item) => item.id)).toEqual(["解禁後"]);
 });
 
-test("同時に30件までは保ち、31件目を受け付けたら一番古い「！」から外す", () => {
-  const existing = Array.from({ length: 29 }, (_, id) => ({
+test("同時に50件までは保ち、51件目を受け付けたら一番古い「！」から外す", () => {
+  const existing = Array.from({ length: 49 }, (_, id) => ({
     id: String(id),
     kind: "wa" as const,
     position: { x: 0, y: 0 },
     expiresAt: 4000,
   }));
-  const full = updateProjection({ ...presenting, exclamations: existing }, reaction("29", 1), 2000);
+  const full = updateProjection({ ...presenting, exclamations: existing }, reaction("49", 1), 2000);
   expect(full.exclamations.map((item) => item.id)).toEqual(
-    Array.from({ length: 30 }, (_, i) => String(i)),
+    Array.from({ length: 50 }, (_, i) => String(i)),
   );
-  const overflow = updateProjection(full, reaction("30", 1), 2010);
+  const overflow = updateProjection(full, reaction("50", 1), 2010);
   expect(overflow.exclamations.map((item) => item.id)).toEqual(
-    Array.from({ length: 30 }, (_, i) => String(i + 1)),
+    Array.from({ length: 50 }, (_, i) => String(i + 1)),
   );
 });
