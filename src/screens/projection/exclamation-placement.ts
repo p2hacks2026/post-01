@@ -20,12 +20,12 @@ export function inSlide(px: number) {
 
 // JSON の画面の座標で、名前の幅の範囲に飾りがいちばん上まで来る位置。0〜38コマ目を描いて測った
 const DECORATION_TOP: Record<ExclamationKindId, number> = {
-  wa: 27,
-  naichau: 116,
-  naruhodo: 52,
-  omoshiroi: 57,
-  kininaru: 116,
-  atsui: 21,
+  wa: 18,
+  naichau: 107,
+  naruhodo: 43,
+  omoshiroi: 48,
+  kininaru: 107,
+  atsui: 13,
 };
 
 const scale = CHARACTER_SIZE / ANIMATION_SQUARE_WIDTH;

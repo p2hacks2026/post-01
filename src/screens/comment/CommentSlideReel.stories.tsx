@@ -45,7 +45,6 @@ type ReelStoryProps = {
   presenterSlide: number;
   hasUpdate: boolean;
   onBackgroundPress: CommentSlideReelProps["onBackgroundPress"];
-  onExclamationPress: CommentSlideReelProps["onExclamationPress"];
 };
 
 function InteractiveReel({
@@ -53,7 +52,6 @@ function InteractiveReel({
   presenterSlide,
   hasUpdate: initialHasUpdate,
   onBackgroundPress,
-  onExclamationPress,
 }: ReelStoryProps) {
   const [follow, setFollow] = useState<SlideFollowState>({
     viewingSlide: initialViewingSlide,
@@ -73,9 +71,9 @@ function InteractiveReel({
         presenterSlide={presenterSlide}
         exclamations={SAMPLE_EXCLAMATIONS}
         bubbles={bubbles}
+        animations={[]}
         onViewingSlideChange={(next) => setFollow((prev) => selectViewingSlide(prev, next))}
         onBackgroundPress={onBackgroundPress}
-        onExclamationPress={onExclamationPress}
         footerGap={12}
         footerHeight={82}
         footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
@@ -100,7 +98,6 @@ const meta = {
     presenterSlide: 3,
     hasUpdate: false,
     onBackgroundPress: fn(),
-    onExclamationPress: fn(),
   },
 } satisfies Meta<typeof InteractiveReel>;
 

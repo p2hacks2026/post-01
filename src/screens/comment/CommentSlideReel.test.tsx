@@ -4,16 +4,9 @@ import type { ExclamationBubbles } from "./useExclamationBubbles";
 import type { Exclamation } from "@shared/exclamation";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
+import { createPositionedBubbleState } from "./positioned-bubble-state";
 import { CommentSlideReel } from "./CommentSlideReel";
 import { ReturnToLatestButton } from "./ReturnToLatestButton";
-
-const dummyBubbles = {
-  hoveredId: null,
-  pinnedId: null,
-  setHovered: () => {},
-  pin: () => {},
-  unpin: () => {},
-};
 
 const slides = [
   { slideNumber: 1, imageUrl: "/slides/1.webp" },
@@ -58,10 +51,10 @@ test("発表者が出したスライドをすべて縦に並べ、発表者の�
       viewingSlide={3}
       presenterSlide={3}
       exclamations={exclamations}
-      bubbles={dummyBubbles}
+      bubbles={bubblesWith(null)}
+      animations={[]}
       onViewingSlideChange={() => {}}
       onBackgroundPress={() => {}}
-      onExclamationPress={() => {}}
       footerGap={12}
       footerHeight={82}
       footer={<div>種類のバー</div>}
@@ -87,10 +80,10 @@ test("前のスライドに戻っているとき、下の現在スライドに�
       viewingSlide={2}
       presenterSlide={3}
       exclamations={exclamations}
-      bubbles={dummyBubbles}
+      bubbles={bubblesWith(null)}
+      animations={[]}
       onViewingSlideChange={() => {}}
       onBackgroundPress={() => {}}
-      onExclamationPress={() => {}}
       footerGap={12}
       footerHeight={82}
       footer={<div>種類のバー</div>}
@@ -126,13 +119,18 @@ const SAMPLE_EXCLAMATIONS: Exclamation[] = [
   },
 ];
 
-function bubblesWith(hoveredId: string | null, pinnedId: string | null = null): ExclamationBubbles {
+function bubblesWith(hoveredId: string | null): ExclamationBubbles {
+  const base = createPositionedBubbleState(1);
   return {
+    state: { ...base, hoveredDotId: hoveredId },
     hoveredId,
-    pinnedId,
-    setHovered: () => {},
-    pin: () => {},
-    unpin: () => {},
+    isBubbleVisible: (id) => id === hoveredId,
+    isAutoShown: () => false,
+    isDotHighlighted: () => false,
+    isCommentHighlighted: (id) => id === hoveredId,
+    setDotHovered: () => {},
+    setCommentHovered: () => {},
+    notifyArrived: () => {},
   };
 }
 
@@ -147,8 +145,8 @@ function renderStage(hoveredId: string | null, cursorPosition: { x: number; y: n
       onViewingSlideChange={() => {}}
       exclamations={SAMPLE_EXCLAMATIONS}
       bubbles={bubbles}
+      animations={[]}
       onBackgroundPress={() => {}}
-      onExclamationPress={() => {}}
       footer={<div />}
       footerGap={12}
       footerHeight={82}
@@ -191,9 +189,9 @@ function renderHoveredComment(bubbleHiddenAt: { x: number; y: number } | null) {
       onViewingSlideChange={() => {}}
       exclamations={SAMPLE_EXCLAMATIONS}
       bubbles={bubblesWith("comment-dot")}
+      animations={[]}
       bubbleHiddenAt={bubbleHiddenAt}
       onBackgroundPress={() => {}}
-      onExclamationPress={() => {}}
       footer={<div />}
       footerGap={12}
       footerHeight={82}

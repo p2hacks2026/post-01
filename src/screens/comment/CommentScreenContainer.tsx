@@ -15,6 +15,7 @@ import {
   returnToLatest,
   selectViewingSlide,
 } from "./slide-follow";
+import type { ArrivedExclamation } from "./useExclamationBubbles";
 
 const join = client.api.join[":joinCode"];
 
@@ -46,13 +47,24 @@ export function CommentScreenContainer({
       : clampSlideNumber(currentSlide, visibleSlideCount);
   const [hasDraftText, setHasDraftText] = useState(false);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
+  const [arrivedExclamations, setArrivedExclamations] = useState<readonly ArrivedExclamation[]>([]);
   const [reactions, setReactions] = useState<CommentReactions>(NO_REACTIONS);
   const [slideFollow, setSlideFollow] = useState(() => createSlideFollowState(presenterSlide));
   const { viewingSlide } = slideFollow;
 
   useEffect(
     () =>
-      followExclamations(listen, () => loadExclamations(joinCode), setExclamations, setReactions),
+      followExclamations(
+        listen,
+        () => loadExclamations(joinCode),
+        setExclamations,
+        setReactions,
+        (exclamation) =>
+          setArrivedExclamations((current) => [
+            ...current,
+            { exclamation, arrivedAt: performance.now() },
+          ]),
+      ),
     [listen, joinCode],
   );
 
@@ -101,6 +113,7 @@ export function CommentScreenContainer({
           presenterSlide={slideFollow.presenterSlide}
           hasSlideUpdate={slideFollow.hasUpdate}
           exclamations={exclamations}
+          arrivedExclamations={arrivedExclamations}
           reactions={reactions}
           onReact={(exclamationId, kind, on) => void react(exclamationId, kind, on)}
           onSubmit={submit}

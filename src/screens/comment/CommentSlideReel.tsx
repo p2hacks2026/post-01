@@ -1,5 +1,14 @@
 import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
 import { useMemo, type CSSProperties, type ReactNode } from "react";
+import {
+  ANIMATION_DOT_CENTER,
+  ANIMATION_SQUARE_WIDTH,
+  EXCLAMATION_KIND_ANIMATIONS,
+} from "../../features/exclamation/kind-animations";
+import { KindAnimation } from "../../features/exclamation/KindAnimation";
+import { CHARACTER_SIZE } from "./AnchoredBubble";
+import { isPositionedComment } from "./positioned-bubble-state";
+import type { SlideAnimation } from "./slide-animation-state";
 import { isInSlide, toSlideRatio } from "./position";
 import { useSlideReelScroll } from "./useSlideReelScroll";
 import { SlideExclamation } from "./SlideExclamation";
@@ -17,6 +26,21 @@ const REEL_EDGE_MASK = [
   "transparent 100%)",
 ].join(" ");
 
+// JSON に描かれた点の中心を、置かれた位置に合わせる。四角の幅は、吹き出しが指すキャラクターの幅と同じにする
+function characterStyle({ kind, position }: SlideAnimation) {
+  const scale = CHARACTER_SIZE / ANIMATION_SQUARE_WIDTH;
+  const { w, h } = EXCLAMATION_KIND_ANIMATIONS[kind];
+  return {
+    position: "absolute",
+    left: `calc(${position.x * 100}% - ${ANIMATION_DOT_CENTER.x * scale}px)`,
+    top: `calc(${position.y * 100}% - ${ANIMATION_DOT_CENTER.y * scale}px)`,
+    width: w * scale,
+    height: h * scale,
+    // ほかの「！」の点より上に出す。自分の点は SlideExclamation がさらに上に出す
+    zIndex: 1,
+  } as const;
+}
+
 export type CommentSlideReelSlide = {
   slideNumber: number;
   imageUrl: string;
@@ -32,13 +56,14 @@ export type CommentSlideReelProps = {
   // 各スライド上の「！」（slideNumber ごとに振り分けて表示する）
   exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
+  // 閲覧中のスライドに届いたアニメーション
+  animations: readonly SlideAnimation[];
   // 置いた直後の文章を出している位置。同じ文章が2つ並ばないよう、この位置の点には文章を出さない
   bubbleHiddenAt?: { x: number; y: number } | null;
   // スクロールや ↑ ↓ で見ているスライドが切り替わったときに呼ぶ
   onViewingSlideChange: (slideNumber: number) => void;
   // スライドまたは背景を押したときに呼ぶ。point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
-  onExclamationPress: (id: string) => void;
   // 見ているスライド上のカーソル位置（割合）。スライド外に出たときは null
   onCursorPositionChange?: (position: { x: number; y: number } | null) => void;
   // スライドの下に置く部品（種類のバー）と、その右に置く部品（「最新のスライドに戻る」ボタン）
@@ -55,10 +80,10 @@ export function CommentSlideReel({
   presenterSlide,
   exclamations,
   bubbles,
+  animations,
   bubbleHiddenAt = null,
   onViewingSlideChange,
   onBackgroundPress,
-  onExclamationPress,
   onCursorPositionChange,
   footer,
   footerAction,
@@ -78,6 +103,7 @@ export function CommentSlideReel({
     }
     return bySlide;
   }, [exclamations]);
+  const animatingIds = new Set(animations.map((animation) => animation.id));
   const reservedVertical = 2 * (footerGap + footerHeight + BOTTOM_BREATHING_SPACE);
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
@@ -88,13 +114,10 @@ export function CommentSlideReel({
     onCursorPositionChange(isInSlide(point, slideRect) ? toSlideRatio(point, slideRect) : null);
   }
 
-  function handleBackdropClick(event: React.MouseEvent<HTMLButtonElement>) {
+  function pressSlide(point: { x: number; y: number }) {
     const activeSlideElement = slideElement(viewingSlide);
     if (!activeSlideElement) return;
-    onBackgroundPress(
-      { x: event.clientX, y: event.clientY },
-      activeSlideElement.getBoundingClientRect(),
-    );
+    onBackgroundPress(point, activeSlideElement.getBoundingClientRect());
   }
 
   const stageVariables = {
@@ -138,7 +161,7 @@ export function CommentSlideReel({
             type="button"
             tabIndex={-1}
             aria-label="スライド"
-            onClick={handleBackdropClick}
+            onClick={(event) => pressSlide({ x: event.clientX, y: event.clientY })}
             className="absolute inset-0 cursor-default"
           />
 
@@ -178,6 +201,15 @@ export function CommentSlideReel({
                   className="size-full object-cover select-none"
                 />
 
+                {isViewing &&
+                  animations.map((animation) => (
+                    <KindAnimation
+                      key={animation.id}
+                      kind={animation.kind}
+                      holdMs={animation.holdMs}
+                      style={characterStyle(animation)}
+                    />
+                  ))}
                 {/* スライド上の「！」（見ているスライドの点だけ操作できる） */}
                 <div inert={!isViewing}>
                   {dotsBySlide.get(slide.slideNumber)?.map((exclamation) => (
@@ -186,16 +218,24 @@ export function CommentSlideReel({
                       exclamation={exclamation}
                       bubbleVisible={
                         isViewing &&
-                        (bubbles.hoveredId === exclamation.id ||
-                          bubbles.pinnedId === exclamation.id) &&
+                        bubbles.isBubbleVisible(exclamation.id) &&
                         !(
                           bubbleHiddenAt !== null &&
                           bubbleHiddenAt.x === exclamation.position.x &&
                           bubbleHiddenAt.y === exclamation.position.y
                         )
                       }
-                      onHoverChange={(hovered) => bubbles.setHovered(exclamation.id, hovered)}
-                      onPress={() => onExclamationPress(exclamation.id)}
+                      showCharacter={isViewing && bubbles.isAutoShown(exclamation.id)}
+                      animating={isViewing && animatingIds.has(exclamation.id)}
+                      highlighted={isViewing && bubbles.isDotHighlighted(exclamation.id)}
+                      onHoverChange={(hovered) =>
+                        bubbles.setDotHovered(
+                          exclamation.id,
+                          hovered,
+                          isPositionedComment(exclamation),
+                        )
+                      }
+                      onPress={pressSlide}
                     />
                   ))}
                 </div>
