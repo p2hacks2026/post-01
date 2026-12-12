@@ -57,7 +57,7 @@ export function CommentSlideStage({
           : undefined
       }
       onPointerLeave={onCursorPositionChange ? () => onCursorPositionChange(null) : undefined}
-      className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-center overflow-hidden bg-dark-bg px-6"
+      className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden px-6"
       style={{ paddingTop: footerSpace }}
     >
       {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」とプレビューは、この上に重ねる */}
@@ -78,7 +78,7 @@ export function CommentSlideStage({
         ref={slideRef}
         className="pointer-events-none relative aspect-video w-full"
         style={{
-          maxWidth: `min(1000px, calc((100dvh - ${2 * (footerSpace + BOTTOM_MARGIN)}px) * 16 / 9))`,
+          maxWidth: `calc((100dvh - ${2 * (footerSpace + BOTTOM_MARGIN)}px) * 16 / 9)`,
         }}
       >
         <div

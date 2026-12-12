@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnchoredBubble } from "./AnchoredBubble";
 import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
 import { CommentInputBar } from "./CommentInputBar";
+import { CommentPanel } from "./CommentPanel";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { CursorDraftPreview } from "./CursorDraftPreview";
 import { KindBar } from "./KindBar";
@@ -22,13 +23,13 @@ type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 type CommentScreenProps = {
   slideNumber: number;
   slideImageUrl: string;
-  // slideNumber 以外のスライドの「！」はスライドの上には出さない
+  // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
   exclamations: readonly Exclamation[];
   // 解決すると送信に成功したものとして扱い、拒否すると入力欄に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
   // 入力欄に文字がある間は、呼び出し側がスライドを切り替えないようにする（#322 まで暫定）
   onInputOpenChange?: (open: boolean) => void;
-  // 自分がコメントを送ったあとに呼ぶ。#320 のコメント欄をいちばん下へ動かす口
+  // 自分がコメントを送ったあとに呼ぶ
   onOwnCommentSent?: () => void;
   // ↑ / ↓ で前後のスライドへ動く口（#322 で接続する）
   onStepSlide?: (direction: CommentSlideDirection) => void;
@@ -54,6 +55,7 @@ export function CommentScreen({
   const [cursorPosition, setCursorPosition] = useState<Position | null>(null);
   const cursorPositionRef = useRef<Position | null>(null);
   const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
+  const [ownCommentCount, setOwnCommentCount] = useState(0);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
   const [previousSlideNumber, setPreviousSlideNumber] = useState(slideNumber);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -86,6 +88,11 @@ export function CommentScreen({
     void onSubmit({ slideNumber, position, kind }).catch(() => {});
   }
 
+  function notifyOwnCommentSent() {
+    setOwnCommentCount((count) => count + 1);
+    onOwnCommentSent?.();
+  }
+
   async function submitPositionedComment(position: Position, kind: ExclamationKindId) {
     if (sending || draftText.length > EXCLAMATION_TEXT_MAX_LENGTH) return;
     const text = draftText;
@@ -100,7 +107,7 @@ export function CommentScreen({
     setSubmission("idle");
     setDraftText("");
     setOwnBubble({ position, kind, text });
-    onOwnCommentSent?.();
+    notifyOwnCommentSent();
   }
 
   async function submitPositionlessComment() {
@@ -118,7 +125,7 @@ export function CommentScreen({
     }
     setSubmission("idle");
     setDraftText("");
-    onOwnCommentSent?.();
+    notifyOwnCommentSent();
     inputRef.current?.focus();
   }
 
@@ -231,29 +238,27 @@ export function CommentScreen({
           <CursorDraftPreview position={cursorPosition} kindId={selectedKindId} text={draftText} />
         )}
       </CommentSlideStage>
-      {/* #320 マージ後は CommentPanel に差し替え、下部に CommentInputBar を置く */}
-      <aside
-        aria-labelledby="comment-panel-heading"
-        className="flex w-92 shrink-0 flex-col justify-between gap-3 rounded-xl bg-dark-surface px-4 pt-3.5 pb-3"
-      >
-        <h2 id="comment-panel-heading" className="text-sm font-bold text-dark-text">
-          コメント
-        </h2>
-        <CommentInputBar
-          kindId={selectedKindId}
-          value={draftText}
-          onChange={(nextText) => {
-            setDraftText(nextText);
-            if (submission === "failed") setSubmission("idle");
-          }}
-          onSubmit={() => {
-            void submitPositionlessComment();
-          }}
-          sending={sending}
-          failed={submission === "failed"}
-          inputRef={inputRef}
-        />
-      </aside>
+      <CommentPanel
+        exclamations={exclamations}
+        autoScrollPaused={false}
+        scrollToBottomTrigger={ownCommentCount}
+        footer={
+          <CommentInputBar
+            kindId={selectedKindId}
+            value={draftText}
+            onChange={(nextText) => {
+              setDraftText(nextText);
+              if (submission === "failed") setSubmission("idle");
+            }}
+            onSubmit={() => {
+              void submitPositionlessComment();
+            }}
+            sending={sending}
+            failed={submission === "failed"}
+            inputRef={inputRef}
+          />
+        }
+      />
     </div>
   );
 }
