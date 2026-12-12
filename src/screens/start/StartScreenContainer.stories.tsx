@@ -9,6 +9,7 @@ const meta = {
   parameters: { layout: "fullscreen" },
   args: {
     joinCode: "ABC123",
+    started: false,
     renderComment: () => <CommentScreen {...commentScreenMeta.args} />,
   },
   argTypes: { state: { control: "inline-radio", options: ["preparing", "presenting"] } },
