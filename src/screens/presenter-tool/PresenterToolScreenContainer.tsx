@@ -219,7 +219,9 @@ export function PresenterToolScreenContainer({
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }
         onResetTimer={() =>
-          operate("発表をやり直せませんでした", () => presenter.timer.reset.$post({ param }))
+          operate("経過時間をリセットできませんでした", () =>
+            presenter.timer.reset.$post({ param }),
+          )
         }
         onPrepare={() =>
           operate("準備に戻れませんでした", () => presenter.prepare.$post({ param }))
