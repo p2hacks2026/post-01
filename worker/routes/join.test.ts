@@ -754,13 +754,47 @@ test("ない ID の「！」から外したとき404で comment_not_found を返
   expect(await res.json()).toEqual({ error: "comment_not_found" });
 });
 
-test("定義にない種類を付けたとき400で invalid_input を返す", async () => {
-  const { joinCode, comment } = await createWithComment();
+test.each(["PUT", "DELETE"] as const)(
+  "定義にない種類を %s で送ったとき400で invalid_input を返す",
+  async (method) => {
+    const { joinCode, comment } = await createWithComment();
 
-  const res = await react("PUT", joinCode, comment.id, "unknown");
+    const res = await react(method, joinCode, comment.id, "unknown");
 
-  expect(res.status).toBe(400);
-  expect(await res.json()).toEqual({ error: "invalid_input" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_input" });
+  },
+);
+
+test("文章のない「！」から外したとき404で comment_not_found を返す", async () => {
+  const { id, joinCode } = await createPresenting();
+  const reaction = await saveTestExclamation(createDb(env.DB), id);
+
+  const res = await react("DELETE", joinCode, reaction.id);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "comment_not_found" });
+});
+
+test("準備中の発表のコメントに付けたとき409で invalid_state を返して保存しない", async () => {
+  const { id, joinCode, comment } = await createWithComment({ state: "preparing" });
+
+  const res = await react("PUT", joinCode, comment.id);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedReactions(id)).toEqual([]);
+});
+
+test("準備中の発表のコメントから外したとき409で invalid_state を返して消さない", async () => {
+  const { id, joinCode, comment } = await createWithComment({ state: "preparing" });
+  await saveTestReaction(createDb(env.DB), id, comment.id);
+
+  const res = await react("DELETE", joinCode, comment.id);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedReactions(id)).toHaveLength(1);
 });
 
 test("終了した発表のコメントに付けたとき409で invalid_state を返して保存しない", async () => {
@@ -784,12 +818,15 @@ test("終了した発表のコメントから外したとき409で invalid_state
   expect(await savedReactions(id)).toHaveLength(1);
 });
 
-test("発行していない文字列で付けたとき404で presentation_not_found を返す", async () => {
-  const res = await react("PUT", "ABC123", "missing");
+test.each(["PUT", "DELETE"] as const)(
+  "発行していない文字列に %s で送ったとき404で presentation_not_found を返す",
+  async (method) => {
+    const res = await react(method, "ABC123", "missing");
 
-  expect(res.status).toBe(404);
-  expect(await res.json()).toEqual({ error: "presentation_not_found" });
-});
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "presentation_not_found" });
+  },
+);
 
 test("cookie なしで付けたとき、22文字の本人の ID を HttpOnly の cookie で発行し、その ID で保存する", async () => {
   const { id, joinCode, comment } = await createWithComment();
