@@ -6,6 +6,7 @@ import {
   renderPageImage,
   THUMBNAIL_LONG_SIDE,
 } from "../../features/pdf/renderPageImage";
+import type { ImportProgress } from "./import-progress";
 import type { ImportError } from "./PdfDropZone";
 
 const UPLOAD_CONCURRENCY = 6;
@@ -20,6 +21,14 @@ type Rendering = {
 };
 
 export type SlideUpload = { presenterToken: string; filename: string; rendering: Rendering };
+
+function currentProgress(rendering: Rendering): ImportProgress {
+  return {
+    total: rendering.pageCount,
+    rendered: rendering.renderedCount,
+    uploaded: rendering.pageCount - rendering.unsent.size,
+  };
+}
 
 async function renderSlidePage(
   pdf: PDFDocumentProxy,
@@ -42,6 +51,7 @@ function renderSlidePages(
   rendering: Rendering,
   signal: AbortSignal,
   onPage: (page: SlidePage) => void,
+  onProgress: (progress: ImportProgress) => void,
 ) {
   let previous: Promise<unknown> = Promise.resolve();
   for (let pageNumber = rendering.renderedCount + 1; pageNumber <= pdf.numPages; pageNumber++) {
@@ -51,6 +61,7 @@ function renderSlidePages(
       signal.throwIfAborted();
       rendering.renderedCount = pageNumber;
       onPage(drawn);
+      onProgress(currentProgress(rendering));
       return drawn;
     });
     rendering.unsent.set(
@@ -59,6 +70,7 @@ function renderSlidePages(
     );
     previous = page;
   }
+  onProgress(currentProgress(rendering));
   void previous.catch(() => null).then(() => pdf.loadingTask.destroy());
 }
 
@@ -69,6 +81,7 @@ async function prepareSlides(
   file: File,
   signal: AbortSignal,
   onPage: (page: SlidePage) => void,
+  onProgress: (progress: ImportProgress) => void,
   send: (
     query: { filename: string; pageCount: string },
     init: RequestInit,
@@ -85,6 +98,10 @@ async function prepareSlides(
         return { ok: false, reason: loaded.reason };
     }
   }
+  if (signal.aborted) {
+    void loaded.pdf.loadingTask.destroy();
+    signal.throwIfAborted();
+  }
 
   const query = { filename: file.name, pageCount: String(loaded.pdf.numPages) };
   const notAccepted = new AbortController();
@@ -93,7 +110,13 @@ async function prepareSlides(
     pageCount: loaded.pdf.numPages,
     unsent: new Map(),
   };
-  renderSlidePages(loaded.pdf, rendering, AbortSignal.any([signal, notAccepted.signal]), onPage);
+  renderSlidePages(
+    loaded.pdf,
+    rendering,
+    AbortSignal.any([signal, notAccepted.signal]),
+    onPage,
+    onProgress,
+  );
   let sent: Awaited<ReturnType<typeof send>> | undefined;
   try {
     sent = await send(query, { body: file, signal });
@@ -113,8 +136,9 @@ export function preparePresentation(
   file: File,
   signal: AbortSignal,
   onPage: (page: SlidePage) => void,
+  onProgress: (progress: ImportProgress) => void,
 ): Promise<PrepareResult> {
-  return prepareSlides(file, signal, onPage, async (query, init) => {
+  return prepareSlides(file, signal, onPage, onProgress, async (query, init) => {
     const created = await client.api.presentations.$post({ query }, { init });
     if (created.status !== 201) return { status: created.status };
     return { status: created.status, presenterToken: (await created.json()).presenterToken };
@@ -127,11 +151,18 @@ export async function prepareRetry(
   file: File,
   signal: AbortSignal,
   onPage: (page: SlidePage) => void,
+  onProgress: (progress: ImportProgress) => void,
 ): Promise<PrepareResult> {
   if (upload.rendering.renderedCount < upload.rendering.pageCount) {
     const loaded = await loadPdf(file);
     if (!loaded.ok) return { ok: false, reason: "failed" };
-    renderSlidePages(loaded.pdf, upload.rendering, signal, onPage);
+    if (signal.aborted) {
+      void loaded.pdf.loadingTask.destroy();
+      signal.throwIfAborted();
+    }
+    renderSlidePages(loaded.pdf, upload.rendering, signal, onPage, onProgress);
+  } else {
+    onProgress(currentProgress(upload.rendering));
   }
   return { ok: true, upload };
 }
@@ -142,8 +173,9 @@ export function prepareReplacement(
   file: File,
   signal: AbortSignal,
   onPage: (page: SlidePage) => void,
+  onProgress: (progress: ImportProgress) => void,
 ): Promise<PrepareResult> {
-  return prepareSlides(file, signal, onPage, async (query, init) => {
+  return prepareSlides(file, signal, onPage, onProgress, async (query, init) => {
     const replaced = await client.api.presenter[":presenterToken"].pdf.$put(
       { param: { presenterToken }, query },
       { init },
@@ -157,6 +189,7 @@ export function prepareReplacement(
 export async function uploadSlides(
   upload: SlideUpload,
   signal: AbortSignal,
+  onProgress: (progress: ImportProgress) => void,
 ): Promise<{ ok: true } | { ok: false; reason: ImportError }> {
   const presenter = client.api.presenter[":presenterToken"];
   const slides = presenter.slides[":slideNumber"];
@@ -178,6 +211,7 @@ export async function uploadSlides(
       );
       if (response.status !== 204) throw new Error("Slide upload failed");
       upload.rendering.unsent.delete(slideNumber);
+      if (!sending.aborted) onProgress(currentProgress(upload.rendering));
     }
     return true;
   };

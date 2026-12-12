@@ -1,4 +1,5 @@
 import type { SlidePage } from "./import-pdf";
+import type { ImportProgress } from "./import-progress";
 import { IMPORT_ERROR_MESSAGES, type ImportError } from "./PdfDropZone";
 
 function replaceErrorMessage(reason: ImportError) {
@@ -13,6 +14,7 @@ export async function replaceSlides(
   signal: AbortSignal,
   screen: {
     addPage: (page: SlidePage) => void;
+    showProgress: (progress: ImportProgress) => void;
     reload: () => Promise<void>;
     // 描いたページを捨てて、差し替える前のスライドに戻す
     restore: () => Promise<void>;
@@ -21,11 +23,22 @@ export async function replaceSlides(
 ) {
   const finished = new AbortController();
   const running = AbortSignal.any([signal, finished.signal]);
+  const notifyProgress = (progress: ImportProgress) => {
+    if (!running.aborted) screen.showProgress(progress);
+  };
   let failure: ImportError | undefined;
   try {
     const { prepareReplacement, uploadSlides } = await import("./import-pdf");
-    const prepared = await prepareReplacement(presenterToken, file, running, screen.addPage);
-    const uploaded = prepared.ok ? await uploadSlides(prepared.upload, running) : prepared;
+    const prepared = await prepareReplacement(
+      presenterToken,
+      file,
+      running,
+      screen.addPage,
+      notifyProgress,
+    );
+    const uploaded = prepared.ok
+      ? await uploadSlides(prepared.upload, running, notifyProgress)
+      : prepared;
     if (!uploaded.ok) failure = uploaded.reason;
   } catch {
     failure = "failed";
