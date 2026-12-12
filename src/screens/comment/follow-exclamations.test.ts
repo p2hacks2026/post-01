@@ -24,6 +24,7 @@ function setup() {
   const connection = createConnectionListeners();
   const loads: Pending[] = [];
   let shown: readonly Exclamation[] = [];
+  const added: Exclamation[] = [];
   let unlistened = 0;
   const stop = followExclamations(
     (listener: ConnectionListener) => {
@@ -40,6 +41,9 @@ function setup() {
     (change) => {
       shown = change(shown);
     },
+    (item) => {
+      added.push(item);
+    },
   );
   const respond = async (index: number, ids: string[] | null) => {
     loads[index]!.resolve(
@@ -53,7 +57,8 @@ function setup() {
     await Promise.resolve();
   };
   const ids = () => shown.map((item) => item.id);
-  return { connection, loads, stop, respond, ids, unlistened: () => unlistened };
+  const addedIds = () => added.map((item) => item.id);
+  return { connection, loads, stop, respond, ids, addedIds, unlistened: () => unlistened };
 }
 
 test("開いたら、つながるのを待たずに一覧を取って出す", async () => {
@@ -106,10 +111,22 @@ test("一覧が取れなかったときと発表が見つからないときは�
 });
 
 test("止めたあとは受け取るのをやめ、あとから届いた一覧も使わない", async () => {
-  const { connection, stop, respond, ids, unlistened } = setup();
+  const { connection, stop, respond, ids, addedIds, unlistened } = setup();
   stop();
   expect(unlistened()).toBe(1);
   await respond(0, ["a"]);
   connection.onMessage({ type: "exclamation_added", exclamation: exclamation("b") });
   expect(ids()).toEqual([]);
+  expect(addedIds()).toEqual([]);
+});
+
+test("一覧で取った「！」では onAdded を呼ばず、WebSocket の exclamation_added だけで呼ぶ", async () => {
+  const { connection, respond, ids, addedIds } = setup();
+  await respond(0, ["listed-1", "listed-2"]);
+  expect(ids()).toEqual(["listed-1", "listed-2"]);
+  expect(addedIds()).toEqual([]);
+
+  connection.onMessage({ type: "exclamation_added", exclamation: exclamation("live-1") });
+  expect(ids()).toEqual(["listed-1", "listed-2", "live-1"]);
+  expect(addedIds()).toEqual(["live-1"]);
 });

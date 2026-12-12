@@ -7,6 +7,7 @@ export function followExclamations(
   listen: (listener: ConnectionListener) => () => void,
   loadList: () => Promise<ExclamationList | null>,
   update: (change: (current: readonly Exclamation[]) => readonly Exclamation[]) => void,
+  onAdded?: (exclamation: Exclamation) => void,
 ): () => void {
   let stopped = false;
   const add = (incoming: readonly Exclamation[]) => {
@@ -24,7 +25,10 @@ export function followExclamations(
   const unlisten = listen({
     onOpen: addListed,
     onMessage: (message) => {
-      if (message.type === "exclamation_added") add([message.exclamation]);
+      if (message.type === "exclamation_added") {
+        add([message.exclamation]);
+        if (!stopped) onAdded?.(message.exclamation);
+      }
     },
   });
   addListed();

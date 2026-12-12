@@ -7,6 +7,7 @@ import type { SharedPresentationConnection } from "../../features/sync/useShared
 import { exclamationsOnSlide, slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
+import type { ArrivedExclamation } from "./useExclamationBubbles";
 
 const join = client.api.join[":joinCode"];
 
@@ -32,9 +33,20 @@ export function CommentScreenContainer({
 }) {
   const [heldSlide, setHeldSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
+  const [arrivedExclamations, setArrivedExclamations] = useState<readonly ArrivedExclamation[]>([]);
 
   useEffect(
-    () => followExclamations(listen, () => loadExclamations(joinCode), setExclamations),
+    () =>
+      followExclamations(
+        listen,
+        () => loadExclamations(joinCode),
+        setExclamations,
+        (exclamation) =>
+          setArrivedExclamations((current) => [
+            ...current,
+            { exclamation, arrivedAt: performance.now() },
+          ]),
+      ),
     [listen, joinCode],
   );
 
@@ -57,6 +69,7 @@ export function CommentScreenContainer({
           slideNumber={slideNumber}
           slideImageUrl={imageUrl}
           exclamations={exclamationsOnSlide(exclamations, slideNumber)}
+          arrivedExclamations={arrivedExclamations}
           onSubmit={submit}
           onInputOpenChange={(open) => setHeldSlide(open ? slideNumber : null)}
         />

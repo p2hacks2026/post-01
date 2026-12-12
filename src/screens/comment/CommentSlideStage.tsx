@@ -1,5 +1,6 @@
 import { hasPosition, type Exclamation } from "@shared/exclamation";
 import { useRef, type ReactNode } from "react";
+import { isPositionedComment } from "./positioned-bubble-state";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
 import { SlideExclamation } from "./SlideExclamation";
 
@@ -78,17 +79,21 @@ export function CommentSlideStage({
         {exclamations
           .filter((exclamation) => exclamation.slideNumber === slideNumber)
           .filter(hasPosition)
-          .map((exclamation) => (
-            <SlideExclamation
-              key={exclamation.id}
-              exclamation={exclamation}
-              bubbleVisible={
-                bubbles.hoveredId === exclamation.id || bubbles.pinnedId === exclamation.id
-              }
-              onHoverChange={(hovered) => bubbles.setHovered(exclamation.id, hovered)}
-              onPress={() => onExclamationPress(exclamation.id)}
-            />
-          ))}
+          .map((exclamation) => {
+            const hasComment = isPositionedComment(exclamation);
+            return (
+              <SlideExclamation
+                key={exclamation.id}
+                exclamation={exclamation}
+                bubbleVisible={bubbles.isBubbleVisible(exclamation.id)}
+                highlighted={bubbles.isDotHighlighted(exclamation.id)}
+                onHoverChange={(hovered) => {
+                  if (hasComment) bubbles.setDotHovered(exclamation.id, hovered);
+                }}
+                onPress={() => onExclamationPress(exclamation.id)}
+              />
+            );
+          })}
         {children}
       </div>
       <div className="relative" style={{ marginTop: footerGap }}>

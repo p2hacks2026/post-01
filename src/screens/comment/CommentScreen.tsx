@@ -5,29 +5,36 @@ import {
   type ExclamationKindId,
 } from "@shared/exclamation-kinds";
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CommentInput } from "../../components/CommentInput";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import { Anchored } from "./Anchored";
-import { AnchoredBubble } from "./AnchoredBubble";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
-import { useExclamationBubbles } from "./useExclamationBubbles";
+import { isPositionedComment, type PositionedBubbleOptions } from "./positioned-bubble-state";
+import {
+  type ArrivedExclamation,
+  type ExclamationBubbles,
+  useExclamationBubbles,
+} from "./useExclamationBubbles";
 
-const OWN_BUBBLE_MILLISECONDS = 3000;
 // 種類のバーの高さと、スライドとの間の高さ
 const KIND_BAR_GAP = 55;
 const KIND_BAR_HEIGHT = 78;
 
 type Position = { x: number; y: number };
-type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 
 type CommentScreenProps = {
   slideNumber: number;
   slideImageUrl: string;
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: Exclamation[];
+  // WebSocket 等で新しく届いた「！」（今見ているスライドの位置つきコメントだけ3秒自動表示する）
+  arrivedExclamations?: readonly ArrivedExclamation[];
+  // コメント欄パネルと相互強調状態を共有するときに外から渡す
+  bubbles?: ExclamationBubbles;
+  bubbleOptions?: PositionedBubbleOptions;
   // 解決すると送信に成功したものとして入力の枠を閉じ、拒否すると枠に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
   // 入力の枠が出ている間は、呼び出し側がスライドを切り替えないようにする。
@@ -39,28 +46,22 @@ export function CommentScreen({
   slideNumber,
   slideImageUrl,
   exclamations,
+  arrivedExclamations,
+  bubbles: externalBubbles,
+  bubbleOptions,
   onSubmit,
   onInputOpenChange,
 }: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draft, setDraft] = useState<{ position: Position; text: string } | null>(null);
-  const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
-  const [previousSlideNumber, setPreviousSlideNumber] = useState(slideNumber);
-  const bubbles = useExclamationBubbles(slideNumber);
+  const internalBubbles = useExclamationBubbles(
+    slideNumber,
+    externalBubbles === undefined ? { ...bubbleOptions, arrivedExclamations } : undefined,
+  );
+  const bubbles = externalBubbles ?? internalBubbles;
   const sending = submission === "sending";
   const selectedKind = getExclamationKind(selectedKindId);
-
-  useEffect(() => {
-    if (ownBubble === null) return;
-    const timer = setTimeout(() => setOwnBubble(null), OWN_BUBBLE_MILLISECONDS);
-    return () => clearTimeout(timer);
-  }, [ownBubble]);
-
-  if (previousSlideNumber !== slideNumber) {
-    setPreviousSlideNumber(slideNumber);
-    setOwnBubble(null);
-  }
 
   function openDraft(position: Position) {
     setDraft({ position, text: "" });
@@ -84,8 +85,13 @@ export function CommentScreen({
     if (sending) return;
     if (draft !== null) {
       closeDraft();
-    } else {
+      return;
+    }
+    const target = exclamations.find((item) => item.id === id);
+    if (target !== undefined && isPositionedComment(target)) {
       bubbles.pin(id);
+    } else if (bubbles.pinnedId !== null) {
+      bubbles.unpin();
     }
   }
 
@@ -103,7 +109,6 @@ export function CommentScreen({
       setSubmission("failed");
       return;
     }
-    setOwnBubble({ position: draft.position, kind: selectedKindId, text: draft.text });
     closeDraft();
   }
 
@@ -121,7 +126,6 @@ export function CommentScreen({
       footerGap={KIND_BAR_GAP}
       footerHeight={KIND_BAR_HEIGHT}
     >
-      {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
       {draft !== null && (
         <Anchored position={draft.position} className="pointer-events-auto z-20">
           {(side) => (

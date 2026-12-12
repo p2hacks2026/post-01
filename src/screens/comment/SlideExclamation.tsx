@@ -5,6 +5,7 @@ import { AnchoredBubble } from "./AnchoredBubble";
 type SlideExclamationProps = {
   exclamation: Pick<Exclamation, "kind" | "text"> & { position: ExclamationPosition };
   bubbleVisible: boolean;
+  highlighted?: boolean;
   onHoverChange: (hovered: boolean) => void;
   onPress: () => void;
 };
@@ -12,6 +13,7 @@ type SlideExclamationProps = {
 export function SlideExclamation({
   exclamation: { position, kind, text },
   bubbleVisible,
+  highlighted = false,
   onHoverChange,
   onPress,
 }: SlideExclamationProps) {
@@ -22,17 +24,22 @@ export function SlideExclamation({
       <button
         type="button"
         aria-label={name}
+        data-highlighted={highlighted ? "true" : undefined}
         onPointerEnter={() => onHoverChange(true)}
         onPointerLeave={() => onHoverChange(false)}
         onClick={onPress}
-        className="pointer-events-auto absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full"
+        className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${
+          highlighted ? "z-10 size-6 ring-[3px] ring-white" : "size-4"
+        }`}
         style={{
           left: `${position.x * 100}%`,
           top: `${position.y * 100}%`,
           backgroundColor: color,
         }}
       />
-      {bubbleVisible && text && <AnchoredBubble position={position} kind={kind} text={text} />}
+      {bubbleVisible && text !== null && text.trim() !== "" && (
+        <AnchoredBubble position={position} kind={kind} text={text} />
+      )}
     </>
   );
 }
