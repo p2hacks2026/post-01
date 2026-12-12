@@ -1,25 +1,30 @@
-import { hasPosition, type Exclamation } from "@shared/exclamation";
-import { useRef, type ReactNode } from "react";
-import { isInSlide, toSlideRatio } from "./position";
-import { SlideExclamation } from "./SlideExclamation";
+import type { Exclamation } from "@shared/exclamation";
+import type { ReactNode } from "react";
+import { CommentSlideReel, type CommentSlideReelSlide } from "./CommentSlideReel";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
-
-// 種類のバーの下に、画面の端まで最低限あける高さ
-const BOTTOM_MARGIN = 24;
 
 type CommentSlideStageProps = {
   slideNumber: number;
   slideImageUrl: string;
-  // slideNumber 以外のスライドの「！」は出さない
+  // 発表者が出した分のスライド一覧。省いたときは slideNumber だけを 1 枚並べる
+  slides?: readonly CommentSlideReelSlide[];
+  // 発表者がいま出しているスライド番号。省いたときは slideNumber と同じ扱いにする
+  presenterSlide?: number | null;
+  // 各スライド上の「！」
   exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
+  // スクロールや ↑ ↓ で見ているスライドが変わったときに呼ぶ
+  onViewingSlideChange?: (slideNumber: number) => void;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
-  onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
+  onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect, slideNumber: number) => void;
   onExclamationPress: (id: string) => void;
   // スライド上のカーソル位置（割合）。スライド外に出たときは null
   onCursorPositionChange?: (position: { x: number; y: number } | null) => void;
-  // スライドの下に置く部品と、スライドとの間の高さ
+  // ↑ ↓ キーでのスライド移動を無効にするか
+  keyboardNavigationDisabled?: boolean;
+  // スライドの下に置く部品（種類のバー）と、その右に置く部品（「最新のスライドに戻る」ボタン）
   footer: ReactNode;
+  footerAction?: ReactNode;
   footerGap: number;
   footerHeight: number;
   // スライドの上に重ねる、自分が送った「！」の吹き出しやカーソル追従プレビュー
@@ -30,91 +35,44 @@ type CommentSlideStageProps = {
 export function CommentSlideStage({
   slideNumber,
   slideImageUrl,
+  slides,
+  presenterSlide,
   exclamations,
   bubbles,
+  onViewingSlideChange,
   onBackgroundPress,
   onExclamationPress,
   onCursorPositionChange,
+  keyboardNavigationDisabled = false,
   footer,
+  footerAction,
   footerGap,
   footerHeight,
   children,
 }: CommentSlideStageProps) {
-  const slideRef = useRef<HTMLDivElement>(null);
-  // スライドを上下中央に置くため、下の部品と同じ高さを上にもあける
-  const footerSpace = footerGap + footerHeight;
+  const reelSlides = slides ?? [{ slideNumber, imageUrl: slideImageUrl }];
+  const resolvedPresenterSlide = presenterSlide === undefined ? slideNumber : presenterSlide;
 
   return (
-    <main
-      onPointerMove={
-        onCursorPositionChange
-          ? (event) => {
-              const slide = slideRef.current?.getBoundingClientRect();
-              if (!slide || slide.width === 0 || slide.height === 0) return;
-              const point = { x: event.clientX, y: event.clientY };
-              onCursorPositionChange(isInSlide(point, slide) ? toSlideRatio(point, slide) : null);
-            }
-          : undefined
-      }
-      onPointerLeave={onCursorPositionChange ? () => onCursorPositionChange(null) : undefined}
-      className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden px-6"
-      style={{ paddingTop: footerSpace }}
-    >
-      {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」とプレビューは、この上に重ねる */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label="スライド"
-        onClick={(event) =>
-          onBackgroundPress(
-            { x: event.clientX, y: event.clientY },
-            slideRef.current!.getBoundingClientRect(),
-          )
-        }
-        className="absolute inset-0 cursor-default"
-      />
-      {/* 低い画面でも下の部品まで収まるよう、高さからも幅の上限を決める */}
-      <div
-        ref={slideRef}
-        className="pointer-events-none relative aspect-video w-full"
-        style={{
-          maxWidth: `calc((100dvh - ${2 * (footerSpace + BOTTOM_MARGIN)}px) * 16 / 9)`,
-        }}
+    <main className="h-full min-w-0 flex-1 overflow-hidden bg-dark-bg">
+      <CommentSlideReel
+        slides={reelSlides}
+        viewingSlide={slideNumber}
+        presenterSlide={resolvedPresenterSlide}
+        exclamations={exclamations}
+        bubbles={bubbles}
+        onViewingSlideChange={onViewingSlideChange ?? (() => {})}
+        onBackgroundPress={onBackgroundPress}
+        onExclamationPress={onExclamationPress}
+        onCursorPositionChange={onCursorPositionChange}
+        keyboardNavigationDisabled={keyboardNavigationDisabled}
+        footer={footer}
+        footerAction={footerAction}
+        footerGap={footerGap}
+        footerHeight={footerHeight}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-full left-0 mb-12 h-[562px] w-full bg-linear-to-b from-dark-peek/0 from-[80.769%] to-dark-peek"
-        />
-        {/* 現在のスライドを示す印。動きは付けない */}
-        <div
-          aria-hidden="true"
-          className="absolute top-1/2 -left-[18px] h-18 w-1.5 -translate-y-1/2 rounded-[3px] bg-primary"
-        />
-        <img
-          src={slideImageUrl}
-          alt={`${slideNumber} 枚目のスライド`}
-          draggable={false}
-          className="size-full object-cover select-none"
-        />
-        {exclamations
-          .filter((exclamation) => exclamation.slideNumber === slideNumber)
-          .filter(hasPosition)
-          .map((exclamation) => (
-            <SlideExclamation
-              key={exclamation.id}
-              exclamation={exclamation}
-              bubbleVisible={
-                bubbles.hoveredId === exclamation.id || bubbles.pinnedId === exclamation.id
-              }
-              onHoverChange={(hovered) => bubbles.setHovered(exclamation.id, hovered)}
-              onPress={() => onExclamationPress(exclamation.id)}
-            />
-          ))}
         {children}
-      </div>
-      <div className="relative" style={{ marginTop: footerGap }}>
-        {footer}
-      </div>
+      </CommentSlideReel>
     </main>
   );
 }

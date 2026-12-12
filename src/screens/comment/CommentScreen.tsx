@@ -6,10 +6,12 @@ import { AnchoredBubble } from "./AnchoredBubble";
 import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
 import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
+import type { CommentSlideReelSlide } from "./CommentSlideReel";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { CursorDraftPreview } from "./CursorDraftPreview";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
+import { ReturnToLatestButton } from "./ReturnToLatestButton";
 import { useExclamationBubbles } from "./useExclamationBubbles";
 
 const OWN_BUBBLE_MILLISECONDS = 3000;
@@ -21,17 +23,28 @@ type Position = { x: number; y: number };
 type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 
 type CommentScreenProps = {
+  // いま見ているスライド番号（1 始まり）
   slideNumber: number;
   slideImageUrl: string;
-  // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
+  // 発表者が出した分のスライド一覧（縦に並べてさかのぼれる）
+  slides?: readonly CommentSlideReelSlide[];
+  // 発表者がいま出しているスライド番号（赤枠と「現在のスライド」ラベル、戻るボタンの表示に使う）
+  presenterSlide?: number | null;
+  // 自動追従していない間に発表者がスライドを切り替えたか
+  hasSlideUpdate?: boolean;
+  // 発表のすべての「！」。各スライドの上に振り分けて出す
   exclamations: readonly Exclamation[];
   // 解決すると送信に成功したものとして扱い、拒否すると入力欄に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
-  // 入力欄に文字がある間は、呼び出し側がスライドを切り替えないようにする（#322 まで暫定）
+  // 入力欄に文字がある間は、呼び出し側が自動でスライドについていかないようにする
   onInputOpenChange?: (open: boolean) => void;
   // 自分がコメントを送ったあとに呼ぶ
   onOwnCommentSent?: () => void;
-  // ↑ / ↓ で前後のスライドへ動く口（#322 で接続する）
+  // スクロールや ↑ / ↓ で見ているスライドが変わったときに呼ぶ
+  onViewingSlideChange?: (slideNumber: number) => void;
+  // 「最新のスライドに戻る」を押したときに呼ぶ
+  onReturnToLatest?: () => void;
+  // ↑ / ↓ で前後のスライドへ動く追加コールバック
   onStepSlide?: (direction: CommentSlideDirection) => void;
 };
 
@@ -44,10 +57,15 @@ function isFocusableButton(target: EventTarget | null) {
 export function CommentScreen({
   slideNumber,
   slideImageUrl,
+  slides,
+  presenterSlide,
+  hasSlideUpdate = false,
   exclamations,
   onSubmit,
   onInputOpenChange,
   onOwnCommentSent,
+  onViewingSlideChange,
+  onReturnToLatest,
   onStepSlide,
 }: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
@@ -84,8 +102,8 @@ export function CommentScreen({
     setOwnBubble(null);
   }
 
-  function placeReaction(position: Position, kind: ExclamationKindId) {
-    void onSubmit({ slideNumber, position, kind }).catch(() => {});
+  function placeReaction(targetSlideNumber: number, position: Position, kind: ExclamationKindId) {
+    void onSubmit({ slideNumber: targetSlideNumber, position, kind }).catch(() => {});
   }
 
   function notifyOwnCommentSent() {
@@ -93,13 +111,17 @@ export function CommentScreen({
     onOwnCommentSent?.();
   }
 
-  async function submitPositionedComment(position: Position, kind: ExclamationKindId) {
+  async function submitPositionedComment(
+    targetSlideNumber: number,
+    position: Position,
+    kind: ExclamationKindId,
+  ) {
     if (sending || draftText.length > EXCLAMATION_TEXT_MAX_LENGTH) return;
     const text = draftText;
     if (blankToNull(text) === null) return;
     setSubmission("sending");
     try {
-      await onSubmit({ slideNumber, position, kind, text });
+      await onSubmit({ slideNumber: targetSlideNumber, position, kind, text });
     } catch {
       setSubmission("failed");
       return;
@@ -129,19 +151,19 @@ export function CommentScreen({
     inputRef.current?.focus();
   }
 
-  function placeAtSlide(position: Position, kind: ExclamationKindId) {
+  function placeAtSlide(targetSlideNumber: number, position: Position, kind: ExclamationKindId) {
     if (hasDraft) {
-      void submitPositionedComment(position, kind);
+      void submitPositionedComment(targetSlideNumber, position, kind);
     } else {
-      placeReaction(position, kind);
+      placeReaction(targetSlideNumber, position, kind);
     }
   }
 
-  function handleBackgroundPress(point: Position, slide: DOMRect) {
+  function handleBackgroundPress(point: Position, slide: DOMRect, targetSlideNumber: number) {
     inputRef.current?.blur();
     if (bubbles.pinnedId !== null) return bubbles.unpin();
     if (isInSlide(point, slide)) {
-      placeAtSlide(toSlideRatio(point, slide), selectedKindId);
+      placeAtSlide(targetSlideNumber, toSlideRatio(point, slide), selectedKindId);
     }
   }
 
@@ -185,7 +207,7 @@ export function CommentScreen({
         if (kind === null) return;
         setSelectedKindId(kind);
         if (action.placeAtCursor && currentCursor !== null) {
-          placeAtSlide(currentCursor, kind);
+          placeAtSlide(slideNumber, currentCursor, kind);
         }
         return;
       }
@@ -195,9 +217,16 @@ export function CommentScreen({
         return;
       }
       case "stepSlide": {
-        if (!onStepSlide) return;
-        event.preventDefault();
-        onStepSlide(action.direction);
+        if (onViewingSlideChange && slides && slides.length > 1) {
+          event.preventDefault();
+          const delta = action.direction === "previous" ? -1 : 1;
+          const nextSlide = Math.min(slides.length, Math.max(1, slideNumber + delta));
+          if (nextSlide !== slideNumber) onViewingSlideChange(nextSlide);
+        }
+        if (onStepSlide) {
+          event.preventDefault();
+          onStepSlide(action.direction);
+        }
         return;
       }
       case "submit": {
@@ -219,17 +248,32 @@ export function CommentScreen({
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  const showReturnToLatest =
+    presenterSlide !== undefined &&
+    presenterSlide !== null &&
+    slideNumber !== presenterSlide &&
+    onReturnToLatest !== undefined;
+
   return (
-    <div className="flex h-dvh overflow-hidden bg-dark-bg py-6 pr-6">
+    <div className="flex h-dvh overflow-hidden bg-dark-bg">
       <CommentSlideStage
         slideNumber={slideNumber}
         slideImageUrl={slideImageUrl}
+        slides={slides}
+        presenterSlide={presenterSlide}
         exclamations={exclamations}
         bubbles={bubbles}
+        onViewingSlideChange={onViewingSlideChange}
         onBackgroundPress={handleBackgroundPress}
         onExclamationPress={pressExclamation}
         onCursorPositionChange={handleCursorPositionChange}
+        keyboardNavigationDisabled
         footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
+        footerAction={
+          showReturnToLatest ? (
+            <ReturnToLatestButton hasUpdate={hasSlideUpdate} onClick={onReturnToLatest} />
+          ) : undefined
+        }
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
@@ -238,27 +282,29 @@ export function CommentScreen({
           <CursorDraftPreview position={cursorPosition} kindId={selectedKindId} text={draftText} />
         )}
       </CommentSlideStage>
-      <CommentPanel
-        exclamations={exclamations}
-        autoScrollPaused={false}
-        scrollToBottomTrigger={ownCommentCount}
-        footer={
-          <CommentInputBar
-            kindId={selectedKindId}
-            value={draftText}
-            onChange={(nextText) => {
-              setDraftText(nextText);
-              if (submission === "failed") setSubmission("idle");
-            }}
-            onSubmit={() => {
-              void submitPositionlessComment();
-            }}
-            sending={sending}
-            failed={submission === "failed"}
-            inputRef={inputRef}
-          />
-        }
-      />
+      <div className="flex h-full shrink-0 py-6 pr-6">
+        <CommentPanel
+          exclamations={exclamations}
+          autoScrollPaused={false}
+          scrollToBottomTrigger={ownCommentCount}
+          footer={
+            <CommentInputBar
+              kindId={selectedKindId}
+              value={draftText}
+              onChange={(nextText) => {
+                setDraftText(nextText);
+                if (submission === "failed") setSubmission("idle");
+              }}
+              onSubmit={() => {
+                void submitPositionlessComment();
+              }}
+              sending={sending}
+              failed={submission === "failed"}
+              inputRef={inputRef}
+            />
+          }
+        />
+      </div>
     </div>
   );
 }

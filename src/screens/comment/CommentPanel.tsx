@@ -48,7 +48,7 @@ export function CommentPanel({
       <div className="relative min-h-0 flex-1">
         <div ref={scrollerRef} onScroll={handleScroll} className="h-full overflow-y-auto">
           <ol className="flex min-h-full flex-col justify-end gap-3.5">
-            {feed.map(({ exclamation, dividerBefore }) => (
+            {feed.map(({ exclamation, dividerBefore, slideTag }) => (
               <Fragment key={exclamation.id}>
                 {dividerBefore !== null && (
                   <li className="flex items-center gap-2 text-xs text-light-text-placeholder">
@@ -58,7 +58,7 @@ export function CommentPanel({
                   </li>
                 )}
                 <li>
-                  <CommentItem exclamation={exclamation} />
+                  <CommentItem exclamation={exclamation} slideTag={slideTag} />
                 </li>
               </Fragment>
             ))}

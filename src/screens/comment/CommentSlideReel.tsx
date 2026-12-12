@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { isInSlide, toSlideRatio } from "./position";
 import {
   SLIDE_GAP,
   closestSlideForScrollTop,
@@ -51,6 +52,8 @@ export type CommentSlideReelProps = {
   // スライドまたは背景を押したときに呼ぶ。point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect, slideNumber: number) => void;
   onExclamationPress: (id: string) => void;
+  // 見ているスライド上のカーソル位置（割合）。スライド外に出たときは null
+  onCursorPositionChange?: (position: { x: number; y: number } | null) => void;
   // 入力中や送信中など、↑ ↓ キーでのスライド移動を止めたいとき true
   keyboardNavigationDisabled?: boolean;
   // スライドの下に置く部品（種類のバー）と、その右に置く部品（「最新のスライドに戻る」ボタン）
@@ -74,6 +77,7 @@ export function CommentSlideReel({
   onViewingSlideChange,
   onBackgroundPress,
   onExclamationPress,
+  onCursorPositionChange,
   keyboardNavigationDisabled = false,
   footer,
   footerAction,
@@ -193,7 +197,7 @@ export function CommentSlideReel({
 
   // ↑ ↓ キーで前後のスライドへスムーズに移動する
   const handleWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (keyboardNavigationDisabled || slides.length <= 1) return;
+    if (event.defaultPrevented || keyboardNavigationDisabled || slides.length <= 1) return;
     const delta = slideScrollKeyDelta(event);
     if (delta === 0) return;
     event.preventDefault();
@@ -240,6 +244,14 @@ export function CommentSlideReel({
     }
   }
 
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!onCursorPositionChange) return;
+    const slideRect = slideRefs.current.get(viewingSlide)?.getBoundingClientRect();
+    if (!slideRect || slideRect.width === 0 || slideRect.height === 0) return;
+    const point = { x: event.clientX, y: event.clientY };
+    onCursorPositionChange(isInSlide(point, slideRect) ? toSlideRatio(point, slideRect) : null);
+  }
+
   function handleBackdropClick(event: React.MouseEvent<HTMLButtonElement>) {
     const activeSlideElement = slideRefs.current.get(viewingSlide);
     if (activeSlideElement === undefined) return;
@@ -258,6 +270,8 @@ export function CommentSlideReel({
 
   return (
     <div
+      onPointerMove={onCursorPositionChange ? handlePointerMove : undefined}
+      onPointerLeave={onCursorPositionChange ? () => onCursorPositionChange(null) : undefined}
       className="relative h-full w-full overflow-hidden bg-dark-bg"
       style={stageVariables}
       data-viewing-slide={viewingSlide}
@@ -388,7 +402,7 @@ export function CommentSlideReel({
         }}
       >
         <div aria-hidden="true" />
-        <div className="pointer-events-auto drop-shadow-[0_8px_8px_rgba(0,0,0,0.36)]">{footer}</div>
+        <div className="pointer-events-auto">{footer}</div>
         <div className="pointer-events-auto justify-self-start">{footerAction}</div>
       </div>
     </div>
