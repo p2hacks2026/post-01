@@ -7,12 +7,14 @@ import { useSlideKeys } from "../../features/display-window/useSlideKeys";
 import { PresenterActions, type PresenterOverlay } from "./PresenterActions";
 import { PresenterScript } from "./PresenterScript";
 import { PresenterTimer, type PresenterTimerProps } from "../../components/PresenterTimer";
+import type { TextlessExclamationGroup } from "./recent-exclamations";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
 export type PresenterToolScreenProps = {
   slides: readonly Pick<PresenterSlide, "imageUrl" | "script">[];
   currentSlide: number; // 1 始まり
   exclamations: readonly RecentExclamation[];
+  textlessExclamations: readonly TextlessExclamationGroup[];
   exclamationsLoading: boolean;
   elapsedTime: PresenterTimerProps["elapsedTime"];
   joinUrl: string;
@@ -31,6 +33,7 @@ export function PresenterToolScreen({
   slides,
   currentSlide,
   exclamations,
+  textlessExclamations,
   exclamationsLoading,
   elapsedTime,
   joinUrl,
@@ -82,7 +85,11 @@ export function PresenterToolScreen({
           onNext={() => onSwitchSlide("next")}
         />
         <div className="grid min-h-60 w-full flex-1 grid-cols-2 gap-4">
-          <RecentExclamations items={exclamations} loading={exclamationsLoading} />
+          <RecentExclamations
+            items={exclamations}
+            textlessItems={textlessExclamations}
+            loading={exclamationsLoading}
+          />
           <div className="min-h-0 min-w-0">{wordCloud}</div>
         </div>
       </div>
