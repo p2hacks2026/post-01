@@ -106,9 +106,9 @@ export function CommentSlideStage({
                 exclamation={exclamation}
                 bubbleVisible={bubbles.isBubbleVisible(exclamation.id)}
                 highlighted={bubbles.isDotHighlighted(exclamation.id)}
-                onHoverChange={(hovered) => {
-                  if (hasComment) bubbles.setDotHovered(exclamation.id, hovered);
-                }}
+                onHoverChange={(hovered) =>
+                  bubbles.setDotHovered(exclamation.id, hovered, hasComment)
+                }
                 onPress={(point) =>
                   onBackgroundPress(point, slideRef.current!.getBoundingClientRect())
                 }

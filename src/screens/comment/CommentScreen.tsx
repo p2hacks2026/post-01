@@ -4,6 +4,7 @@ import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
 import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
+import { cursorDraftPosition } from "./comment-state";
 import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
 import { CommentReactionRow } from "./CommentReactionRow";
@@ -75,6 +76,7 @@ export function CommentScreen({
     externalBubbles === undefined ? { ...bubbleOptions, arrivedExclamations } : undefined,
   );
   const bubbles = externalBubbles ?? internalBubbles;
+  const previewPosition = cursorDraftPosition(cursorPosition, bubbles.hoveredId);
   const sending = submission === "sending";
   const hasDraft = blankToNull(draftText) !== null;
 
@@ -243,8 +245,8 @@ export function CommentScreen({
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
-        {cursorPosition !== null && (
-          <CursorDraftPreview position={cursorPosition} kindId={selectedKindId} text={draftText} />
+        {previewPosition !== null && (
+          <CursorDraftPreview position={previewPosition} kindId={selectedKindId} text={draftText} />
         )}
       </CommentSlideStage>
       <CommentPanel

@@ -31,17 +31,28 @@ export type UseExclamationBubblesOptions = PositionedBubbleOptions & {
 
 export type ExclamationBubbles = {
   state: PositionedBubbleState;
+  // 文章の有無を問わず、現在スライド上でポインタが乗っている既存の「！」の ID（#365 のプレビュー非表示に使用）
+  hoveredId: string | null;
   isBubbleVisible: (id: string) => boolean;
   isAutoShown: (id: string) => boolean;
   isDotHighlighted: (id: string) => boolean;
   isCommentHighlighted: (id: string) => boolean;
-  setDotHovered: (id: string, hovered: boolean) => void;
+  setDotHovered: (id: string, hovered: boolean, hasComment?: boolean) => void;
   setCommentHovered: (id: string, hovered: boolean) => void;
   notifyArrived: (exclamation: Exclamation, arrivedAt?: number) => void;
 };
 
+export function nextHoveredExclamationId(
+  currentId: string | null,
+  targetId: string,
+  hovered: boolean,
+): string | null {
+  return hovered ? targetId : currentId === targetId ? null : currentId;
+}
+
 type HookState = {
   bubbles: PositionedBubbleState;
+  hoveredId: string | null;
   processedArrivalIds: ReadonlySet<string>;
 };
 
@@ -60,10 +71,10 @@ function applyUnseenArrivals(
     nextBubbles = onExclamationArrived(nextBubbles, item.exclamation, item.arrivedAt);
   }
   if (nextProcessed === null) return state;
-  return { bubbles: nextBubbles, processedArrivalIds: nextProcessed };
+  return { ...state, bubbles: nextBubbles, processedArrivalIds: nextProcessed };
 }
 
-// スライド上の位置つきコメントの3秒自動表示・0.2秒ホバー静止・コメント欄との相互強調を管理する
+// スライド上の位置つきコメントの3秒自動表示・0.2秒ホバー静止・コメント欄との相互強調・点ホバー状態を管理する
 export function useExclamationBubbles(
   slideNumber: number,
   options?: UseExclamationBubblesOptions,
@@ -73,6 +84,7 @@ export function useExclamationBubbles(
     applyUnseenArrivals(
       {
         bubbles: createPositionedBubbleState(slideNumber, options),
+        hoveredId: null,
         processedArrivalIds: new Set<string>(),
       },
       arrivedExclamations,
@@ -85,6 +97,7 @@ export function useExclamationBubbles(
     syncedState = {
       ...syncedState,
       bubbles: onSlideChange(syncedState.bubbles, slideNumber),
+      hoveredId: null,
     };
   }
   syncedState = applyUnseenArrivals(syncedState, arrivedExclamations);
@@ -108,13 +121,17 @@ export function useExclamationBubbles(
     return () => window.clearTimeout(timer);
   }, [nextTimerAt]);
 
-  const setDotHovered = useCallback((id: string, hovered: boolean) => {
+  const setDotHovered = useCallback((id: string, hovered: boolean, hasComment = true) => {
     const now = performance.now();
     setHookState((current) => {
+      const nextHoveredId = nextHoveredExclamationId(current.hoveredId, id, hovered);
       const nextBubbles = hovered
-        ? onDotPointerEnter(current.bubbles, id, now)
+        ? hasComment
+          ? onDotPointerEnter(current.bubbles, id, now)
+          : current.bubbles
         : onDotPointerLeave(current.bubbles, id);
-      return nextBubbles === current.bubbles ? current : { ...current, bubbles: nextBubbles };
+      if (nextHoveredId === current.hoveredId && nextBubbles === current.bubbles) return current;
+      return { ...current, hoveredId: nextHoveredId, bubbles: nextBubbles };
     });
   }, []);
 
@@ -133,6 +150,7 @@ export function useExclamationBubbles(
 
   return {
     state,
+    hoveredId: syncedState.hoveredId,
     isBubbleVisible: (id) => isBubbleVisible(state, id),
     isAutoShown: (id) => isAutoShown(state, id),
     isDotHighlighted: (id) => isDotHighlighted(state, id),
