@@ -31,6 +31,15 @@ const handleBar = cva("h-11 w-1", {
   variants: { tone: { light: "bg-light-border", dark: "bg-dark-border" } },
 });
 
+// つまみの2本の棒を、境目の線（sidebarColumn の border-r）の両側に付ける。
+// right は線の内側の端から測るので、線の太さと棒1本と余白（8px）の分だけ外に出す
+const handle = cva("absolute inset-y-0 z-10 flex cursor-col-resize touch-none items-center px-1", {
+  variants: { tone: { light: "-right-[9px]", dark: "-right-2.5" } },
+});
+
+// 2本の棒の間は、境目の線の太さと同じにする
+const handleGap = cva("", { variants: { tone: { light: "w-px", dark: "w-0.5" } } });
+
 type Tone = NonNullable<VariantProps<typeof layout>["tone"]>;
 type HeaderSize = NonNullable<VariantProps<typeof sidebarHeader>["headerSize"]>;
 
@@ -63,8 +72,7 @@ export function SidebarLayout({
     <main className={layout({ tone })}>
       <div className={sidebarColumn({ tone })} style={{ width: sidebarWidth }}>
         <div className={sidebarHeader({ tone, headerSize })}>{header}</div>
-        {/* 境目の左の棒と重ならないよう、スクロールバーを棒より内側に出す */}
-        <div ref={sidebarRef} className="mr-2 flex-1 overflow-y-auto">
+        <div ref={sidebarRef} className="flex-1 overflow-y-auto">
           {sidebar}
         </div>
         {sidebarFooter}
@@ -78,7 +86,7 @@ export function SidebarLayout({
           aria-valuemin={SIDEBAR_MIN_WIDTH}
           aria-valuemax={SIDEBAR_MAX_WIDTH}
           tabIndex={0}
-          className="absolute inset-y-0 -right-2 z-10 flex w-4 cursor-col-resize touch-none items-center justify-between"
+          className={handle({ tone })}
           onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
           onPointerMove={(event) => {
             // 左の列は画面の左端から始まるので、ポインターの x がそのまま列の幅になる
@@ -95,6 +103,7 @@ export function SidebarLayout({
           }}
         >
           <span className={handleBar({ tone })} />
+          <span className={handleGap({ tone })} />
           <span className={handleBar({ tone })} />
         </div>
       </div>
