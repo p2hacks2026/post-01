@@ -165,6 +165,7 @@ export function onlyLayers<T>(data: T, keep: (layer: LottieLayer) => boolean): T
 const isTear = (name: string) => name.includes("涙");
 
 // 種類ごとに、揺らす胴、揺らさない飾り、別に動かす飾りに JSON を分ける
+// lottie-web は渡した JSON に関数を書き込むので、どの種類も写しを返す
 export function splitHeldAnimation<T>(kind: ExclamationKindId, data: T) {
   if (kind === "wa") {
     return {
@@ -198,5 +199,5 @@ export function splitHeldAnimation<T>(kind: ExclamationKindId, data: T) {
     }
     return { body: body as T, tears: tears as T };
   }
-  return { body: data };
+  return { body: structuredClone(data) };
 }
