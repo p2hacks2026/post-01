@@ -4,6 +4,7 @@ export type ApiErrorCode =
   | "presentation_not_found"
   | "slide_not_found"
   | "slide_image_not_found"
+  | "comment_not_found"
   | "invalid_state"
   | "unsupported_file_type"
   | "file_too_large"

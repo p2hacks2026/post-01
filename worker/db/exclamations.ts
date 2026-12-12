@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Exclamation } from "@shared/exclamation";
 import type { Db } from "./index";
 import { randomToken } from "./presentations";
@@ -47,4 +47,24 @@ export async function listExclamations(db: Db, presentationId: string): Promise<
     username,
     sentAt: sentAt.getTime(),
   }));
+}
+
+// リアクションを付けられるのは、その発表の文章のある「！」だけ
+export async function hasComment(
+  db: Db,
+  presentationId: string,
+  exclamationId: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: exclamations.id })
+    .from(exclamations)
+    .where(
+      and(
+        eq(exclamations.presentationId, presentationId),
+        eq(exclamations.id, exclamationId),
+        isNotNull(exclamations.text),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }

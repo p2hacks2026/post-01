@@ -1,4 +1,4 @@
-import type { Exclamation, ExclamationWords } from "./exclamation";
+import type { Exclamation, ExclamationReactions, ExclamationWords } from "./exclamation";
 import type { PresentationProgress } from "./presentation";
 import type { PresenterTimer } from "./timer";
 
@@ -11,5 +11,6 @@ export type ServerMessage =
   | { type: "current_slide_changed"; currentSlide: number }
   | { type: "exclamation_added"; exclamation: Exclamation }
   | ({ type: "exclamation_words_added" } & ExclamationWords)
+  | ({ type: "exclamation_reactions_changed" } & ExclamationReactions)
   | ({ type: "timer_changed" } & PresenterTimer)
   | { type: "slides_changed" };

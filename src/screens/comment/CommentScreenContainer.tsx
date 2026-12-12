@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import type { SharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
-import { exclamationsOnSlide, slideToShow } from "./comment-state";
+import { slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
 
@@ -56,7 +56,7 @@ export function CommentScreenContainer({
         <CommentScreen
           slideNumber={slideNumber}
           slideImageUrl={imageUrl}
-          exclamations={exclamationsOnSlide(exclamations, slideNumber)}
+          exclamations={exclamations}
           onSubmit={submit}
           onInputOpenChange={(open) => setHeldSlide(open ? slideNumber : null)}
         />

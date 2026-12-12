@@ -17,6 +17,7 @@ export function progressAfter(
       return previous && { ...previous, currentSlide: message.currentSlide };
     case "exclamation_added":
     case "exclamation_words_added":
+    case "exclamation_reactions_changed":
     case "timer_changed":
     case "slides_changed":
       return previous;

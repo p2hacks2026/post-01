@@ -1,6 +1,7 @@
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useEffect, useState } from "react";
 import { fireEvent, fn, userEvent, within } from "storybook/test";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
@@ -31,7 +32,7 @@ function exclamation(
   return { id, slideNumber: 1, position: { x, y }, kind, text, username: null, sentAt: 0 };
 }
 
-const KINDS: ExclamationKindId[] = ["wa", "naichau", "naruhodo", "omoshiroi", "kininaru", "atsui"];
+const KINDS: ExclamationKindId[] = ["wa", "atsui", "omoshiroi", "naruhodo", "naichau", "kininaru"];
 
 // 入力欄への入力は fireEvent.change で送る。textarea に userEvent.type で打つと、DOM の値だけ変わって onChange が呼ばれない
 
@@ -95,6 +96,83 @@ export const Overlapping: Story = {
         `${index + 1} 件目のコメント`,
       ),
     ),
+  },
+};
+
+// 見本の時刻は 10:20 から1分ずつ進める
+const AT_10_20 = new Date(2026, 11, 12, 10, 20).getTime();
+
+function comment(
+  id: string,
+  minutes: number,
+  slideNumber: number,
+  kind: ExclamationKindId,
+  text: string | null,
+  options: { username?: string; position?: { x: number; y: number } } = {},
+): Exclamation {
+  return {
+    id,
+    slideNumber,
+    position: options.position ?? null,
+    kind,
+    text,
+    username: options.username ?? null,
+    sentAt: AT_10_20 + minutes * 60_000,
+  };
+}
+
+const CONVERSATION = [
+  comment("c1", 0, 1, "naruhodo", "コメントコメント", { username: "test1" }),
+  comment("c2", 1, 1, "wa", "コメント", { username: "test2", position: { x: 0.2, y: 0.4 } }),
+  comment("r1", 2, 2, "atsui", null, { position: { x: 0.3, y: 0.5 } }),
+  comment("c3", 3, 2, "omoshiroi", "コメントコメントコメントコメントコメントコメント", {
+    username: "test3",
+  }),
+  comment("c4", 4, 2, "kininaru", "コメントコメント", { username: "test1" }),
+  comment("c5", 5, 2, "wa", "名前を入れていない人は「ゲスト」と出る"),
+];
+
+export const WithComments: Story = {
+  args: { slideNumber: 2, exclamations: CONVERSATION },
+};
+
+export const ManyComments: Story = {
+  args: {
+    slideNumber: 3,
+    exclamations: Array.from({ length: 40 }, (_, index) =>
+      comment(
+        `m${index}`,
+        index,
+        Math.floor(index / 8) + 1,
+        KINDS[index % KINDS.length]!,
+        `${index + 1} 件目のコメント`,
+        { username: `user${index % 5}` },
+      ),
+    ),
+  },
+};
+
+// 2秒ごとにコメントが届く。さかのぼると、いちばん下へ移動するボタンが出る
+export const Streaming: Story = {
+  args: { slideNumber: 1 },
+  render: function Render(args) {
+    const [exclamations, setExclamations] = useState<Exclamation[]>(CONVERSATION);
+    useEffect(() => {
+      const timer = setInterval(() => {
+        setExclamations((current) => [
+          ...current,
+          comment(
+            `s${current.length}`,
+            current.length,
+            2,
+            KINDS[current.length % KINDS.length]!,
+            `${current.length + 1} 件目のコメント`,
+          ),
+        ]);
+      }, 2000);
+      return () => clearInterval(timer);
+    }, []);
+    return <CommentScreen {...args} exclamations={exclamations} />;
   },
 };
 
