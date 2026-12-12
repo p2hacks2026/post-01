@@ -110,10 +110,7 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
   }, [targetKey, shownKey, targetImage]);
 
   return (
-    <div
-      key={shownKey}
-      className={`absolute inset-0 grid place-items-center ${shown.state === "ended" ? "bg-dark-bg" : "bg-black"}`}
-    >
+    <div key={shownKey} className="absolute inset-0 grid place-items-center bg-black">
       {shown.state === "preparing" ? (
         <JoinInvitation joinUrl={shown.joinUrl} joinCode={shown.joinCode} />
       ) : shown.state === "ended" ? (
