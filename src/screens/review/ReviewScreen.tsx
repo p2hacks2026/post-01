@@ -2,12 +2,16 @@ import "@fontsource/noto-sans-jp/700.css";
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
-import { IconFileExport } from "@tabler/icons-react";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { IconFileExport, IconPlayerPlay } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { currentSlideIndex } from "./current-slide";
 import { ExclamationCounts } from "./ExclamationCounts";
 import { formatPresentationTime } from "./presentation-time";
+import { reviewButtonClass } from "./review-button";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
 
@@ -28,10 +32,18 @@ export type ReviewContent = {
   wordCloud: ReactNode;
 };
 
-// 発表者用 URL では発表者用の表示、参加リンクでは HTML 出力ボタンのない聴取者用の表示にする
-export type ReviewScreenProps = ReviewContent &
-  (
-    | { view: "presenter"; exportHtmlStatus: ExportHtmlStatus; onExportHtml: () => void }
+// 発表者用 URL では発表者用の表示、参加リンクでは「発表に戻る」と HTML 出力ボタンのない聴取者用の表示にする
+// 参加リンクのコピーボタンはどちらの表示にも置く
+export type ReviewScreenProps = ReviewContent & {
+  joinUrl: string;
+  onCopyJoinLinkFailed: () => void;
+} & (
+    | {
+        view: "presenter";
+        exportHtmlStatus: ExportHtmlStatus;
+        onExportHtml: () => void;
+        onResume: () => void;
+      }
     | { view: "audience" }
   );
 
@@ -51,6 +63,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     exclamationCounts,
     wordCloud,
   } = props;
+  const time = formatPresentationTime(startedAt, timeOrigin, endedAt);
   const sectionIdPrefix = useId();
   const [selectedExclamationId, setSelectedExclamationId] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
@@ -61,7 +74,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     [sectionIdPrefix],
   );
 
-  // 画像はスクロールする場所の上の余白のすぐ下に止まるので、その位置を線にして、止まっているまとまりを求める
+  // 見出しの行と画像はスクロールする場所の上の余白のすぐ下に止まるので、その位置を線にして、止まっているまとまりを求める
   useEffect(() => {
     const scroller = contentRef.current?.parentElement;
     if (!scroller) return;
@@ -108,14 +121,24 @@ export function ReviewScreen(props: ReviewScreenProps) {
       contentClassName="px-8 pt-3 pb-10"
     >
       <div ref={contentRef} className="flex flex-col gap-8">
-        {/* ボタンのない表示でも下の位置を変えないよう、行の高さはボタンと同じ 40px に固める */}
+        {/* 下の位置を変えないよう、行の高さはボタンと同じ 40px に固め、入りきらない日付は「…」で切る */}
         <div className="flex h-10 items-center gap-4">
-          <p className="flex-1 text-xl font-bold tracking-[0.04em]">
-            {formatPresentationTime(startedAt, timeOrigin, endedAt)}
+          <p className="min-w-0 flex-1 truncate text-xl font-bold tracking-[0.04em]" title={time}>
+            {time}
           </p>
-          {props.view === "presenter" && (
-            <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
-          )}
+          <div className="flex items-center gap-2">
+            {props.view === "presenter" && (
+              <>
+                <ResumeButton onResume={props.onResume} />
+                <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
+              </>
+            )}
+            <CopyJoinLinkButton
+              joinUrl={props.joinUrl}
+              className={reviewButtonClass}
+              onCopyFailed={props.onCopyJoinLinkFailed}
+            />
+          </div>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
         <div className="h-99.5">{wordCloud}</div>
@@ -128,6 +151,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
             <SlideSection
               id={sectionId(index)}
               slideNumber={index + 1}
+              slideCount={slides.length}
               slide={slide}
               timeOrigin={timeOrigin}
               selectedId={selectedExclamationId}
@@ -139,6 +163,23 @@ export function ReviewScreen(props: ReviewScreenProps) {
         ))}
       </div>
     </SidebarLayout>
+  );
+}
+
+function ResumeButton({ onResume }: { onResume: () => void }) {
+  return (
+    <AlertDialog.Root>
+      <AlertDialog.Trigger className={reviewButtonClass}>
+        <IconPlayerPlay aria-hidden="true" className="size-6" />
+        発表に戻る
+      </AlertDialog.Trigger>
+      <ConfirmDialogPopup
+        title="発表に戻りますか？"
+        description="最後に出していたスライドから続けます"
+        confirmLabel="発表に戻る"
+        onConfirm={onResume}
+      />
+    </AlertDialog.Root>
   );
 }
 
@@ -157,7 +198,7 @@ function HtmlExportButton({
     <button
       type="button"
       disabled={status.kind === "exporting"}
-      className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold"
+      className={reviewButtonClass}
       onClick={onExport}
     >
       <IconFileExport aria-hidden className="size-6" />

@@ -2,19 +2,22 @@ import type { ExclamationList, ExclamationWords } from "@shared/exclamation";
 import type { AudiencePresentation, PresenterPresentation } from "@shared/presentation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
+import { useNotice } from "../../components/Notice";
+import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
+import { joinUrl } from "../../features/presentation-links/join-url";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
 import {
   type PresentationLookup,
   usePresentationLookup,
 } from "../presentation-switch/usePresentationLookup";
-import { loadPresenterPresentation } from "../presentation-switch/usePresenterPresentation";
 import { countByKind, groupBySlide } from "./review-exclamations";
 import { type ReviewContent, ReviewScreen } from "./ReviewScreen";
 import { useHtmlExport } from "./useHtmlExport";
 
 const WORDS_SETTLED_MS = 30_000;
+const COPY_FAILED_MESSAGE = "参加リンクをコピーできませんでした";
 
 type ReviewData = Omit<ReviewContent, "wordCloud"> & {
   exclamationWords: ExclamationWords[];
@@ -78,17 +81,12 @@ async function loadReview(
   return { presentation, review: reviewFrom(presentation, list) };
 }
 
-// 開いたあとで終了した発表は、切り替える部分が引いた発表に終了の時刻がないので、引き直す
+// 発表は切り替える部分が終了してから引き直しているので、「！」の一覧だけを引く
 function loadPresenterReview(
   presenterToken: string,
-  openedPresentation: PresenterPresentation | null,
+  presentation: PresenterPresentation,
 ): Promise<LoadedReview | null> {
-  return loadReview(
-    openedPresentation === null
-      ? loadPresenterPresentation(presenterToken)
-      : Promise.resolve(openedPresentation),
-    loadPresenterList(presenterToken),
-  );
+  return loadReview(Promise.resolve(presentation), loadPresenterList(presenterToken));
 }
 
 function loadAudienceReview(joinCode: string): Promise<LoadedReview | null> {
@@ -142,40 +140,44 @@ function useReviewWords(lookup: PresentationLookup<ReviewData>) {
   );
 }
 
-// openedPresentation は切り替える部分が開いたときに引いた発表で、そのあとで状態が変わったときは null
+// presentation は、切り替える部分が終了してから引いた発表
+type PresenterReviewProps = {
+  presenterToken: string;
+  presentation: PresenterPresentation;
+  onDisplayOpen: (opened: boolean) => void;
+};
+
 type ReviewScreenContainerProps =
-  | {
-      view: "presenter";
-      presenterToken: string;
-      openedPresentation: PresenterPresentation | null;
-    }
+  | ({ view: "presenter" } & PresenterReviewProps)
   | { view: "audience"; joinCode: string };
 
 export function ReviewScreenContainer(props: ReviewScreenContainerProps) {
   return props.view === "presenter" ? (
-    <PresenterReview
-      presenterToken={props.presenterToken}
-      openedPresentation={props.openedPresentation}
-    />
+    <PresenterReview {...props} />
   ) : (
     <AudienceReview joinCode={props.joinCode} />
   );
 }
 
-function PresenterReview({
-  presenterToken,
-  openedPresentation,
-}: {
-  presenterToken: string;
-  openedPresentation: PresenterPresentation | null;
-}) {
-  const load = useCallback(
-    (key: string) => loadPresenterReview(key, openedPresentation),
-    [openedPresentation],
-  );
+function PresenterReview({ presenterToken, presentation, onDisplayOpen }: PresenterReviewProps) {
+  const load = useCallback((key: string) => loadPresenterReview(key, presentation), [presentation]);
   const lookup = useSettledReview(presenterToken, load, loadPresenterList);
   const words = useReviewWords(lookup);
   const htmlExport = useHtmlExport();
+  const notice = useNotice();
+
+  // 画面は WebSocket のメッセージで発表者ツール画面に替わるので、応答は失敗を出すことにだけ使う
+  async function resume() {
+    onDisplayOpen(openDisplayWindow(presentation.joinCode));
+    const succeeded = await client.api.presenter[":presenterToken"].resume
+      .$post({ param: { presenterToken } })
+      .then(
+        (res) => res.status === 200,
+        () => false,
+      );
+    if (!succeeded) notice.show("発表に戻れませんでした");
+  }
+
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { exclamationWords: _, ...review } = lookup.presentation;
   return (
@@ -183,8 +185,11 @@ function PresenterReview({
       view="presenter"
       {...review}
       wordCloud={<WordCloud words={words} variant="review" />}
+      joinUrl={joinUrl(presentation.joinCode)}
+      onCopyJoinLinkFailed={() => notice.show(COPY_FAILED_MESSAGE)}
       exportHtmlStatus={htmlExport.status}
       onExportHtml={() => htmlExport.run(lookup.presentation)}
+      onResume={() => void resume()}
     />
   );
 }
@@ -192,6 +197,7 @@ function PresenterReview({
 function AudienceReview({ joinCode }: { joinCode: string }) {
   const lookup = useSettledReview(joinCode, loadAudienceReview, loadAudienceList);
   const words = useReviewWords(lookup);
+  const notice = useNotice();
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { exclamationWords: _, ...review } = lookup.presentation;
   return (
@@ -199,6 +205,8 @@ function AudienceReview({ joinCode }: { joinCode: string }) {
       view="audience"
       {...review}
       wordCloud={<WordCloud words={words} variant="review" />}
+      joinUrl={joinUrl(joinCode)}
+      onCopyJoinLinkFailed={() => notice.show(COPY_FAILED_MESSAGE)}
     />
   );
 }
