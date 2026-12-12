@@ -1,5 +1,10 @@
 import { getExclamationKind, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { useLayoutEffect, useRef, useState } from "react";
+import {
+  ANIMATION_BODY_CENTER_Y,
+  ANIMATION_DOT_CENTER,
+  ANIMATION_SQUARE_WIDTH,
+} from "../../features/exclamation/kind-animations";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import { PositionedCommentBubble } from "./PositionedCommentBubble";
 
@@ -7,6 +12,9 @@ const DOT_SIZE = 16;
 export const CHARACTER_SIZE = 52;
 // 点の中心から、キャラクターの中心までの高さ
 export const CHARACTER_CENTER_ABOVE_DOT = 50;
+// アニメーションのキャラクターは止まった絵より縦に長いので、中心が高い
+const ANIMATED_CHARACTER_CENTER_ABOVE_DOT =
+  ((ANIMATION_DOT_CENTER.y - ANIMATION_BODY_CENTER_Y) * CHARACTER_SIZE) / ANIMATION_SQUARE_WIDTH;
 // 指す相手の端から、吹き出しの端までの幅
 export const BUBBLE_GAP = 10;
 
@@ -31,7 +39,12 @@ export function AnchoredBubble({
   const bubbleRef = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState<"right" | "left">("right");
   const targetSize = character === undefined ? DOT_SIZE : CHARACTER_SIZE;
-  const targetCenterY = character === undefined ? 0 : -CHARACTER_CENTER_ABOVE_DOT;
+  const targetCenterY =
+    character === undefined
+      ? 0
+      : characterAnimated
+        ? -ANIMATED_CHARACTER_CENTER_ABOVE_DOT
+        : -CHARACTER_CENTER_ABOVE_DOT;
   const offset = targetSize / 2 + BUBBLE_GAP;
 
   useLayoutEffect(() => {
