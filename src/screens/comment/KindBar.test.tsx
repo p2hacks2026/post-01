@@ -21,9 +21,9 @@ test("種類のバーは Figma 仕様書の順で 1〜6 の数字キー番号と
 });
 
 test.each([
-  { selectedId: "wa", translate: "0% 0", corner: "rounded-bl-[20px]" },
+  { selectedId: "wa", translate: "0% 0", corner: "rounded-bl-[17px]" },
   { selectedId: "naruhodo", translate: "300% 0", corner: "rounded-[5px]" },
-  { selectedId: "kininaru", translate: "500% 0", corner: "rounded-br-[20px]" },
+  { selectedId: "kininaru", translate: "500% 0", corner: "rounded-br-[17px]" },
 ] as const)(
   "選択中の板は $selectedId の場所にあり、両端ではバーの角に合わせた丸みになる",
   ({ selectedId, translate, corner }) => {

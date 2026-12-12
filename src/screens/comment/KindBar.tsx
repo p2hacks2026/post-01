@@ -43,20 +43,21 @@ type KindBarProps = {
 
 export function KindBar({ selectedId, onSelect, disabled = false }: KindBarProps) {
   const selectedIndex = EXCLAMATION_KINDS.findIndex((kind) => kind.id === selectedId);
-  // 選択中の板は、両端ではバーの角の丸みに合わせる
+  // 選択中の板は、両端ではバーの角の丸みに合わせる。
+  // Figma のフレームは板の下の余白が 4px だが、上と左の 8px にそろえている
   const corners =
     selectedIndex === 0
-      ? "rounded-tl-[17px] rounded-tr-[5px] rounded-br-[5px] rounded-bl-[20px]"
+      ? "rounded-tl-[17px] rounded-tr-[5px] rounded-br-[5px] rounded-bl-[17px]"
       : selectedIndex === EXCLAMATION_KINDS.length - 1
-        ? "rounded-tl-[5px] rounded-tr-[17px] rounded-br-[20px] rounded-bl-[5px]"
+        ? "rounded-tl-[5px] rounded-tr-[17px] rounded-br-[17px] rounded-bl-[5px]"
         : "rounded-[5px]";
 
   return (
-    <div className="relative flex w-max items-start rounded-3xl bg-dark-surface px-2 pt-2 pb-1 shadow-[0_8px_8px_rgb(0_0_0/0.36)]">
+    <div className="relative flex w-max items-start rounded-3xl bg-dark-surface p-2 shadow-[0_8px_8px_rgb(0_0_0/0.36)]">
       {/* 選択中の板と点は1つだけ置き、選び直すと新しい種類へ横に動かす */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-2 bottom-1 left-2 flex flex-col items-center justify-end bg-base-bg pb-1 transition-[translate,border-radius] duration-200 ease-out ${corners}`}
+        className={`pointer-events-none absolute top-2 bottom-2 left-2 flex flex-col items-center justify-end bg-base-bg pb-1 transition-[translate,border-radius] duration-200 ease-out ${corners}`}
         style={{ width: KIND_WIDTH, translate: `${selectedIndex * 100}% 0` }}
       >
         <span
@@ -144,7 +145,7 @@ function KindButton({
             {playback.named && (
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute bottom-full left-1/2 mb-5 -translate-x-1/2 text-[10px] leading-[11.25px] font-bold whitespace-nowrap ${hovered ? "" : "invisible"}`}
+                className={`pointer-events-none absolute bottom-full left-1/2 mb-5 -translate-x-1/2 text-xs leading-[13.5px] font-bold whitespace-nowrap ${hovered ? "" : "invisible"}`}
                 style={{
                   color: kind.color,
                   animation: `kind-name ${animationDurationMs(kind.id, EXCLAMATION_KIND_BAR_ANIMATIONS)}ms linear both`,
