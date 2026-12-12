@@ -32,7 +32,7 @@ export function SlideExclamation({
           backgroundColor: color,
         }}
       />
-      {bubbleVisible && text && <AnchoredBubble position={position} kind={kind} text={text} />}
+      {bubbleVisible && text && <AnchoredBubble position={position} text={text} />}
     </>
   );
 }
