@@ -183,7 +183,7 @@ function TextlessExclamationLane({
               aria-label={label}
               className={
                 isHead
-                  ? "relative inline-flex min-w-[112px] shrink-0 origin-center items-center gap-[5px] rounded-full border border-white/15 bg-white/[0.07] py-[3px] pr-[9px] pl-1 will-change-[transform,opacity]"
+                  ? "relative inline-flex min-w-[112px] shrink-0 origin-center items-center gap-[5px] rounded-lg bg-white/[0.07] py-1 pr-2.5 pl-1 will-change-[transform,opacity]"
                   : "relative inline-flex shrink-0 origin-center items-center gap-[3px] will-change-[transform,opacity]"
               }
             >
@@ -219,7 +219,11 @@ function TextlessExclamationLane({
                   };
                 }}
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-1 rounded-full opacity-0"
+                className={
+                  isHead
+                    ? "pointer-events-none absolute -inset-1 rounded-xl opacity-0"
+                    : "pointer-events-none absolute -inset-1 rounded-full opacity-0"
+                }
                 style={{
                   background: `radial-gradient(circle, ${kind.color} 0%, transparent 70%)`,
                 }}
