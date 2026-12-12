@@ -80,3 +80,28 @@ test("文章なしリアクションの点にホバー中もカーソル追従�
   expect(html).not.toContain("transform:translate3d");
   expect(html).not.toContain("入力中のコメント");
 });
+
+function renderHoveredComment(bubbleHiddenAt: { x: number; y: number } | null) {
+  return renderToStaticMarkup(
+    <CommentSlideStage
+      slideNumber={1}
+      slideImageUrl="/slide-1.webp"
+      exclamations={SAMPLE_EXCLAMATIONS}
+      bubbles={bubblesWith("comment-dot")}
+      bubbleHiddenAt={bubbleHiddenAt}
+      onBackgroundPress={() => {}}
+      onExclamationPress={() => {}}
+      footer={<div />}
+      footerGap={12}
+      footerHeight={82}
+    />,
+  );
+}
+
+test("置いた直後の文章を出している位置の点には、文章を出さない", () => {
+  expect(renderHoveredComment({ x: 0.35, y: 0.45 })).not.toContain("この視点はなかった！");
+});
+
+test("置いた直後の文章と違う位置の点には、文章を出す", () => {
+  expect(renderHoveredComment({ x: 0.1, y: 0.5 })).toContain("この視点はなかった！");
+});

@@ -238,6 +238,8 @@ export function CommentScreen({
     };
   }, []);
 
+  const shownOwnBubble = ownBubble !== null && ownBubble.text.trim() !== "" ? ownBubble : null;
+
   return (
     <div className="flex h-dvh overflow-hidden bg-dark-bg py-6 pr-6">
       <CommentSlideStage
@@ -245,6 +247,7 @@ export function CommentScreen({
         slideImageUrl={slideImageUrl}
         exclamations={exclamations}
         bubbles={bubbles}
+        bubbleHiddenAt={shownOwnBubble?.position}
         onBackgroundPress={handleBackgroundPress}
         onExclamationPress={pressExclamation}
         onCursorPositionChange={setCursorPosition}
@@ -252,7 +255,13 @@ export function CommentScreen({
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
-        {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
+        {shownOwnBubble !== null && (
+          <AnchoredBubble
+            position={shownOwnBubble.position}
+            text={shownOwnBubble.text}
+            character={shownOwnBubble.kind}
+          />
+        )}
         {previewPosition !== null && (
           <CursorDraftPreview position={previewPosition} kindId={selectedKindId} text={draftText} />
         )}

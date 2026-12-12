@@ -13,6 +13,8 @@ type CommentSlideStageProps = {
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
+  // 置いた直後の文章を出している位置。同じ文章が2つ並ばないよう、この位置の点には文章を出さない
+  bubbleHiddenAt?: { x: number; y: number } | null;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
   onExclamationPress: (id: string) => void;
@@ -32,6 +34,7 @@ export function CommentSlideStage({
   slideImageUrl,
   exclamations,
   bubbles,
+  bubbleHiddenAt = null,
   onBackgroundPress,
   onExclamationPress,
   onCursorPositionChange,
@@ -104,7 +107,12 @@ export function CommentSlideStage({
               key={exclamation.id}
               exclamation={exclamation}
               bubbleVisible={
-                bubbles.hoveredId === exclamation.id || bubbles.pinnedId === exclamation.id
+                (bubbles.hoveredId === exclamation.id || bubbles.pinnedId === exclamation.id) &&
+                !(
+                  bubbleHiddenAt !== null &&
+                  bubbleHiddenAt.x === exclamation.position.x &&
+                  bubbleHiddenAt.y === exclamation.position.y
+                )
               }
               onHoverChange={(hovered) => bubbles.setHovered(exclamation.id, hovered)}
               onPress={() => onExclamationPress(exclamation.id)}

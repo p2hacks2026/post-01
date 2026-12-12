@@ -1,25 +1,85 @@
 import { getExclamationKind, type ExclamationKindId } from "@shared/exclamation-kinds";
-import { CommentBubble } from "../../components/CommentBubble";
+import { useLayoutEffect, useRef, useState } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import { Anchored } from "./Anchored";
+import { PositionedCommentBubble } from "./PositionedCommentBubble";
+
+const DOT_SIZE = 16;
+export const CHARACTER_SIZE = 52;
+// 点の中心から、キャラクターの中心までの高さ
+export const CHARACTER_CENTER_ABOVE_DOT = 50;
+// 指す相手の端から、吹き出しの端までの幅
+export const BUBBLE_GAP = 10;
 
 type AnchoredBubbleProps = {
   position: { x: number; y: number };
-  kind: ExclamationKindId;
   text: string;
+  // 置いた直後は種類を渡す。キャラクターを出して、吹き出しをキャラクターに向ける。渡さないと点に向ける
+  character?: ExclamationKindId;
 };
 
-export function AnchoredBubble({ position, kind, text }: AnchoredBubbleProps) {
+// 位置つきのコメントの文章を、position の点に合わせてスライドの上に出す。
+// 右に出すとスライドからはみ出すときは、左に出す
+export function AnchoredBubble({ position, text, character }: AnchoredBubbleProps) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const [side, setSide] = useState<"right" | "left">("right");
+  const targetSize = character === undefined ? DOT_SIZE : CHARACTER_SIZE;
+  const targetCenterY = character === undefined ? 0 : -CHARACTER_CENTER_ABOVE_DOT;
+  const offset = targetSize / 2 + BUBBLE_GAP;
+
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current!;
+    const bubble = bubbleRef.current!;
+    const update = () => {
+      const slide = anchor.offsetParent;
+      if (slide === null) return;
+      const rightEdge = anchor.getBoundingClientRect().left + offset + bubble.offsetWidth;
+      setSide(rightEdge > slide.getBoundingClientRect().right ? "left" : "right");
+    };
+    update();
+    // 吹き出しの幅は右でも左でも変わらないので、向きを変えても測り直しは続かない
+    const observer = new ResizeObserver(update);
+    observer.observe(bubble);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [position.x, offset]);
+
   return (
-    <Anchored position={position} className="pointer-events-none z-10">
-      {(side) => (
-        <CommentBubble
-          side={side}
-          iconSrc={EXCLAMATION_KIND_ICONS[kind]}
-          color={getExclamationKind(kind).color}
-          text={text}
-        />
+    <div
+      ref={anchorRef}
+      className="pointer-events-none absolute z-10 size-0"
+      style={{ left: `${position.x * 100}%`, top: `${position.y * 100}%` }}
+    >
+      {character !== undefined && (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute -translate-1/2 rounded-full"
+            style={{
+              width: DOT_SIZE,
+              height: DOT_SIZE,
+              backgroundColor: getExclamationKind(character).color,
+            }}
+          />
+          {/* TODO: キャラクターのアニメーションに差し替える */}
+          <img
+            src={EXCLAMATION_KIND_ICONS[character]}
+            alt=""
+            className="absolute max-w-none -translate-1/2"
+            style={{ width: CHARACTER_SIZE, height: CHARACTER_SIZE, top: targetCenterY }}
+          />
+        </>
       )}
-    </Anchored>
+      <div
+        ref={bubbleRef}
+        className="absolute w-max -translate-y-1/2"
+        style={{ top: targetCenterY, ...(side === "right" ? { left: offset } : { right: offset }) }}
+      >
+        <PositionedCommentBubble side={side} text={text} />
+      </div>
+    </div>
   );
 }
