@@ -215,6 +215,43 @@ export const NoExclamations: Story = {
   },
 };
 
+export const ExtractingWords: Story = {
+  args: {
+    wordCloud: (
+      <WordCloud
+        words={cloudWords}
+        variant="presenterTool"
+        emptyText="コメントはまだありません"
+        extracting
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    const cloud = within(canvas.getByRole("region", { name: "みんなの注目！" }));
+    await expect(cloud.getByRole("status")).toHaveTextContent("ことばを抽出中…");
+    await waitFor(() => expect(cloud.getByText("おじかわいい")).toBeVisible(), { timeout: 3000 });
+  },
+};
+
+export const EmptyExtractingWords: Story = {
+  args: {
+    exclamations: recent.slice(0, 1),
+    wordCloud: (
+      <WordCloud
+        words={[]}
+        variant="presenterTool"
+        emptyText="コメントはまだありません"
+        extracting
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    const cloud = within(canvas.getByRole("region", { name: "みんなの注目！" }));
+    await expect(cloud.getByRole("status")).toHaveTextContent("ことばを抽出中…");
+    await expect(cloud.queryByText("コメントはまだありません")).not.toBeInTheDocument();
+  },
+};
+
 export const ManyExclamations: Story = {
   args: {
     exclamations: Array.from({ length: 24 }, (_, i) => ({
