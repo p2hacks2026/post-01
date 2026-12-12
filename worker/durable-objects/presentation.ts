@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { ApiErrorCode } from "@shared/api-error";
+import { AUDIENCE_REQUEST_WINDOW_MS, AUDIENCE_REQUESTS_PER_WINDOW } from "@shared/limits";
 import type { ServerMessage } from "@shared/messages";
 import type { PresentationProgress } from "@shared/presentation";
 import { addExclamationWords } from "../exclamation-words";
@@ -49,6 +50,8 @@ export function withConnectionKind(request: Request, kind: ConnectionKind): Requ
 export class Presentation extends DurableObject<Env> {
   private pendingComments: PendingComment[] = [];
   private extracting = false;
+  // 回数を数える相手ごとの、直近の時間枠に受け付けた時刻
+  private audienceRequests = new Map<string, number[]>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -158,6 +161,23 @@ export class Presentation extends DurableObject<Env> {
     const progress = this.getProgress();
     if (progress.state !== "presenting") return { ok: false, error: "invalid_state" };
     return this.changeTimer({ ...progress, timerStartedAt: null });
+  }
+
+  // 発表中なら、key が直近の時間枠に送った回数を数え、上限に達していれば数えずに断る
+  // 数はメモリーにだけ置き、Durable Object が休止すると消える
+  admitAudience(key: string, now: number): { progress: Progress; limited: boolean } {
+    const progress = this.getProgress();
+    if (progress.state !== "presenting") return { progress, limited: false };
+    const since = now - AUDIENCE_REQUEST_WINDOW_MS;
+    for (const [other, times] of this.audienceRequests) {
+      const recent = times.filter((time) => time > since);
+      if (recent.length === 0) this.audienceRequests.delete(other);
+      else this.audienceRequests.set(other, recent);
+    }
+    const recent = this.audienceRequests.get(key) ?? [];
+    if (recent.length >= AUDIENCE_REQUESTS_PER_WINDOW) return { progress, limited: true };
+    this.audienceRequests.set(key, [...recent, now]);
+    return { progress, limited: false };
   }
 
   // AI の呼び出しは1本の列にし、呼び出している間に届いたコメントは次の呼び出しでまとめて渡す

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { useSharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { CommentScreenContainer } from "../comment/CommentScreenContainer";
+import { visibleSlideCount } from "../comment/slide-follow";
 import { ReviewScreenContainer } from "../review/ReviewScreenContainer";
 import { StartScreenContainer } from "../start/StartScreenContainer";
 import { RouteLookupFallback } from "./LookupFallback";
@@ -29,9 +30,11 @@ function Connected({
   const connection = useSharedPresentationConnection({ kind: "join", joinCode });
   const received = useReceivedProgress(connection);
   const { listen, status } = connection;
-  const { reload } = lookup;
-
-  useEffect(() => listen(reloadOnOpenAndSlidesChanged(reload)), [listen, reload]);
+  const { reload, observeSlide, maxShownSlide } = lookup;
+  useEffect(
+    () => listen(reloadOnOpenAndSlidesChanged(reload, observeSlide)),
+    [listen, reload, observeSlide],
+  );
 
   if (lookup.status !== "found") return <RouteLookupFallback status={lookup.status} />;
   const { presentation } = lookup;
@@ -53,6 +56,11 @@ function Connected({
                 username={username}
                 presentation={presentation}
                 currentSlide={currentSlide}
+                visibleSlideCount={visibleSlideCount(
+                  maxShownSlide,
+                  currentSlide,
+                  presentation.slides.length,
+                )}
                 connection={connection}
               />
             )}
