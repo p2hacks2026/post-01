@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[128-scale-word-cloud-max-size-and-spacing-per-screen-and-area.md](128-scale-word-cloud-max-size-and-spacing-per-screen-and-area.md) を参照）
+置き換え済み（[131-scale-word-cloud-max-size-and-spacing-per-screen-and-area.md](131-scale-word-cloud-max-size-and-spacing-per-screen-and-area.md) を参照）
 
 ## 背景
 
