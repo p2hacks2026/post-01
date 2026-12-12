@@ -18,6 +18,7 @@ import { RenderedSlides, slidesWhileReplacing } from "./rendered-slides";
 import { replaceSlides } from "./replace-slides";
 import { ScriptAutosave } from "./script-autosave";
 import type { PresentationNames } from "./SettingsCard";
+import { StartPresentation } from "./start-presentation";
 
 type BeforeImportProps = {
   view: "before-import";
@@ -194,7 +195,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   });
   const [scriptSaveFailed, setScriptSaveFailed] = useState(false);
   const [starting, setStarting] = useState(false);
-  const startingRef = useRef(false);
+  const [startPresentation] = useState(() => new StartPresentation(setStarting));
   const [replacing, setReplacing] = useState(false);
   const [replaceProgress, setReplaceProgress] = useState<ImportProgress>();
   const [reloadFailed, setReloadFailed] = useState(false);
@@ -220,24 +221,17 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     [autosave],
   );
 
-  async function start() {
-    if (startingRef.current) return;
-    startingRef.current = true;
-    openDisplay();
-    setStarting(true);
-    try {
-      if (!(await autosave.flush())) return;
-      const operation = started ? "resume" : "start";
-      const response = await client.api.presenter[":presenterToken"][operation].$post({
-        param: { presenterToken },
-      });
-      if (response.status !== 200) showStartFailure();
-    } catch {
-      showStartFailure();
-    } finally {
-      startingRef.current = false;
-      setStarting(false);
-    }
+  function start() {
+    const operation = started ? "resume" : "start";
+    void startPresentation.run({
+      openDisplay,
+      flushScripts: () => autosave.flush(),
+      send: () =>
+        client.api.presenter[":presenterToken"][operation].$post({
+          param: { presenterToken },
+        }),
+      onFailure: showStartFailure,
+    });
   }
 
   function showStartFailure() {

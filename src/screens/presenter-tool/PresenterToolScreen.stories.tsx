@@ -245,6 +245,7 @@ export const Ending: Story = {
     const end = canvas.getByRole("button", { name: "終了中" });
     await expect(end).toBeDisabled();
     await expect(end).toHaveAttribute("aria-busy", "true");
+    await expect(getComputedStyle(end).opacity).toBe("0.7");
     await expect(
       within(canvasElement.ownerDocument.body).queryByRole("alertdialog"),
     ).not.toBeInTheDocument();
@@ -264,6 +265,7 @@ export const EndingSmallestTargetSize: Story = {
     await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth);
     const end = canvas.getByRole("button", { name: "終了中" });
     await expect(end).toBeDisabled();
+    await expect(getComputedStyle(end).opacity).toBe("0.7");
   },
 };
 

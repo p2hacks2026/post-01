@@ -5,13 +5,11 @@ import { setupButtonClass } from "./setup-button";
 
 const START = {
   label: "発表を開始",
-  pendingLabel: "開始中",
   title: "発表を開始しますか？",
   description: "発表画面を別のウィンドウで開きます",
 };
 const RESUME = {
   label: "発表に戻る",
-  pendingLabel: "戻り中",
   title: "発表に戻りますか？",
   description: "最後に出していたスライドから続けます",
 };
@@ -28,20 +26,20 @@ export function StartButton({
   starting: boolean;
   onStart: () => void;
 }) {
-  const { label, pendingLabel, title, description } = started ? RESUME : START;
+  const { label, title, description } = started ? RESUME : START;
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger
         disabled={disabled || starting}
         aria-busy={starting || undefined}
-        className={`${setupButtonClass} w-full`}
+        className={`${setupButtonClass} w-full disabled:aria-busy:opacity-70`}
       >
         {starting ? (
           <IconLoader2 aria-hidden="true" className="size-5.5 shrink-0 animate-spin" />
         ) : (
           <IconPlayerPlay aria-hidden="true" className="size-5.5 shrink-0" />
         )}
-        {starting ? pendingLabel : label}
+        {starting ? "開始中" : label}
       </AlertDialog.Trigger>
       <ConfirmDialogPopup
         title={title}

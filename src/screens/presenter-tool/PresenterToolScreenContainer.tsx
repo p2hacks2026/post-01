@@ -1,7 +1,7 @@
 import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { client } from "../../api";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import {
@@ -16,6 +16,7 @@ import { useNotice, usePersistentNotice } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { elapsedTime } from "./elapsed-time";
+import { EndPresentation } from "./end-presentation";
 import { PresenterToolScreen } from "./PresenterToolScreen";
 import { addExclamations, recentExclamations } from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
@@ -62,7 +63,7 @@ export function PresenterToolScreenContainer({
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [ending, setEnding] = useState(false);
-  const endingRef = useRef(false);
+  const [endPresentation] = useState(() => new EndPresentation(setEnding));
   const notice = useNotice();
   const [timerSync] = useState(
     () =>
@@ -153,16 +154,13 @@ export function PresenterToolScreenContainer({
     );
   }
 
-  async function end() {
-    if (endingRef.current) return;
-    endingRef.current = true;
-    setEnding(true);
-    try {
-      await operate("発表を終了できませんでした", () => presenter.end.$post({ param }));
-    } finally {
-      endingRef.current = false;
-      setEnding(false);
-    }
+  function end() {
+    const failureMessage = "発表を終了できませんでした";
+    void endPresentation.run({
+      onBeforeSend: () => notice.hide(failureMessage),
+      send: () => presenter.end.$post({ param }),
+      onFailure: () => notice.show(failureMessage),
+    });
   }
 
   useSlideKeyListener(presentation.joinCode, (direction) => {
@@ -205,7 +203,7 @@ export function PresenterToolScreenContainer({
         onPrepare={() =>
           operate("準備に戻れませんでした", () => presenter.prepare.$post({ param }))
         }
-        onEnd={() => void end()}
+        onEnd={end}
       />
       <ConnectionLostNotice status={status} />
     </>
