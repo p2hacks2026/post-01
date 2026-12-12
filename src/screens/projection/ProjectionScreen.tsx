@@ -24,7 +24,7 @@ type ProjectedExclamation = Pick<Exclamation, "id" | "kind"> & {
 type ProjectionScreenProps =
   | { state: "preparing"; joinUrl: string; joinCode: string }
   | { state: "presenting"; imageUrl: string; exclamations: readonly ProjectedExclamation[] }
-  | { state: "ended"; imageUrl: string };
+  | { state: "ended" };
 
 function enterFullscreen() {
   if (document.fullscreenElement) return;
@@ -82,14 +82,14 @@ export function ProjectionScreen({
 }
 
 function viewKey(view: ProjectionScreenProps) {
-  return view.state === "preparing" ? view.state : `${view.state}:${view.imageUrl}`;
+  return view.state === "presenting" ? `${view.state}:${view.imageUrl}` : view.state;
 }
 
 function SlideTransition({ view }: { view: ProjectionScreenProps }) {
   const [shown, setShown] = useState(view);
   const targetKey = viewKey(view);
   const shownKey = viewKey(shown);
-  const targetImage = view.state === "preparing" ? undefined : view.imageUrl;
+  const targetImage = view.state === "presenting" ? view.imageUrl : undefined;
 
   if (shownKey === targetKey && shown !== view) setShown(view);
   const showTarget = useEffectEvent(() => setShown(view));
@@ -116,12 +116,21 @@ function SlideTransition({ view }: { view: ProjectionScreenProps }) {
     <div key={shownKey} className="absolute inset-0 grid place-items-center bg-black">
       {shown.state === "preparing" ? (
         <JoinInvitation joinUrl={shown.joinUrl} joinCode={shown.joinCode} />
+      ) : shown.state === "ended" ? (
+        <EndedNotice />
       ) : (
-        <ProjectedSlide
-          imageUrl={shown.imageUrl}
-          exclamations={shown.state === "presenting" ? shown.exclamations : []}
-        />
+        <ProjectedSlide imageUrl={shown.imageUrl} exclamations={shown.exclamations} />
       )}
+    </div>
+  );
+}
+
+function EndedNotice() {
+  return (
+    <div className="px-[calc(32*var(--u))] text-center [--u:min(100vw/1440,100dvh/900)]">
+      <h1 className="text-[calc(48*var(--u))] leading-[normal] font-bold text-dark-text antialiased">
+        発表は終了しました
+      </h1>
     </div>
   );
 }
