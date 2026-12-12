@@ -38,7 +38,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 失敗の応答
 
-失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[142](adr/142-return-api-errors-as-status-and-error-code-including-comment-not-found.md)）。コードの型は `shared/api-error.ts` にある。
+失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[140](adr/140-return-api-errors-as-status-and-error-code-including-comment-not-found.md)）。コードの型は `shared/api-error.ts` にある。
 
 | ステータスコード | コード | 場面 |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | --- | --- | --- | --- | --- |
 | `POST /api/presentations` | PDF を受け取り、準備中の発表を作る | クエリの `filename`（元のファイル名。末尾の `.pdf` を外して発表名にする）と `pageCount`（ページ数。1以上の整数）。本文は PDF そのもの。`Content-Type` は `application/pdf` | 201、`CreatedPresentation` | 400 `invalid_input`、413 `file_too_large`、415 `unsupported_file_type` |
 
-- PDF の大きさは `Content-Length` で確かめる。上限は50MBで、値は `shared/limits.ts` の `PDF_MAX_BYTES` にある
+- PDF の大きさは `Content-Length` で確かめる。上限は100MBで、値は `shared/limits.ts` の `PDF_MAX_BYTES` にある
 - `Content-Length` がないときと0のときは、400と `invalid_input` を返す（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
 
 ### 発表者用
@@ -97,8 +97,8 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 - スライドの切り替えは、切り替える先が現在のスライドと同じでも成功し、`current_slide_changed` を配る
 - 台本の保存、発表名と発表者名の保存、PDF の入れ直しを受け付けるのは、準備中の発表だけである
 - 「！」が1件でも届いた発表への PDF の入れ直しには、409と `invalid_state` を返す（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
-- PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)）
-- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)）
+- PDF を入れ直しても、発表名は変えない。入れ直すときのクエリの `filename` は、発表名に使わない（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)）
+- 保存した台本は WebSocket では配らない（[064](adr/064-do-not-deliver-scripts-over-websocket.md)）。発表名と発表者名も配らない（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)）
 - 画像の保存を受け付けるのは、画像がそろう前の発表と、PDF を入れ直している発表だけである。ほかの発表には409と `invalid_state` を返す。入れ直している発表では、スライド番号を新しいページ数で確かめる
 - 画像は1枚につき5MBまでで、値は `shared/limits.ts` の `SLIDE_IMAGE_MAX_BYTES` にある。本文を読む前に、`Content-Length` が2枚分の上限とフォームの区切りの分を超えていないかを確かめる。`Content-Length` がないときと0のときは、400と `invalid_input` を返す
 - 画像は `File.type` が `image/webp` で、先頭の4バイトが `RIFF`、8バイト目からの4バイトが `WEBP` のものだけを受け付ける
@@ -132,14 +132,14 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 - 「！」を受け付けるのは、発表中の発表だけである
 - 位置のある「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
-- 位置のない「！」のスライド番号は、サーバーが受け付けたときに発表者が出しているスライド（`currentSlide`）にする（[139](adr/139-put-current-slide-into-positionless-exclamations.md)）
-- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートの中身に、本人が付けたリアクションの種類（`myReactions`）を足したものである（[141](adr/141-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
-- 「！」の一覧に、件数の上限とページ分けはない（[141](adr/141-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
+- 位置のない「！」のスライド番号は、サーバーが受け付けたときに発表者が出しているスライド（`currentSlide`）にする（[137](adr/137-put-current-slide-into-positionless-exclamations.md)）
+- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートの中身に、本人が付けたリアクションの種類（`myReactions`）を足したものである（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
+- 「！」の一覧に、件数の上限とページ分けはない（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
 - 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す。取り出せなかったときは、前後の空白を除いて全角英数字と半角カナの幅を揃えた文章を1つの言葉にする（「！」は「!」になる）（[093](adr/093-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[096](adr/096-queue-word-extraction-per-presentation-in-durable-object.md)）
 
 #### コメントへのリアクション
 
-リアクションの付け外しと本人の見分け方は [140](adr/140-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) で決めている。
+リアクションの付け外しと本人の見分け方は [138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) で決めている。
 
 - 本人の ID は、サーバーが発行して cookie で持たせる。画面は ID を作らず、送る処理も書かない。同じオリジンへの `fetch` には、ブラウザーが cookie を付ける
 - cookie の名前は `audience_id` で、値は22文字の base64url である。`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/join` を付け、期限は400日である
@@ -240,7 +240,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 - 一度も開始していない発表では、`currentSlide` は null である。準備に戻したあとと終了のあとは、最後に出していたスライドの番号になる
 - `slides` はスライド番号の順に並ぶ。`thumbnailUrl` は一覧用の画像の URL、`imageUrl` は表示用の画像の URL である
-- 台本（`script`）が入るのは、発表者用の応答だけである。発表名（`presentationName`）と発表者名（`presenterName`）は、発表者用と聴取者用の応答に入る。聴取者用の応答には、発表の状態によらず入る（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)）
+- 台本（`script`）が入るのは、発表者用の応答だけである。発表名（`presentationName`）と発表者名（`presenterName`）は、発表者用と聴取者用の応答に入る。聴取者用の応答には、発表の状態によらず入る（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)）
 - 表示用の応答には、台本、発表名、発表者名、参加リンクの文字列、発表者用の文字列が入らない。聴取者用の応答には、台本、参加リンクの文字列、発表者用の文字列が入らない
 - 発表名の初期値は、元の PDF のファイル名から末尾の `.pdf` を外した値である。発表者名は、入力していないときは空の文字列である
 - `maxShownSlide` は発表者が出した中で最大のスライド番号である。一度も開始していない発表では0である。準備に戻しても、発表に戻しても下がらない。発表者が一度でも出したスライドは、1からこの番号までである
@@ -248,9 +248,9 @@ type PresenterTimer = { timerStartedAt: number | null };
 - `startedAt` は最後に発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。一度も開始していない発表では両方が null である。一度開始した発表では、準備中でも `startedAt` が入る。`endedAt` が入るのは終了している間だけで、発表に戻すと null に戻る。入るのは発表者用と聴取者用の応答で、表示用の応答には入らない。`startedAt` は WebSocket の `snapshot` と `state_changed` でも配る（[128](adr/128-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)）
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である。経過時間を始めていれば `timerStartedAt`、始めていないときと0:00に戻したあとは最後に発表中になった時刻で、一度も開始していない発表では null になる。発表に戻すと起点が新しくなり、戻る前の「！」は起点より前になる
 - `exclamations` は送信時刻の古い順に並ぶ
-- 位置のない「！」は、`position` が null になる。`slideNumber` には、サーバーが受け付けたときに発表者が出していたスライドの番号が入る（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)、[139](adr/139-put-current-slide-into-positionless-exclamations.md)）
+- 位置のない「！」は、`position` が null になる。`slideNumber` には、サーバーが受け付けたときに発表者が出していたスライドの番号が入る（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)、[137](adr/137-put-current-slide-into-positionless-exclamations.md)）
 - `exclamationWords` には、言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない。`Word` の `id` は発表の中で同じ反応の言葉に共通で、`text` は最初に保存した表記である。1つの「！」の `words` に同じ言葉は1つだけ入る（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）
-- `reactions` には、リアクションが1件以上付いたコメントだけが入る。`counts` は種類ごとの件数で、0件の種類はキーがない（[141](adr/141-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
+- `reactions` には、リアクションが1件以上付いたコメントだけが入る。`counts` は種類ごとの件数で、0件の種類はキーがない（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
 - `myReactions` は聴取者用の一覧にだけ入る。一覧を取った本人がリアクションを付けたコメントごとに、付けた種類を `shared/exclamation-kinds.ts` の定義の順で入れる
 - `reactions` と `myReactions` の並び順は決めていない
 - `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
@@ -268,7 +268,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 空白だけの `text` と `username` はないものとして扱い、応答では null になる。
 
-`slideNumber` と `position` は、両方を付けるか、両方を省く。片方だけのときは400と `invalid_input` を返す。両方を省けるのは `text` があるときだけで、`text` がないとき（空白だけのときも含む）は400と `invalid_input` を返す（[139](adr/139-put-current-slide-into-positionless-exclamations.md)）。
+`slideNumber` と `position` は、両方を付けるか、両方を省く。片方だけのときは400と `invalid_input` を返す。両方を省けるのは `text` があるときだけで、`text` がないとき（空白だけのときも含む）は400と `invalid_input` を返す（[137](adr/137-put-current-slide-into-positionless-exclamations.md)）。
 
 ## WebSocket
 
@@ -313,7 +313,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
-`exclamation_reactions_changed` は発表者用 URL と参加リンクの接続に送り、表示用 URL の接続には送らない。`counts` は、そのコメントの全種類の件数である。0件の種類はキーがない。本人が付けたかどうかは入らない（[140](adr/140-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
+`exclamation_reactions_changed` は発表者用 URL と参加リンクの接続に送り、表示用 URL の接続には送らない。`counts` は、そのコメントの全種類の件数である。0件の種類はキーがない。本人が付けたかどうかは入らない（[138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
 
 `slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す。発表者用 URL の切り替える部分は、引いた発表の状態か開始の時刻がメッセージで届いた値と違う間は引き直し、そろうまで画面を出さない（[129](adr/129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。
 

@@ -235,7 +235,12 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
             )}
           </div>
           <div className="flex w-41 shrink-0 flex-col gap-2">
-            <StartButton started={props.started} disabled={busy} onStart={props.onStart} />
+            <StartButton
+              started={props.started}
+              disabled={busy}
+              starting={props.starting ?? false}
+              onStart={props.onStart}
+            />
             <CopyJoinLinkButton
               joinUrl={props.joinUrl}
               className={`${setupButtonClass} w-full`}

@@ -102,7 +102,7 @@ erDiagram
 - スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
 - 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `presentation_name` の初期値と `page_count` は、発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)）
+- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)）
 - `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[082](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
 - バージョンは16バイトの乱数を base64url で書いた22文字である（[081](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)）
 - PDF の入れ直しを完了すると、1文の `UPDATE` で `slides_version` と `page_count` を入れ直している値に替え、新しいページ数を超える番号の台本を消し、入れ直している間の2列を NULL に戻す（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）
@@ -123,9 +123,9 @@ erDiagram
 | `username` | text | NULL 可 | ユーザーネーム。空のときは NULL |
 | `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
 
-- `position_x` と `position_y` は CHECK 制約 `exclamations_position_pair` で揃える。両方が NULL か、両方に値があるかのどちらかになる（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)）
+- `position_x` と `position_y` は CHECK 制約 `exclamations_position_pair` で揃える。両方が NULL か、両方に値があるかのどちらかになる（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)）
 - `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
-- `presentation_id` に外部キーの制約は付けない（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)）
+- `presentation_id` に外部キーの制約は付けない（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)）
 - `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
 
 ### `words`
@@ -160,7 +160,7 @@ erDiagram
 
 ### `exclamation_reactions`
 
-コメントに付いたリアクション1つが1行になる（[140](adr/140-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
+コメントに付いたリアクション1つが1行になる（[138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
 
 | 列 | 型 | NULL と既定値 | 中身 |
 | --- | --- | --- | --- |
@@ -224,7 +224,7 @@ CREATE TABLE IF NOT EXISTS progress (
 - 準備に戻しても、`currentSlide` と `maxShownSlide` は消さない。発表に戻す操作は、残っている値から続ける
 - 入れ直した PDF の枚数に収める操作は、入れ直しを完了するルートが呼ぶ（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 
-「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。発表に戻す操作がどちらも書き直すので、発表に戻る前の「！」は起点より前になる（[141](adr/141-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）。
+「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。発表に戻す操作がどちらも書き直すので、発表に戻る前の「！」は起点より前になる（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）。
 
 ### WebSocket の接続
 
@@ -335,7 +335,7 @@ sequenceDiagram
 - 切り替えるまでは、発表を引くルートは前のバージョンとページ数を返す。途中でやめると、前のスライドと台本が残る
 - 切り替えの `UPDATE` の条件には、画像を確かめたバージョンを入れる。確かめている間に別の PDF で入れ直していたら、切り替えずに409を返す
 - 入れ直している途中にもう一度入れ直すと、入れ直しているバージョンとページ数を後の値で上書きする
-- 発表名は変えない（[138](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)）
+- 発表名は変えない（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)）
 - 「！」が1件でも届いた発表では、PDF を保存せずに409を返す（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 
 ### 発表の途中で変わる値を変える
@@ -404,7 +404,7 @@ sequenceDiagram
   O-->>W: 終わる
 ```
 
-状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。「！」の確かめ方は [139](adr/139-put-current-slide-into-positionless-exclamations.md) にある。
+状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。「！」の確かめ方は [137](adr/137-put-current-slide-into-positionless-exclamations.md) にある。
 
 - 位置のない「！」は、スライド番号を送らない。ルートがいまのスライドの番号を入れる
 - 発表中でないときは409を、位置のある「！」のスライド番号が出した中で最大のスライド番号を超えるときは404を返す。どちらのときも保存も配信もしない
@@ -435,7 +435,7 @@ sequenceDiagram
   W-->>S: 204
 ```
 
-決まりは [140](adr/140-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) にある。
+決まりは [138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) にある。
 
 - cookie に本人の ID がないか形が違うときは、ルートが新しい ID を作り、応答の `Set-Cookie` で返す
 - 発表中でないときは409を、付けられるコメントがないときは404を返す。どちらのときも書かず、配らない
@@ -482,14 +482,14 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
 - [開始の時刻は最後に発表中になった時刻にし、発表者用と聴取者用の発表を引く応答で終了の時刻と一緒に返し、`snapshot` と `state_changed` でも配る](adr/128-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)
-- [D1 の `exclamations` の位置の列に NULL を許し、2つの列を CHECK 制約で揃える](adr/138-allow-positionless-exclamations-with-paired-position-columns.md)
+- [D1 の `exclamations` の位置の列に NULL を許し、2つの列を CHECK 制約で揃える](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)
 - [R2 のキーと画像の URL に、PDF を取り込むたびに作るバージョンの文字列を入れる](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
-- [位置のない「！」のスライド番号はサーバーが発表者のいまのスライドで決め、位置のある「！」は出した中で最大のスライド番号で確かめる](adr/139-put-current-slide-into-positionless-exclamations.md)
+- [位置のない「！」のスライド番号はサーバーが発表者のいまのスライドで決め、位置のある「！」は出した中で最大のスライド番号で確かめる](adr/137-put-current-slide-into-positionless-exclamations.md)
 - [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
 - [準備に戻す操作と発表に戻す操作を足し、状態を変える操作は受け付ける状態でないとき409と `invalid_state` で断る](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)
 - [スライドの画像は1枚ずつフォームで受け取り、置くバージョンの全ページがそろってから発表に使う](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)
 - [PDF の入れ直しでは、新しいバージョンに PDF と画像を置き、全ページがそろったときに1文の UPDATE で切り替える](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)
-- [聴取者はサーバーが cookie で発行する乱数で見分け、コメントへのリアクションは D1 に1人1行で保存して、変わったときに件数を配る](adr/140-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)
+- [聴取者はサーバーが cookie で発行する乱数で見分け、コメントへのリアクションは D1 に1人1行で保存して、変わったときに件数を配る](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)
 - [「！」が届いた発表では PDF の入れ直しを断り、入れ直しを終えたら現在のスライドと出した範囲を新しい枚数に収める](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)
 - [動いている経過時間を始める操作は409で断り、`timer_changed` は発表者用 URL の接続にだけ配る](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)

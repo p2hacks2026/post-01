@@ -16,6 +16,13 @@ import nextImageUrl from "./stories/next-slide.webp";
 const script =
   '例えば、小さくなる日本で日本の高齢者率は上がり続け、人口に占める割合は3割近くなっていますほかにも昨年の死亡者数のうち8割が高齢者だったり、65歳以上の約五人に一人が認知症になるという推計が出るなど、\n大切な人と突然話せなくなる"もしも"は、誰にでも訪れうる問題になっています';
 
+const longScript = [
+  "まず最初に、このプロジェクトを始めたきっかけからお話しします。発表の場で聴衆の反応が分からないまま話し続けると、どの説明が伝わっていて、どこで疑問が生まれているのかがつかみにくくなります。",
+  "そこで私たちは、聴衆がスライドの気になった箇所にその場で「！」と短いコメントを送れる仕組みを作りました。発表者は手元の画面で新着の反応と注目の言葉を追いながら、話す速さや補足の量をその場で調整できます。",
+  "次のスライドでは、実際の画面の流れを順にお見せします。準備画面で PDF を取り込んでスライドごとの台本を書くと、発表中には現在のスライド、次のスライド、台本、経過時間、そして聴衆の反応が一つの画面に並びます。",
+  "発表が終わったあとも、どのスライドのどの位置にどんな反応が集まったかを一覧で振り返ることができます。最後に、今後の改善として考えているポイントとデモのまとめをお話しします。",
+].join("\n\n");
+
 const slides = Array.from({ length: 16 }, (_, index) => ({
   imageUrl: index % 2 === 1 ? currentImageUrl : nextImageUrl,
   script: index === 3 ? script : `スライド ${index + 1} の台本です。`,
@@ -150,9 +157,11 @@ const meta = {
     slides,
     currentSlide: 4,
     exclamations: recent,
+    exclamationsLoading: false,
     elapsedTime: "0:12",
     joinUrl: "https://example.com/join/123456",
     wordCloud: <WordCloud words={cloudWords} variant="presenterTool" />,
+    ending: false,
     onSwitchSlide: fn(),
     onOpenDisplay: fn(),
     onCopyJoinLinkFailed: fn(),
@@ -216,6 +225,164 @@ export const NoExclamations: Story = {
   },
 };
 
+export const LoadingExclamations: Story = {
+  args: {
+    exclamations: [],
+    exclamationsLoading: true,
+    elapsedTime: undefined,
+    wordCloud: (
+      <WordCloud words={[]} variant="presenterTool" emptyText="コメントはまだありません" loading />
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText("「！」はまだありません")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("コメントはまだありません")).not.toBeInTheDocument();
+    const recentRegion = canvas.getByRole("region", { name: "みんなの新着！" });
+    const cloudRegion = canvas.getByRole("region", { name: "みんなの注目！" });
+    await expect(recentRegion).toHaveAttribute("aria-busy", "true");
+    await expect(cloudRegion).toHaveAttribute("aria-busy", "true");
+    await expect(within(recentRegion).getByRole("status")).toBeVisible();
+    await expect(within(cloudRegion).getByRole("status")).toBeVisible();
+  },
+};
+
+export const Ending: Story = {
+  args: { ending: true },
+  play: async ({ canvas, canvasElement }) => {
+    const end = canvas.getByRole("button", { name: "終了中" });
+    await expect(end).toBeDisabled();
+    await expect(end).toHaveAttribute("aria-busy", "true");
+    await expect(getComputedStyle(end).opacity).toBe("0.7");
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole("alertdialog"),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const EndingSmallestTargetSize: Story = {
+  globals: { viewport: { value: "smallestTarget" } },
+  args: { elapsedTime: null, ending: true },
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvasElement.ownerDocument.documentElement;
+    await expect([page.clientWidth, page.clientHeight]).toEqual([1280, 640]);
+    await expect([page.scrollWidth, page.scrollHeight]).toEqual([1280, 640]);
+    await loadFont();
+    const start = canvas.getByRole("button", { name: "発表計測スタート" });
+    await expect(lineCount(start)).toBe(1);
+    await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth);
+    const end = canvas.getByRole("button", { name: "終了中" });
+    await expect(end).toBeDisabled();
+    await expect(getComputedStyle(end).opacity).toBe("0.7");
+  },
+};
+
+export const ExtractingWords: Story = {
+  args: {
+    wordCloud: (
+      <WordCloud
+        words={cloudWords}
+        variant="presenterTool"
+        emptyText="コメントはまだありません"
+        extracting
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    const cloud = within(canvas.getByRole("region", { name: "みんなの注目！" }));
+    await expect(cloud.getByRole("status")).toHaveTextContent("ことばを抽出中…");
+    await waitFor(() => expect(cloud.getByText("おじかわいい")).toBeVisible(), { timeout: 3000 });
+  },
+};
+
+export const EmptyExtractingWords: Story = {
+  args: {
+    exclamations: recent.slice(0, 1),
+    wordCloud: (
+      <WordCloud
+        words={[]}
+        variant="presenterTool"
+        emptyText="コメントはまだありません"
+        extracting
+      />
+    ),
+  },
+  play: async ({ canvas }) => {
+    const cloud = within(canvas.getByRole("region", { name: "みんなの注目！" }));
+    await expect(cloud.getByRole("status")).toHaveTextContent("ことばを抽出中…");
+    await expect(cloud.queryByText("コメントはまだありません")).not.toBeInTheDocument();
+  },
+};
+
+export const EmptyScript: Story = {
+  args: {
+    currentSlide: 1,
+    slides: [
+      { imageUrl: currentImageUrl, script: "" },
+      { imageUrl: nextImageUrl, script: " \u3000\n\t " },
+      { imageUrl: currentImageUrl, script: "スライド 3 の台本です。" },
+    ],
+  },
+  play: async ({ canvas, userEvent }) => {
+    const scriptSection = within(canvas.getByRole("region", { name: "現在のスライドの台本" }));
+    await expect(scriptSection.getByText("台本はありません")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
+    await expect(scriptSection.getByText("台本はありません")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
+    await expect(scriptSection.getByText("スライド 3 の台本です。")).toBeVisible();
+    await expect(scriptSection.queryByText("台本はありません")).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
+    await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
+    await expect(scriptSection.getByText("台本はありません")).toBeVisible();
+  },
+};
+
+export const LongScript: Story = {
+  args: {
+    currentSlide: 1,
+    slides: [
+      { imageUrl: currentImageUrl, script: longScript },
+      { imageUrl: nextImageUrl, script: "次のスライドの台本です。" },
+    ],
+  },
+  play: async ({ canvas, userEvent }) => {
+    const scriptSection = within(canvas.getByRole("region", { name: "現在のスライドの台本" }));
+    const decrease = scriptSection.getByRole("button", { name: "文字を小さくする" });
+    const increase = scriptSection.getByRole("button", { name: "文字を大きくする" });
+    const textElement = scriptSection.getByText(/まず最初に/);
+
+    await expect(decrease).toBeEnabled();
+    await expect(increase).toBeEnabled();
+    await expect(scriptSection.getByText("22")).toBeVisible();
+    await expect(getComputedStyle(textElement).fontWeight).toBe("700");
+    await expect(getComputedStyle(textElement).fontSize).toBe("22px");
+    await expect(textElement.scrollHeight).toBeGreaterThan(textElement.clientHeight);
+
+    for (let i = 0; i < 5; i++) await userEvent.click(increase);
+    await expect(scriptSection.getByText("32")).toBeVisible();
+    await expect(getComputedStyle(textElement).fontSize).toBe("32px");
+    await expect(increase).toBeDisabled();
+    await expect(decrease).toBeEnabled();
+
+    for (let i = 0; i < 8; i++) await userEvent.click(decrease);
+    await expect(scriptSection.getByText("16")).toBeVisible();
+    await expect(getComputedStyle(textElement).fontSize).toBe("16px");
+    await expect(decrease).toBeDisabled();
+    await expect(increase).toBeEnabled();
+
+    await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
+    await expect(scriptSection.getByText("16")).toBeVisible();
+    await expect(decrease).toBeDisabled();
+    await expect(
+      getComputedStyle(scriptSection.getByText("次のスライドの台本です。")).fontSize,
+    ).toBe("16px");
+
+    await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
+    for (let i = 0; i < 3; i++) await userEvent.click(increase);
+    increase.blur();
+    await expect(scriptSection.getByText("22")).toBeVisible();
+  },
+};
+
 export const ManyExclamations: Story = {
   args: {
     exclamations: Array.from({ length: 24 }, (_, i) => ({
@@ -229,10 +396,115 @@ export const ManyExclamations: Story = {
   },
 };
 
+export const RecentSlideNumbers: Story = {
+  args: {
+    exclamations: [
+      {
+        id: "r1",
+        slideNumber: 12,
+        kind: "wa",
+        username: "gjpqy 太郎",
+        presentationTime: "100:00",
+        text: "Typography の happy query が2行になっても縦に切れないか確かめる",
+      },
+      {
+        id: "r2",
+        slideNumber: 1,
+        kind: "naruhodo",
+        username: "Jiggly Puppy Query 太郎 gjpqy の長いユーザーネーム",
+        presentationTime: "開始前",
+        text: "長い名前のあとでも時刻と1枚目が折り返して崩れない",
+      },
+      {
+        id: "r3",
+        slideNumber: 12,
+        kind: "naichau",
+        username: null,
+        presentationTime: "0:45",
+        text: "匿名の行でも12枚目とプレゼン時間が紛れない",
+      },
+      {
+        id: "r4",
+        slideNumber: 4,
+        kind: "omoshiroi",
+        username: "おもしろ太郎",
+        presentationTime: "0:12",
+        text: "オモシロイ！の行の見え方",
+      },
+      {
+        id: "r5",
+        slideNumber: 9,
+        kind: "kininaru",
+        username: "キニナル花子",
+        presentationTime: "0:08",
+        text: "キニナル！の行の見え方",
+      },
+      {
+        id: "r6",
+        slideNumber: 2,
+        kind: "atsui",
+        username: "アツイ次郎",
+        presentationTime: "0:03",
+        text: "アツイ！の行の見え方",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await document.fonts.ready;
+    const recentCard = within(canvas.getByRole("region", { name: "みんなの新着！" }));
+    const badges = [
+      ...recentCard.getAllByText("12枚目"),
+      recentCard.getByText("1枚目"),
+      recentCard.getByText("4枚目"),
+      recentCard.getByText("9枚目"),
+      recentCard.getByText("2枚目"),
+    ];
+    for (const badge of badges) {
+      await expect(badge).toBeVisible();
+      await expect(lineCount(badge)).toBe(1);
+    }
+    const items = recentCard.getAllByRole("listitem");
+    for (const item of items) {
+      const spans = item.querySelectorAll("span");
+      const timeRect = spans[1]!.getBoundingClientRect();
+      const badgeRect = spans[2]!.getBoundingClientRect();
+      const sameLine = badgeRect.top < timeRect.bottom && timeRect.top < badgeRect.bottom;
+      if (sameLine) {
+        await expect(badgeRect.left).toBeGreaterThan(timeRect.right);
+      } else {
+        await expect(badgeRect.top).toBeGreaterThan(timeRect.bottom);
+      }
+      for (const el of item.querySelectorAll("div, span, p")) {
+        await expect(getComputedStyle(el).overflowY).not.toBe("hidden");
+      }
+    }
+  },
+};
+
 export const MenuOpen: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "発表メニュー" });
+    await userEvent.click(trigger);
+    const body = within(canvasElement.ownerDocument.body);
+    const menu = await body.findByRole("menu");
+    await waitFor(() => expect(menu).toBeVisible());
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(body.getByRole("menuitem", { name: "発表画面を開く" })).toBeVisible();
+    await expect(body.getByRole("menuitem", { name: "経過時間をリセット" })).toBeVisible();
+  },
+};
+
+export const ResetTimerConfirmation: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "発表メニュー" }));
-    await expect(await within(canvasElement.ownerDocument.body).findByRole("menu")).toBeVisible();
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole("menuitem", { name: "経過時間をリセット" }));
+    const dialog = await body.findByRole("alertdialog", {
+      name: "経過時間をリセットしますか？",
+    });
+    await expect(dialog).toHaveAccessibleDescription(
+      "経過時間が 0:00 に戻ります\nこれまでの「！」の時間は「開始前」になります",
+    );
   },
 };
 
@@ -371,13 +643,28 @@ export const SlideNavigation: Story = {
     const menu = canvas.getByRole("button", { name: "発表メニュー" });
     moveFocus(menu, "tab");
     await userEvent.keyboard("{Enter}");
-    await expect(await body.findByRole("menu")).toBeVisible();
+    const menuPopup = await body.findByRole("menu");
+    await waitFor(() => expect(menuPopup).toBeVisible());
     await userEvent.keyboard("{ArrowDown}{ArrowRight}{End}{Escape}");
-    await expect(body.queryByRole("menu")).not.toBeInTheDocument();
+    await waitFor(() => expect(body.queryByRole("menu")).not.toBeInTheDocument());
     await shows(3);
     await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
     await userEvent.click(menu);
-    await userEvent.click(await body.findByRole("menuitem", { name: "発表をやり直す" }));
+    await userEvent.click(await body.findByRole("menuitem", { name: "経過時間をリセット" }));
+    await expect(
+      await body.findByRole("alertdialog", { name: "経過時間をリセットしますか？" }),
+    ).toBeVisible();
+    await userEvent.keyboard("{ArrowRight}{End}");
+    await shows(3);
+    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
+    (await body.findByRole("button", { name: "キャンセル" })).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(body.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await expect(args.onResetTimer).not.toHaveBeenCalled();
+    await expect(canvas.getByRole("timer")).toHaveTextContent("0:00");
+    await userEvent.click(menu);
+    await userEvent.click(await body.findByRole("menuitem", { name: "経過時間をリセット" }));
+    await userEvent.click(await body.findByRole("button", { name: "リセットする" }));
     await expect(args.onResetTimer).toHaveBeenCalledOnce();
     await expect(await canvas.findByRole("button", { name: "発表計測スタート" })).toBeVisible();
 
@@ -452,10 +739,10 @@ export const SmallestTargetSize: Story = {
     elapsedTime: null,
     exclamations: Array.from({ length: 6 }, (_, i) => ({
       id: String(i),
-      slideNumber: 4,
+      slideNumber: i % 2 === 0 ? 12 : 1,
       kind: "wa" as const,
-      username: "聴取者",
-      presentationTime: "0:12",
+      username: i === 0 ? "gjpqy 太郎" : "聴取者",
+      presentationTime: i === 1 ? "開始前" : "0:12",
       text: `2行になる長さのコメントでも、新しい2件が見える ${i}`,
     })),
     wordCloud: tightCloud,
@@ -477,6 +764,12 @@ export const SmallestTargetSize: Story = {
       .filter((item) => item.getBoundingClientRect().bottom <= bottom);
     await expect(visible.length).toBeGreaterThanOrEqual(2);
     await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    for (const badge of [
+      recentCard.getAllByText("12枚目")[0]!,
+      recentCard.getAllByText("1枚目")[0]!,
+    ]) {
+      await expect(lineCount(badge)).toBe(1);
+    }
     await expectAllTightWords(canvasElement);
   },
 };

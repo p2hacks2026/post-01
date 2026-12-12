@@ -217,6 +217,32 @@ export const ScriptSaveFailed: Story = {
   args: { ...preparedArgs, scriptSaveFailed: true },
 };
 
+export const Starting: Story = {
+  args: { ...preparedArgs, starting: true },
+  play: async ({ canvas, canvasElement }) => {
+    const start = canvas.getByRole("button", { name: "開始中" });
+    await expect(start).toBeDisabled();
+    await expect(start).toHaveAttribute("aria-busy", "true");
+    await expect(getComputedStyle(start).opacity).toBe("0.7");
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole("alertdialog"),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const Resuming: Story = {
+  args: { ...preparedArgs, started: true, hasExclamations: true, starting: true },
+  play: async ({ canvas, canvasElement }) => {
+    const start = canvas.getByRole("button", { name: "開始中" });
+    await expect(start).toBeDisabled();
+    await expect(start).toHaveAttribute("aria-busy", "true");
+    await expect(getComputedStyle(start).opacity).toBe("0.7");
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole("alertdialog"),
+    ).not.toBeInTheDocument();
+  },
+};
+
 export const ReplacingStart: Story = {
   args: {
     ...preparedArgs,

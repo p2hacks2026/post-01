@@ -106,7 +106,15 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = { args: { words: [] } };
+export const Empty: Story = { args: { words: [], emptyText: "コメントはまだありません" } };
+
+export const Loading: Story = {
+  args: { words: [], emptyText: "コメントはまだありません", loading: true },
+};
+
+export const EmptyExtracting: Story = {
+  args: { words: [], emptyText: "コメントはまだありません", extracting: true },
+};
 
 export const Few: Story = {
   args: {
@@ -122,6 +130,8 @@ export const Few: Story = {
   },
 };
 
+export const Extracting: Story = { args: { ...Few.args, extracting: true } };
+
 // 発表の始めのように、どの言葉も1件のとき
 export const AllSameCount: Story = {
   args: {
@@ -130,6 +140,8 @@ export const AllSameCount: Story = {
 };
 
 export const Many: Story = { args: { words: countSample(sampleExclamations(SAMPLE_TEXTS)) } };
+
+export const ManyExtracting: Story = { args: { ...Many.args, extracting: true } };
 
 export const ReviewFew: Story = { args: { ...Few.args, variant: "review" } };
 

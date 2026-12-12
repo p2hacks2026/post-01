@@ -713,8 +713,27 @@ test("参加リンクの文字列で完了を送ったとき404で presentation_
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
 });
 
-function putPdf(token: string, { bytes = 1, type = "application/pdf", pageCount = "2" } = {}) {
+function putPdf(
+  token: string,
+  {
+    bytes = 1,
+    contentLength,
+    type = "application/pdf",
+    pageCount = "2",
+  }: { bytes?: number; contentLength?: number; type?: string; pageCount?: string } = {},
+) {
   const query = new URLSearchParams({ filename: "other.pdf", pageCount });
+  if (contentLength !== undefined) {
+    return app.request(
+      `/api/presenter/${token}/pdf?${query.toString()}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": type, "Content-Length": String(contentLength) },
+        body: new Uint8Array(bytes),
+      },
+      env,
+    );
+  }
   return exports.default.fetch(url(token, `/pdf?${query.toString()}`), {
     method: "PUT",
     headers: { "Content-Type": type },
@@ -833,7 +852,7 @@ test("ページ数を減らして入れ直したとき、同じ番号の台本�
 
 test.each([
   { input: { type: "text/plain" }, status: 415, error: "unsupported_file_type" },
-  { input: { bytes: PDF_MAX_BYTES + 1 }, status: 413, error: "file_too_large" },
+  { input: { contentLength: PDF_MAX_BYTES + 1 }, status: 413, error: "file_too_large" },
 ])(
   "$error になるファイルで入れ直したとき $status を返し、スライドも台本も変えずに何も保存しない",
   async ({ input, status, error }) => {
