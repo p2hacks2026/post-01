@@ -62,8 +62,8 @@ export class Presentation extends DurableObject<Env> {
     if (!isConnectionKind(kind)) throw new Error("invalid connection kind");
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [kind]);
-    const { state, currentSlide } = this.getProgress();
-    send(server, { type: "snapshot", state, currentSlide });
+    const { state, currentSlide, startedAt } = this.getProgress();
+    send(server, { type: "snapshot", state, currentSlide, startedAt });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -200,8 +200,8 @@ export class Presentation extends DurableObject<Env> {
 
   private changeState(next: Progress): ChangeResult<never> {
     this.saveProgress(next);
-    const { state, currentSlide } = next;
-    this.broadcast({ type: "state_changed", state, currentSlide });
+    const { state, currentSlide, startedAt } = next;
+    this.broadcast({ type: "state_changed", state, currentSlide, startedAt });
     return { ok: true, progress: { state, currentSlide } };
   }
 

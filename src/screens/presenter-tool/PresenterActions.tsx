@@ -1,12 +1,14 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Menu } from "@base-ui/react/menu";
 import {
+  IconArrowBackUp,
   IconLoader2,
   IconMenu2,
   IconPower,
   IconPresentation,
   IconRotateClockwise,
 } from "@tabler/icons-react";
+import { useState } from "react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { presenterButtonClass } from "./presenter-button";
@@ -14,14 +16,17 @@ import { presenterButtonClass } from "./presenter-button";
 const menuItemClass =
   presenterButtonClass + " data-highlighted:outline data-highlighted:outline-dark-text";
 
+export type PresenterOverlay = "menu" | "end-confirm" | "prepare-confirm";
+
 type PresenterActionsProps = {
   joinUrl: string;
   ending: boolean;
   onOpenDisplay: () => void;
   onCopyJoinLinkFailed: () => void;
   onResetTimer: () => void;
+  onPrepare: () => void;
   onEnd: () => void;
-  onOverlayChange: (open: boolean) => void;
+  onOverlayChange: (overlay: PresenterOverlay, open: boolean) => void;
 };
 
 export function PresenterActions({
@@ -30,9 +35,17 @@ export function PresenterActions({
   onOpenDisplay,
   onCopyJoinLinkFailed,
   onResetTimer,
+  onPrepare,
   onEnd,
   onOverlayChange,
 }: PresenterActionsProps) {
+  // メニューの項目から開く確認は、メニューが閉じても残るようにメニューの外に置く
+  const [prepareOpen, setPrepareOpen] = useState(false);
+  const changePrepareOpen = (open: boolean) => {
+    setPrepareOpen(open);
+    onOverlayChange("prepare-confirm", open);
+  };
+
   return (
     <div className="flex shrink-0 flex-col gap-2">
       <CopyJoinLinkButton
@@ -41,7 +54,7 @@ export function PresenterActions({
         onCopyFailed={onCopyJoinLinkFailed}
       />
       <div className="flex gap-2">
-        <AlertDialog.Root onOpenChange={onOverlayChange}>
+        <AlertDialog.Root onOpenChange={(open) => onOverlayChange("end-confirm", open)}>
           <AlertDialog.Trigger
             disabled={ending}
             aria-busy={ending || undefined}
@@ -56,12 +69,11 @@ export function PresenterActions({
           </AlertDialog.Trigger>
           <ConfirmDialogPopup
             title="発表を終了しますか？"
-            description="終了すると、発表を再開できません"
             confirmLabel="発表を終了"
             onConfirm={onEnd}
           />
         </AlertDialog.Root>
-        <Menu.Root onOpenChange={onOverlayChange}>
+        <Menu.Root onOpenChange={(open) => onOverlayChange("menu", open)}>
           <Menu.Trigger aria-label="発表メニュー" className={presenterButtonClass}>
             <IconMenu2 aria-hidden="true" className="size-5.5" />
           </Menu.Trigger>
@@ -79,10 +91,22 @@ export function PresenterActions({
                   <IconRotateClockwise aria-hidden="true" className="size-5.5" />
                   発表をやり直す
                 </Menu.Item>
+                <Menu.Separator className="mx-1 h-px bg-dark-border" />
+                <Menu.Item className={menuItemClass} onClick={() => changePrepareOpen(true)}>
+                  <IconArrowBackUp aria-hidden="true" className="size-5.5" />
+                  準備に戻る
+                </Menu.Item>
               </Menu.Popup>
             </Menu.Positioner>
           </Menu.Portal>
         </Menu.Root>
+        <AlertDialog.Root open={prepareOpen} onOpenChange={changePrepareOpen}>
+          <ConfirmDialogPopup
+            title="準備に戻りますか？"
+            confirmLabel="準備に戻る"
+            onConfirm={onPrepare}
+          />
+        </AlertDialog.Root>
       </div>
     </div>
   );

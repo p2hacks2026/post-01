@@ -143,6 +143,8 @@ const preparedArgs = {
   slides: mockSlides(9),
   joinUrl: "https://example.com/join/abc123",
   scriptSaveFailed: false,
+  started: false,
+  hasExclamations: false,
   onScriptChange: fn(),
   onOpenDisplay: fn(),
   onCopyJoinLinkFailed: fn(),
@@ -196,8 +198,6 @@ export const Starting: Story = {
   },
 };
 
-export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
-
 export const Replacing: Story = { args: { ...preparedArgs, replacing: true } };
 
 export const ReloadFailedAfterReplace: Story = { args: { ...preparedArgs, reloadFailed: true } };
@@ -237,7 +237,22 @@ export const StartConfirmation: Story = {
     const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
       name: "発表を開始しますか？",
     });
-    await expect(dialog).toHaveAccessibleDescription("開始すると、準備中には戻せません");
+    await expect(dialog).toHaveAccessibleDescription("発表画面を別のウィンドウで開きます");
+  },
+};
+
+// 発表中から準備に戻り、「！」が届いている発表
+export const ReturnedToPreparing: Story = {
+  args: { ...preparedArgs, started: true, hasExclamations: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(canvas.queryByRole("button", { name: "発表を開始" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "PDFを差し替える" })).toBeDisabled();
+    await expect(canvas.getByText(/「！」が届いた発表では/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "発表に戻る" }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "発表に戻りますか？",
+    });
+    await expect(dialog).toHaveAccessibleDescription("最後に出していたスライドから続けます");
   },
 };
 

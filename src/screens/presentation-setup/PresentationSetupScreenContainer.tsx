@@ -27,10 +27,8 @@ type PreparedProps = {
   view: "prepared";
   presenterToken: string;
   onDisplayOpen: (opened: boolean) => void;
-  presentation: Pick<
-    PresenterPresentation,
-    "joinCode" | "presentationName" | "presenterName" | "slides"
-  >;
+  // 切り替える部分が、準備中になってから引いた発表
+  presentation: PresenterPresentation;
 };
 
 async function saveNames(presenterToken: string, names: PresentationNames) {
@@ -167,6 +165,7 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
 }
 
 function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: PreparedProps) {
+  const started = presentation.startedAt !== null;
   const openDisplay = () => onDisplayOpen(openDisplayWindow(presentation.joinCode));
   const [slides, setSlides] = useState(presentation.slides);
   const replacement = useRenderedSlides();
@@ -184,7 +183,6 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   const [scriptSaveFailed, setScriptSaveFailed] = useState(false);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
-  const [startFailed, setStartFailed] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
   const notice = useNotice();
@@ -214,19 +212,25 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     startingRef.current = true;
     openDisplay();
     setStarting(true);
-    setStartFailed(false);
     try {
       if (!(await autosave.flush())) return;
-      const response = await client.api.presenter[":presenterToken"].start.$post({
+      const operation = started ? "resume" : "start";
+      const response = await client.api.presenter[":presenterToken"][operation].$post({
         param: { presenterToken },
       });
-      if (response.status !== 200) setStartFailed(true);
+      if (response.status !== 200) showStartFailure();
     } catch {
-      setStartFailed(true);
+      showStartFailure();
     } finally {
       startingRef.current = false;
       setStarting(false);
     }
+  }
+
+  function showStartFailure() {
+    notice.show(
+      started ? "発表に戻れませんでした" : "発表を開始できませんでした。もう一度お試しください",
+    );
   }
 
   async function replacePdf(file: File) {
@@ -302,8 +306,9 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
       onOpenDisplay={openDisplay}
       onCopyJoinLinkFailed={() => notice.show("参加リンクをコピーできませんでした")}
       scriptSaveFailed={scriptSaveFailed}
+      started={started}
+      hasExclamations={presentation.hasExclamations}
       starting={starting}
-      startFailed={startFailed}
       replacing={replacing}
       reloadFailed={reloadFailed}
       onScriptChange={(index, script) => {

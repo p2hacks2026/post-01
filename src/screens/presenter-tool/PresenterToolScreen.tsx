@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { SlideSwitcher } from "../../components/SlideSwitcher";
 import type { SlideStep } from "../../features/display-window/slide-keys";
 import { useSlideKeys } from "../../features/display-window/useSlideKeys";
-import { PresenterActions } from "./PresenterActions";
+import { PresenterActions, type PresenterOverlay } from "./PresenterActions";
 import { PresenterTimer, type PresenterTimerProps } from "../../components/PresenterTimer";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
@@ -22,6 +22,7 @@ export type PresenterToolScreenProps = {
   onCopyJoinLinkFailed: () => void;
   onStartTimer: () => void;
   onResetTimer: () => void;
+  onPrepare: () => void;
   onEnd: () => void;
 };
 
@@ -39,14 +40,16 @@ export function PresenterToolScreen({
   onCopyJoinLinkFailed,
   onStartTimer,
   onResetTimer,
+  onPrepare,
   onEnd,
 }: PresenterToolScreenProps) {
   const current = slides[currentSlide - 1];
   const next = slides[currentSlide];
-  const [overlayOpen, setOverlayOpen] = useState(false);
+  // メニューと確認は続けて開閉が届くので、どれが開いているかを名前ごとに持つ
+  const [openOverlays, setOpenOverlays] = useState<ReadonlySet<PresenterOverlay>>(new Set());
 
   // メニュー・確認中はキーを止めず、背後のスライドも動かさない
-  useSlideKeys({ keys: "presenterTool", onSwitchSlide, paused: overlayOpen });
+  useSlideKeys({ keys: "presenterTool", onSwitchSlide, paused: openOverlays.size > 0 });
 
   return (
     <main
@@ -111,8 +114,16 @@ export function PresenterToolScreen({
             onOpenDisplay={onOpenDisplay}
             onCopyJoinLinkFailed={onCopyJoinLinkFailed}
             onResetTimer={onResetTimer}
+            onPrepare={onPrepare}
             onEnd={onEnd}
-            onOverlayChange={setOverlayOpen}
+            onOverlayChange={(overlay, open) =>
+              setOpenOverlays((current) => {
+                const next = new Set(current);
+                if (open) next.add(overlay);
+                else next.delete(overlay);
+                return next;
+              })
+            }
           />
         </div>
       </div>
