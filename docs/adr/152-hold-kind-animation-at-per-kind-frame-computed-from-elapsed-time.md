@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[150-sway-held-kind-animation-per-kind-with-body-split-from-dot.md](150-sway-held-kind-animation-per-kind-with-body-split-from-dot.md) を参照）
+置き換え済み（[153-sway-held-kind-animation-per-kind-with-body-split-from-dot.md](153-sway-held-kind-animation-per-kind-with-body-split-from-dot.md) を参照）
 
 ## 背景
 
