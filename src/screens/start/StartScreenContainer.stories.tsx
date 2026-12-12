@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import commentScreenMeta from "../comment/CommentScreen.stories";
-import { CommentScreen } from "../comment/CommentScreen";
 import { StartScreenContainer } from "./StartScreenContainer";
 
 // Controls で state を変えて出し分けを確かめる（参加の記録は localStorage に残る）
+const CommentScreen = commentScreenMeta.component;
+
 const meta = {
   component: StartScreenContainer,
   parameters: { layout: "fullscreen" },

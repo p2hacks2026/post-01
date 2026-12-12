@@ -1,10 +1,10 @@
+import { createPositionedBubbleState } from "./positioned-bubble-state";
 import { cursorDraftPosition } from "./comment-state";
 import { CursorDraftPreview } from "./CursorDraftPreview";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
 import type { Exclamation } from "@shared/exclamation";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { createPositionedBubbleState } from "./positioned-bubble-state";
 import { CommentSlideReel } from "./CommentSlideReel";
 import { ReturnToLatestButton } from "./ReturnToLatestButton";
 
@@ -52,7 +52,6 @@ test("発表者が出したスライドをすべて縦に並べ、発表者の�
       presenterSlide={3}
       exclamations={exclamations}
       bubbles={bubblesWith(null)}
-      animations={[]}
       onViewingSlideChange={() => {}}
       onBackgroundPress={() => {}}
       footerGap={12}
@@ -81,7 +80,6 @@ test("前のスライドに戻っているとき、下の現在スライドに�
       presenterSlide={3}
       exclamations={exclamations}
       bubbles={bubblesWith(null)}
-      animations={[]}
       onViewingSlideChange={() => {}}
       onBackgroundPress={() => {}}
       footerGap={12}
@@ -119,24 +117,30 @@ const SAMPLE_EXCLAMATIONS: Exclamation[] = [
   },
 ];
 
-function bubblesWith(hoveredId: string | null): ExclamationBubbles {
-  const base = createPositionedBubbleState(1);
+function bubblesWith(
+  hoveredId: string | null,
+  autoShown: ReadonlyMap<string, number> = new Map(),
+): ExclamationBubbles {
   return {
-    state: { ...base, hoveredDotId: hoveredId },
-    hoveredId,
-    isBubbleVisible: (id) => id === hoveredId,
-    isAutoShown: () => false,
-    isDotHighlighted: () => false,
-    isCommentHighlighted: (id) => id === hoveredId,
+    state: {
+      ...createPositionedBubbleState(1),
+      autoShown,
+      dotHover:
+        hoveredId === null
+          ? null
+          : { id: hoveredId, phase: hoveredId === "reaction-dot" ? "textless" : "shown" },
+    },
     setDotHovered: () => {},
     setCommentHovered: () => {},
+    animations: [],
     notifyArrived: () => {},
+    pin: () => {},
   };
 }
 
 function renderStage(hoveredId: string | null, cursorPosition: { x: number; y: number } | null) {
   const bubbles = bubblesWith(hoveredId);
-  const previewPosition = cursorDraftPosition(cursorPosition, bubbles.hoveredId);
+  const previewPosition = cursorDraftPosition(cursorPosition, bubbles.state.dotHover?.id ?? null);
   return renderToStaticMarkup(
     <CommentSlideReel
       viewingSlide={1}
@@ -145,7 +149,6 @@ function renderStage(hoveredId: string | null, cursorPosition: { x: number; y: n
       onViewingSlideChange={() => {}}
       exclamations={SAMPLE_EXCLAMATIONS}
       bubbles={bubbles}
-      animations={[]}
       onBackgroundPress={() => {}}
       footer={<div />}
       footerGap={12}
@@ -180,29 +183,20 @@ test("文章なしリアクションの点にホバー中もカーソル追従�
   expect(html).not.toContain("入力中のコメント");
 });
 
-function renderHoveredComment(bubbleHiddenAt: { x: number; y: number } | null) {
-  return renderToStaticMarkup(
+test("新着の点をホバーしても同じ文章を1つだけ出す", () => {
+  const html = renderToStaticMarkup(
     <CommentSlideReel
       viewingSlide={1}
       presenterSlide={1}
       slides={slides}
       onViewingSlideChange={() => {}}
       exclamations={SAMPLE_EXCLAMATIONS}
-      bubbles={bubblesWith("comment-dot")}
-      animations={[]}
-      bubbleHiddenAt={bubbleHiddenAt}
+      bubbles={bubblesWith("comment-dot", new Map([["comment-dot", 3000]]))}
       onBackgroundPress={() => {}}
       footer={<div />}
       footerGap={12}
       footerHeight={82}
     />,
   );
-}
-
-test("置いた直後の文章を出している位置の点には、文章を出さない", () => {
-  expect(renderHoveredComment({ x: 0.35, y: 0.45 })).not.toContain("この視点はなかった！");
-});
-
-test("置いた直後の文章と違う位置の点には、文章を出す", () => {
-  expect(renderHoveredComment({ x: 0.1, y: 0.5 })).toContain("この視点はなかった！");
+  expect(html.split("この視点はなかった！")).toHaveLength(2);
 });
