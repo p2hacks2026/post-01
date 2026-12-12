@@ -27,13 +27,14 @@ Cloudflare Workers の Free プランでは、受信リクエストの本文の�
 - 既存の定数（`50 * 1024 * 1024`、`5 * 1024 * 1024`）および画面表示の計算（`PDF_MAX_BYTES / 1024 / 1024`）はすべて 2 進単位（MiB）で揃えている
 - R2 の無料枠（保存 10GB）に対する見積もりは、[036](036-store-pdf-and-images-in-r2-and-serve-images-through-worker.md) と同じ前提（画像 100 ページで約 10MB）で 1 発表あたり上限約 110MB となり、約 90 件（50MB 上限時の約 170 件から約半数）が入る。PDF 入れ直し時に旧バージョンを消さない方針（[083](083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）のため、上限の引き上げにより容量消費のペースは増えるが、当面の運用では無料枠内に収まると判断した
 - ローカルのテスト（`worker/routes/presentations.test.ts`）では、`FixedLengthStream` で 100 MiB ちょうどの本文をストリーム送信して 201 が返ること、上限を 1 バイト超える `Content-Length` に 413 と `file_too_large` が返ることを確かめた
+- Workers Preview 環境（`pr-334-prex.fnova.workers.dev`）に `curl` で `POST /api/presentations?filename=test.pdf&pageCount=1`（`Content-Type: application/pdf`）を送り、104,857,600 バイト（100 MiB ちょうど）の `%PDF-1.4` 始まりデータで `HTTP/2 201` が返ること（所要約 9.5 秒、R2 へのストリーム保存を含めて Workers の 128MB メモリ上限・CPU 時間上限に引っかからないこと）、104,857,601 バイト（100 MiB + 1 バイト）で Cloudflare エッジから `HTTP/2 413` が返ることを実測で確かめた。クライアント（`src/screens/presentation-setup/import-pdf.ts`）は通常送信前の `validatePdfFile` で弾くほか、万一エッジから HTML の 413 が返っても JSON を読まずにステータスコード 413 のみで `"too-large"` として扱える
 - ブラウザ側（`src/features/pdf/loadPdf.ts`）は `file.arrayBuffer()` で PDF 全体をメモリに読んで PDF.js に渡すが、対象は PC のブラウザであるため 100MB でも扱えると判断した
 
 ## 検討したほかの案
 
 ### 10 進の 100MB（`100 * 1000 * 1000` バイト）にする
 
-Cloudflare のエッジ制限の表記「100MB」に対して約 4.8MB の余裕ができ、macOS Finder の 10 進表記とも一致する。一方で、既存の `SLIDE_IMAGE_MAX_BYTES`（`5 * 1024 * 1024`）と単位が混在し、Windows 等で 100 MiB として作られたファイルが弾かれる。Preview 環境で 100 MiB ちょうどが通る限り、既存の 2 進単位と揃えるほうが一貫するため採用しなかった。
+Cloudflare のエッジ制限の表記「100MB」に対して約 4.8MB の余裕ができ、macOS Finder の 10 進表記とも一致する。一方で、既存の `SLIDE_IMAGE_MAX_BYTES`（`5 * 1024 * 1024`）と単位が混在し、Windows 等で 100 MiB として作られたファイルが弾かれる。Preview 環境の実測で 100 MiB ちょうど（104,857,600 バイト）が 201 で通り、104,857,601 バイトが 413 になることを確かめられたため、既存の 2 進単位と揃えるほうが一貫すると判断して採用しなかった。
 
 ### Worker 経由の R2 マルチパートアップロード（チャンク分割送信）に切り替える
 
