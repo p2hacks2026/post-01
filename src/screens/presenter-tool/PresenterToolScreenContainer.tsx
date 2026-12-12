@@ -20,6 +20,12 @@ import { EndPresentation } from "./end-presentation";
 import { PresenterToolScreen } from "./PresenterToolScreen";
 import { addExclamations, recentExclamations } from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
+import {
+  addLoadedDeadlines,
+  addReceivedDeadlines,
+  type ExtractionDeadlines,
+  wordExtractionDeadline,
+} from "./word-extraction";
 
 type PresenterToolScreenContainerProps = {
   presenterToken: string;
@@ -60,6 +66,10 @@ export function PresenterToolScreenContainer({
   // 言葉は「！」より少し遅れて届く
   const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
   const [exclamationsLoaded, setExclamationsLoaded] = useState(false);
+  const [extractionDeadlines, setExtractionDeadlines] = useState<ExtractionDeadlines>(
+    () => new Map(),
+  );
+  const [extractionCheckedAt, setExtractionCheckedAt] = useState(Date.now);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -78,9 +88,12 @@ export function PresenterToolScreenContainer({
     const res = await presenter.exclamations.$get({ param });
     if (res.status !== 200) throw new Error(`GET exclamations failed: ${res.status}`);
     const list = await res.json();
+    const now = Date.now();
     setExclamations((current) => addExclamations(current, list.exclamations));
     setExclamationWords((current) => addExclamationWords(current, list.exclamationWords));
     setExclamationsLoaded(true);
+    setExtractionDeadlines((current) => addLoadedDeadlines(current, list.exclamations, now));
+    setExtractionCheckedAt(now);
   }
 
   const status = usePresentationConnection(
@@ -98,14 +111,21 @@ export function PresenterToolScreenContainer({
           case "current_slide_changed":
             if (message.currentSlide !== null) setCurrentSlide(message.currentSlide);
             break;
-          case "exclamation_added":
+          case "exclamation_added": {
+            const now = Date.now();
             setExclamations((current) => addExclamations(current, [message.exclamation]));
+            setExtractionDeadlines((current) =>
+              addReceivedDeadlines(current, [message.exclamation], now),
+            );
+            setExtractionCheckedAt(now);
             break;
+          }
           case "exclamation_words_added": {
             const { exclamationId, words } = message;
             setExclamationWords((current) =>
               addExclamationWords(current, [{ exclamationId, words }]),
             );
+            setExtractionCheckedAt(Date.now());
             break;
           }
           case "timer_changed":
@@ -134,6 +154,25 @@ export function PresenterToolScreenContainer({
     () => countWords(exclamations, exclamationWords),
     [exclamations, exclamationWords],
   );
+  const extractionDeadline = useMemo(
+    () =>
+      wordExtractionDeadline(
+        exclamations,
+        exclamationWords,
+        extractionDeadlines,
+        extractionCheckedAt,
+      ),
+    [exclamations, exclamationWords, extractionDeadlines, extractionCheckedAt],
+  );
+
+  useEffect(() => {
+    if (extractionDeadline === null) return;
+    const timeout = window.setTimeout(
+      () => setExtractionCheckedAt(Math.max(extractionDeadline, Date.now())),
+      Math.max(0, extractionDeadline - Date.now()),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [extractionDeadline]);
 
   // 画面は WebSocket のメッセージで変わるので、応答は失敗を出すことにだけ使う
   async function operate(failureMessage: string, send: () => Promise<{ status: number }>) {
@@ -187,6 +226,7 @@ export function PresenterToolScreenContainer({
             variant="presenterTool"
             emptyText="コメントはまだありません"
             loading={exclamationsLoading}
+            extracting={extractionDeadline !== null}
           />
         }
         joinUrl={joinUrl(presentation.joinCode)}

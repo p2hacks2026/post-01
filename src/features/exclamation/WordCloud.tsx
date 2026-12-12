@@ -1,4 +1,5 @@
 import "@fontsource/noto-sans-jp/700.css";
+import { IconLoader2 } from "@tabler/icons-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { type CloudLayoutStyle, loadCloudFont, type PlacedWord, placeWords } from "./cloud-layout";
 import { createThrottle, type Throttle } from "./throttle";
@@ -74,11 +75,13 @@ export function WordCloud({
   variant,
   emptyText,
   loading = false,
+  extracting = false,
 }: {
   words: readonly CloudWord[];
   variant: WordCloudVariant;
   emptyText?: string;
   loading?: boolean;
+  extracting?: boolean;
 }) {
   const { cardClassName, headingClassName } = VARIANT_STYLES[variant];
   const headingId = useId();
@@ -132,20 +135,22 @@ export function WordCloud({
     };
   }, [words, area, variant]);
 
+  const showSkeleton = loading && words.length === 0;
+
   return (
     <section
       aria-labelledby={headingId}
       aria-busy={loading || undefined}
-      className={`flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border border-dark-border bg-dark-surface font-noto font-bold text-dark-text antialiased ${cardClassName}`}
+      className={`relative flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border border-dark-border bg-dark-surface font-noto font-bold text-dark-text antialiased ${cardClassName}`}
     >
       <h2 id={headingId} className={headingClassName}>
         みんなの注目！
       </h2>
-      {!loading && emptyText !== undefined && words.length === 0 && (
+      {!loading && !extracting && emptyText !== undefined && words.length === 0 && (
         <p className="font-sans text-sm font-normal text-dark-text/60">{emptyText}</p>
       )}
       <div ref={areaRef} className="relative min-h-0 flex-1">
-        {loading && words.length === 0 && <WordCloudSkeleton />}
+        {showSkeleton && <WordCloudSkeleton />}
         {area && (
           <svg
             className="absolute inset-0 size-full"
@@ -181,6 +186,12 @@ export function WordCloud({
           </svg>
         )}
       </div>
+      {extracting && !showSkeleton && (
+        <output className="pointer-events-none absolute bottom-2 left-4 -mx-1.5 flex items-center gap-1.5 rounded bg-dark-surface/85 px-1.5 py-0.5 font-sans text-xs leading-[1.2] font-normal text-dark-text/60 transition-opacity duration-200 starting:opacity-0">
+          <IconLoader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin" />
+          ことばを抽出中…
+        </output>
+      )}
     </section>
   );
 }
