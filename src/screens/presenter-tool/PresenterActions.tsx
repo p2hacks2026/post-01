@@ -127,7 +127,7 @@ export function PresenterActions({
                   <IconRotateClockwise aria-hidden="true" className="size-5.5 shrink-0" />
                   経過時間をリセット
                 </Menu.Item>
-                <Menu.Separator className="mx-1 h-px bg-dark-border" />
+                <Menu.Separator className="mx-1 my-1.5 h-px bg-dark-menu-border" />
                 <Menu.Item className={menuItemClass} onClick={() => changePrepareConfirmOpen(true)}>
                   <IconArrowBackUp aria-hidden="true" className="size-5.5 shrink-0" />
                   準備に戻る
