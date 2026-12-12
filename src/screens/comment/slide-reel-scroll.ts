@@ -12,6 +12,45 @@ export function scrollTopForSlide(slideNumber: number, step: number): number {
   return (slideNumber - 1) * step;
 }
 
+// 実測したコンテナとスライドの座標から、そのスライドを上下中央に置くための scrollTop を返す
+export function targetScrollTopForCenter({
+  containerScrollTop,
+  containerTop,
+  containerHeight,
+  containerScrollHeight,
+  slideTop,
+  slideHeight,
+}: {
+  containerScrollTop: number;
+  containerTop: number;
+  containerHeight: number;
+  containerScrollHeight: number;
+  slideTop: number;
+  slideHeight: number;
+}): number {
+  const rawTop =
+    containerScrollTop + (slideTop - containerTop) + slideHeight / 2 - containerHeight / 2;
+  const maxScrollTop = Math.max(0, containerScrollHeight - containerHeight);
+  return Math.min(maxScrollTop, Math.max(0, rawTop));
+}
+
+// 各スライドの中心 Y 座標から、ビューポートの中央にいちばん近いスライド番号を返す
+export function closestSlideToCenter(
+  viewportCenterY: number,
+  slides: readonly { slideNumber: number; centerY: number }[],
+): number | null {
+  let closest: number | null = null;
+  let closestDistance = Number.POSITIVE_INFINITY;
+  for (const slide of slides) {
+    const distance = Math.abs(slide.centerY - viewportCenterY);
+    if (distance < closestDistance) {
+      closestDistance = distance;
+      closest = slide.slideNumber;
+    }
+  }
+  return closest;
+}
+
 // いまの scrollTop から、画面の上下中央にいちばん近いスライド番号（1 始まり）を返す
 export function closestSlideForScrollTop(
   scrollTop: number,

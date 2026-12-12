@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   closestSlideForScrollTop,
+  closestSlideToCenter,
   isEditableTarget,
   scrollTopForSlide,
   slideScrollKeyDelta,
+  targetScrollTopForCenter,
 } from "./slide-reel-scroll";
 
 describe("scrollTopForSlide", () => {
@@ -13,6 +15,72 @@ describe("scrollTopForSlide", () => {
     expect(scrollTopForSlide(4, 610)).toBe(1830);
     expect(scrollTopForSlide(0, 610)).toBe(0);
     expect(scrollTopForSlide(3, 0)).toBe(0);
+  });
+});
+
+describe("targetScrollTopForCenter", () => {
+  test("スライドの実測位置から上下中央に合わせる scrollTop を求め、最大スクロール範囲内に収める", () => {
+    // 1440x900 相当: コンテナ高さ 900、スライド高さ 562.5、上下パディング 168.75、間隔 48
+    expect(
+      targetScrollTopForCenter({
+        containerScrollTop: 0,
+        containerTop: 0,
+        containerHeight: 900,
+        containerScrollHeight: 1510.5,
+        slideTop: 168.75,
+        slideHeight: 562.5,
+      }),
+    ).toBe(0);
+
+    // 2 枚目（top = 168.75 + 562.5 + 48 = 779.25）を中央へ
+    expect(
+      targetScrollTopForCenter({
+        containerScrollTop: 0,
+        containerTop: 0,
+        containerHeight: 900,
+        containerScrollHeight: 1510.5,
+        slideTop: 779.25,
+        slideHeight: 562.5,
+      }),
+    ).toBe(610.5);
+
+    // すでにスクロール済み（scrollTop = 610.5）の状態から 1 枚目へ戻る
+    expect(
+      targetScrollTopForCenter({
+        containerScrollTop: 610.5,
+        containerTop: 0,
+        containerHeight: 900,
+        containerScrollHeight: 1510.5,
+        slideTop: 168.75 - 610.5,
+        slideHeight: 562.5,
+      }),
+    ).toBe(0);
+
+    // 最大スクロール量を超える計算結果も丸められる
+    expect(
+      targetScrollTopForCenter({
+        containerScrollTop: 0,
+        containerTop: 0,
+        containerHeight: 900,
+        containerScrollHeight: 1500,
+        slideTop: 800,
+        slideHeight: 562.5,
+      }),
+    ).toBe(600);
+  });
+});
+
+describe("closestSlideToCenter", () => {
+  test("ビューポート中央 Y 座標にいちばん近いスライド番号を返す", () => {
+    const slides = [
+      { slideNumber: 1, centerY: -160 },
+      { slideNumber: 2, centerY: 450 },
+      { slideNumber: 3, centerY: 1060 },
+    ];
+    expect(closestSlideToCenter(450, slides)).toBe(2);
+    expect(closestSlideToCenter(140, slides)).toBe(1);
+    expect(closestSlideToCenter(760, slides)).toBe(3);
+    expect(closestSlideToCenter(450, [])).toBeNull();
   });
 });
 

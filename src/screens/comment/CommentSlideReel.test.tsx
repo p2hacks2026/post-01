@@ -115,6 +115,7 @@ test("縦スクロール領域に snap-y snap-proximity と固定の上下マス
 
   expect(html).toContain("snap-y snap-proximity");
   expect(html).toContain("snap-center");
+  expect(html).toContain("width:var(--comment-slide-width);height:var(--comment-slide-height)");
   expect(html).toContain("mask-image:linear-gradient(to bottom");
   expect(html).not.toContain("background-image:linear-gradient");
 });
