@@ -212,3 +212,68 @@ test("「！」を保存したとき発表ごとに送信時刻の古い順で�
     },
   ]);
 });
+
+test("位置の列に NULL を許すマイグレーションを「！」がある表に適用したとき、行を位置つきのまま残し、索引も残す", async () => {
+  const allowed = env.TEST_MIGRATIONS.findIndex(({ name }) =>
+    name.includes("allow_positionless_exclamations"),
+  );
+  expect(allowed).toBeGreaterThan(0);
+  await dropAllTables();
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS.slice(0, allowed));
+  await env.DB.prepare(
+    "INSERT INTO exclamations (id, presentation_id, slide_number, position_x, position_y, kind, text, username, sent_at) VALUES ('kept', 'p', 2, 0.25, 0.75, 'wa', '文章', '名前', 3)",
+  ).run();
+
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+
+  expect(await createDb(env.DB).select().from(exclamations)).toEqual([
+    {
+      id: "kept",
+      presentationId: "p",
+      slideNumber: 2,
+      positionX: 0.25,
+      positionY: 0.75,
+      kind: "wa",
+      text: "文章",
+      username: "名前",
+      sentAt: new Date(3),
+    },
+  ]);
+  const index = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'exclamations_presentation_id_sent_at_idx'",
+  ).all();
+  expect(index.results).toHaveLength(1);
+});
+
+test("位置の2つの列の片方だけが NULL の「！」は挿入できず、両方 NULL なら挿入できる", async () => {
+  const db = createDb(env.DB);
+  const base = {
+    presentationId: "check",
+    slideNumber: 1,
+    kind: "wa" as const,
+    sentAt: new Date(1),
+  };
+
+  await expect(
+    db.insert(exclamations).values({ ...base, id: "x-only", positionX: 0.5, positionY: null }),
+  ).rejects.toMatchObject({
+    cause: {
+      message: expect.stringContaining("CHECK constraint failed: exclamations_position_pair"),
+    },
+  });
+  await expect(
+    db.insert(exclamations).values({ ...base, id: "y-only", positionX: null, positionY: 0.5 }),
+  ).rejects.toMatchObject({
+    cause: {
+      message: expect.stringContaining("CHECK constraint failed: exclamations_position_pair"),
+    },
+  });
+  await db.insert(exclamations).values({ ...base, id: "none", positionX: null, positionY: null });
+
+  expect(
+    await db
+      .select({ id: exclamations.id })
+      .from(exclamations)
+      .where(eq(exclamations.presentationId, "check")),
+  ).toEqual([{ id: "none" }]);
+});

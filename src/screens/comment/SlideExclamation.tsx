@@ -1,9 +1,9 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationPosition } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { AnchoredBubble } from "./AnchoredBubble";
 
 type SlideExclamationProps = {
-  exclamation: Pick<Exclamation, "position" | "kind" | "text">;
+  exclamation: Pick<Exclamation, "kind" | "text"> & { position: ExclamationPosition };
   bubbleVisible: boolean;
   onHoverChange: (hovered: boolean) => void;
   onPress: () => void;
