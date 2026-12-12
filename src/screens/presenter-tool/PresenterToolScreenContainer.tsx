@@ -15,8 +15,6 @@ import { joinUrl } from "../../features/presentation-links/join-url";
 import { useNotice, usePersistentNotice } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
-import { LookupFallback } from "../presentation-switch/LookupFallback";
-import { usePresenterPresentation } from "../presentation-switch/usePresenterPresentation";
 import { elapsedTime } from "./elapsed-time";
 import { PresenterToolScreen } from "./PresenterToolScreen";
 import { addExclamations, recentExclamations } from "./recent-exclamations";
@@ -30,16 +28,11 @@ import {
 
 type PresenterToolScreenContainerProps = {
   presenterToken: string;
+  // 切り替える部分が、発表中になってから引いた発表
+  presentation: PresenterPresentation;
   displayOpenFailed: boolean;
   onDisplayOpen: (opened: boolean) => void;
 };
-
-export function PresenterToolScreenContainer(props: PresenterToolScreenContainerProps) {
-  // 切り替える部分が引いた発表は準備中のときのものかもしれないので、台本を引き直す
-  const lookup = usePresenterPresentation(props.presenterToken);
-  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
-  return <ConnectedPresenterTool {...props} presentation={lookup.presentation} />;
-}
 
 // 経過時間が動いている間、秒の表示が変わる時点ごとに今の時刻を返し直す
 function useNow(timerStartedAt: number | null): number {
@@ -58,12 +51,12 @@ function useNow(timerStartedAt: number | null): number {
   return now;
 }
 
-function ConnectedPresenterTool({
+export function PresenterToolScreenContainer({
   presenterToken,
   presentation,
   displayOpenFailed,
   onDisplayOpen,
-}: PresenterToolScreenContainerProps & { presentation: PresenterPresentation }) {
+}: PresenterToolScreenContainerProps) {
   const param = { presenterToken };
   const presenter = client.api.presenter[":presenterToken"];
 
@@ -227,6 +220,9 @@ function ConnectedPresenterTool({
         }
         onResetTimer={() =>
           operate("発表をやり直せませんでした", () => presenter.timer.reset.$post({ param }))
+        }
+        onPrepare={() =>
+          operate("準備に戻れませんでした", () => presenter.prepare.$post({ param }))
         }
         onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
       />

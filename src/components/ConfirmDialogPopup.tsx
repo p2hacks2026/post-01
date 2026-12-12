@@ -3,7 +3,8 @@ import { cardClass } from "./card";
 
 type ConfirmDialogPopupProps = {
   title: string;
-  description: string;
+  // 渡さないと説明の行を出さない
+  description?: string;
   confirmLabel: string;
   onConfirm: () => void;
 };
@@ -26,9 +27,11 @@ export function ConfirmDialogPopup({
         <div className="flex w-full flex-col gap-4">
           <AlertDialog.Title className="text-[28px]">{title}</AlertDialog.Title>
           {/* Figma では色の名前が「line」で、明るい画面の枠線と同じ色 */}
-          <AlertDialog.Description className="whitespace-pre-wrap text-light-border">
-            {description}
-          </AlertDialog.Description>
+          {description && (
+            <AlertDialog.Description className="whitespace-pre-wrap text-light-border">
+              {description}
+            </AlertDialog.Description>
+          )}
         </div>
         <div className="flex gap-4">
           <AlertDialog.Close

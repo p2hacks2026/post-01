@@ -72,6 +72,7 @@ type Story = StoryObj<typeof meta>;
 const emptyNames: PresentationNames = { presentationName: "", presenterName: "" };
 
 const listArgs = { selectedIndex: 0, onSelect: fn(), sidebarRef: null };
+const partialProgress = { total: 17, rendered: 15, uploaded: 10 };
 
 const beforeImportArgs = {
   ...listArgs,
@@ -87,13 +88,43 @@ export const BeforeImport: Story = { args: beforeImportArgs };
 
 export const Restorable: Story = { args: { ...beforeImportArgs, onRestore: fn() } };
 
-export const Importing: Story = { args: { ...beforeImportArgs, importing: true } };
+export const Importing: Story = {
+  args: {
+    ...beforeImportArgs,
+    importing: true,
+    importProgress: { total: 40, rendered: 0, uploaded: 0 },
+    onRestore: fn(),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "前の発表を復元" })).toBeDisabled();
+    await expect(canvas.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+  },
+};
 
 export const ImportingWithPages: Story = {
   args: {
     ...beforeImportArgs,
     importing: true,
-    pages: mockSlides(3),
+    importProgress: partialProgress,
+    pages: mockSlides(partialProgress.rendered),
+    onRestore: fn(),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "前の発表を復元" })).toBeDisabled();
+    await expect(
+      canvas.getByRole("progressbar", { name: "PDF を取り込んでいます" }),
+    ).toHaveAttribute("aria-valuenow", "73");
+    await expect(canvas.getByText("画像作成 15 / 17 ・ 画像送信 10 / 17")).toBeVisible();
+  },
+};
+
+export const ImportingCompleted: Story = {
+  args: {
+    ...beforeImportArgs,
+    importing: true,
+    importProgress: { total: 9, rendered: 9, uploaded: 9 },
+    pages: mockSlides(9),
+    onRestore: fn(),
   },
 };
 
@@ -143,6 +174,8 @@ const preparedArgs = {
   slides: mockSlides(9),
   joinUrl: "https://example.com/join/abc123",
   scriptSaveFailed: false,
+  started: false,
+  hasExclamations: false,
   onScriptChange: fn(),
   onOpenDisplay: fn(),
   onCopyJoinLinkFailed: fn(),
@@ -184,9 +217,40 @@ export const ScriptSaveFailed: Story = {
   args: { ...preparedArgs, scriptSaveFailed: true },
 };
 
-export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
+export const ReplacingStart: Story = {
+  args: {
+    ...preparedArgs,
+    replacing: true,
+    replaceProgress: { total: 40, rendered: 0, uploaded: 0 },
+  },
+};
 
-export const Replacing: Story = { args: { ...preparedArgs, replacing: true } };
+export const Replacing: Story = {
+  args: {
+    ...preparedArgs,
+    selectedIndex: 1,
+    slides: mockSlides(partialProgress.rendered),
+    replacing: true,
+    replaceProgress: partialProgress,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("textbox")).not.toBeInTheDocument();
+    await expect(canvas.getByText("差し替え中は台本を編集できません")).toBeVisible();
+    await expect(
+      canvas.getByRole("progressbar", { name: "PDF を差し替えています" }),
+    ).toHaveAttribute("aria-valuenow", "73");
+    await expect(canvas.getByText("画像作成 15 / 17 ・ 画像送信 10 / 17")).toBeVisible();
+  },
+};
+
+export const ReplacingCompleted: Story = {
+  args: {
+    ...preparedArgs,
+    selectedIndex: 1,
+    replacing: true,
+    replaceProgress: { total: 9, rendered: 9, uploaded: 9 },
+  },
+};
 
 export const ReloadFailedAfterReplace: Story = { args: { ...preparedArgs, reloadFailed: true } };
 
@@ -225,7 +289,22 @@ export const StartConfirmation: Story = {
     const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
       name: "発表を開始しますか？",
     });
-    await expect(dialog).toHaveAccessibleDescription("開始すると、準備中には戻せません");
+    await expect(dialog).toHaveAccessibleDescription("発表画面を別のウィンドウで開きます");
+  },
+};
+
+// 発表中から準備に戻り、「！」が届いている発表
+export const ReturnedToPreparing: Story = {
+  args: { ...preparedArgs, started: true, hasExclamations: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(canvas.queryByRole("button", { name: "発表を開始" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "PDFを差し替える" })).toBeDisabled();
+    await expect(canvas.getByText(/「！」が届いた発表では/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "発表に戻る" }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "発表に戻りますか？",
+    });
+    await expect(dialog).toHaveAccessibleDescription("最後に出していたスライドから続けます");
   },
 };
 

@@ -1,8 +1,9 @@
 import { IconArrowBack, IconExternalLink } from "@tabler/icons-react";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import type { PdfFileRejection } from "../../features/pdf/validatePdfFile";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
+import type { ImportProgress } from "./import-progress";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { PdfReplaceButton } from "./PdfReplaceButton";
 import { shownSlideIndex } from "./preload-slides";
@@ -17,6 +18,7 @@ export type Slide = RenderedSlide & { script: string };
 type BeforeImportProps = {
   view: "before-import";
   importing: boolean;
+  importProgress?: ImportProgress;
   pages: readonly RenderedSlide[];
   importError?: ImportError;
   onFileSelect: (file: File) => void;
@@ -30,9 +32,13 @@ type PreparedProps = {
   slides: readonly Slide[];
   joinUrl: string;
   scriptSaveFailed: boolean;
+  // 一度開始した発表では、開始ボタンの代わりに「発表に戻る」を出し、onStart で発表に戻す
+  started: boolean;
+  // 「！」が届いた発表では、PDF を差し替えられない
+  hasExclamations: boolean;
   starting?: boolean;
-  startFailed?: boolean;
   replacing: boolean;
+  replaceProgress?: ImportProgress;
   reloadFailed: boolean;
   onScriptChange: (slideIndex: number, script: string) => void;
   onOpenDisplay: () => void;
@@ -103,10 +109,13 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
 
   if (props.view === "before-import") {
     const page = props.pages[props.selectedIndex];
-    const controls = (
+    const variant = page ? "below-slide" : "drop-area";
+    const controls = props.importing ? (
+      <PdfDropZone variant={variant} operation="importing" progress={props.importProgress} />
+    ) : (
       <PdfDropZone
-        variant={page ? "below-slide" : "drop-area"}
-        importing={props.importing}
+        variant={variant}
+        operation="selecting"
         importError={props.importError}
         onFileSelect={props.onFileSelect}
         onRetryUpload={props.onRetryUpload}
@@ -131,6 +140,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
             <SidebarFooter>
               <button
                 type="button"
+                disabled={props.importing}
                 className={`${setupButtonClass} w-full`}
                 onClick={props.onRestore}
               >
@@ -183,7 +193,9 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         <SidebarFooter>
           <PdfReplaceButton
             replacing={props.replacing}
+            progress={props.replaceProgress}
             disabled={props.starting ?? false}
+            locked={props.hasExclamations}
             onReplace={props.onPdfReplace}
             onReject={props.onPdfReject}
           />
@@ -192,16 +204,24 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       contentClassName="flex p-12"
     >
       <SlideStage imageUrl={selectedSlide?.imageUrl} slideNumber={selectedIndex + 1}>
-        <div className="flex items-center gap-8">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {selectedSlide && (
-              <textarea
-                aria-label={`スライド ${selectedIndex + 1} の台本`}
-                value={selectedSlide.script}
-                readOnly={busy}
-                onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
-                className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em]"
+        <div className="flex items-start gap-8">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {props.replacing ? (
+              <PdfDropZone
+                variant="below-slide"
+                operation="replacing"
+                progress={props.replaceProgress}
               />
+            ) : (
+              selectedSlide && (
+                <textarea
+                  aria-label={`スライド ${selectedIndex + 1} の台本`}
+                  value={selectedSlide.script}
+                  readOnly={busy}
+                  onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
+                  className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em] read-only:cursor-not-allowed read-only:opacity-60"
+                />
+              )
             )}
             {props.scriptSaveFailed && (
               <p role="alert" className="text-sm font-bold text-primary">
@@ -213,14 +233,9 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
                 PDFを差し替えました。ページを再読み込みしてください
               </p>
             )}
-            {props.startFailed && (
-              <p role="alert" className="text-sm font-bold text-primary">
-                発表を開始できませんでした。もう一度お試しください
-              </p>
-            )}
           </div>
           <div className="flex w-41 shrink-0 flex-col gap-2">
-            <StartButton disabled={busy} onStart={props.onStart} />
+            <StartButton started={props.started} disabled={busy} onStart={props.onStart} />
             <CopyJoinLinkButton
               joinUrl={props.joinUrl}
               className={`${setupButtonClass} w-full`}
