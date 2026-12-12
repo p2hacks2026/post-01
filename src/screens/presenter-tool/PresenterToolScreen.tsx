@@ -5,6 +5,7 @@ import { SlideSwitcher } from "../../components/SlideSwitcher";
 import type { SlideStep } from "../../features/display-window/slide-keys";
 import { useSlideKeys } from "../../features/display-window/useSlideKeys";
 import { PresenterActions, type PresenterOverlay } from "./PresenterActions";
+import { PresenterScript } from "./PresenterScript";
 import { PresenterTimer, type PresenterTimerProps } from "../../components/PresenterTimer";
 import { RecentExclamations, type RecentExclamation } from "./RecentExclamations";
 
@@ -99,13 +100,7 @@ export function PresenterToolScreen({
             <p className="text-dark-text/60">最後のスライドです</p>
           </div>
         )}
-        <section
-          aria-label="現在のスライドの台本"
-          className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-base-bg bg-dark-surface p-6 text-[22px] leading-[1.6] tracking-[0.04em] wrap-anywhere whitespace-pre-wrap [line-break:strict]"
-          key={currentSlide}
-        >
-          {current?.script}
-        </section>
+        <PresenterScript script={current?.script} slideNumber={currentSlide} />
         <div className="flex shrink-0 items-stretch gap-5">
           <PresenterTimer elapsedTime={elapsedTime} onStart={onStartTimer} />
           <PresenterActions
