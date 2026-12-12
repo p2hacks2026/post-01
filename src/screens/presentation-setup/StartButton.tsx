@@ -1,5 +1,5 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { IconPlayerPlay } from "@tabler/icons-react";
+import { IconLoader2, IconPlayerPlay } from "@tabler/icons-react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { setupButtonClass } from "./setup-button";
 
@@ -18,18 +18,28 @@ const RESUME = {
 export function StartButton({
   started,
   disabled,
+  starting,
   onStart,
 }: {
   started: boolean;
   disabled: boolean;
+  starting: boolean;
   onStart: () => void;
 }) {
   const { label, title, description } = started ? RESUME : START;
   return (
     <AlertDialog.Root>
-      <AlertDialog.Trigger disabled={disabled} className={`${setupButtonClass} w-full`}>
-        <IconPlayerPlay aria-hidden="true" className="size-5.5" />
-        {label}
+      <AlertDialog.Trigger
+        disabled={disabled || starting}
+        aria-busy={starting || undefined}
+        className={`${setupButtonClass} w-full disabled:aria-busy:opacity-70`}
+      >
+        {starting ? (
+          <IconLoader2 aria-hidden="true" className="size-5.5 shrink-0 animate-spin" />
+        ) : (
+          <IconPlayerPlay aria-hidden="true" className="size-5.5 shrink-0" />
+        )}
+        {starting ? "開始中" : label}
       </AlertDialog.Trigger>
       <ConfirmDialogPopup
         title={title}

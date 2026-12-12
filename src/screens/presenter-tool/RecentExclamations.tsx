@@ -12,7 +12,39 @@ export type RecentExclamation = Pick<Exclamation, "id" | "slideNumber" | "kind" 
 
 const EASING = "cubic-bezier(.05, .7, .1, 1)";
 
-export function RecentExclamations({ items }: { items: readonly RecentExclamation[] }) {
+const SKELETON_ROWS = [
+  { id: "first", metaWidth: "w-20", textWidth: "w-3/4" },
+  { id: "second", metaWidth: "w-16", textWidth: "w-5/6" },
+  { id: "third", metaWidth: "w-18", textWidth: "w-3/5" },
+] as const;
+
+function RecentExclamationsSkeleton() {
+  return (
+    <output aria-label="「！」を読み込み中" className="flex min-h-0 flex-col gap-4 overflow-hidden">
+      {SKELETON_ROWS.map((row) => (
+        <div
+          key={row.id}
+          aria-hidden="true"
+          className="flex animate-pulse items-center gap-3 motion-reduce:animate-none"
+        >
+          <div className="size-9 shrink-0 rounded-md bg-dark-text/10" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className={`h-2.5 rounded bg-dark-text/10 ${row.metaWidth}`} />
+            <div className={`h-4.5 rounded bg-dark-text/10 ${row.textWidth}`} />
+          </div>
+        </div>
+      ))}
+    </output>
+  );
+}
+
+export function RecentExclamations({
+  items,
+  loading,
+}: {
+  items: readonly RecentExclamation[];
+  loading: boolean;
+}) {
   const listRef = useRef<HTMLUListElement>(null);
   const tops = useRef<Map<string, number>>(null);
   const elements = useRef(new Map<string, HTMLLIElement>());
@@ -53,11 +85,16 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
   return (
     <section
       aria-label="みんなの新着！"
+      aria-busy={loading || undefined}
       className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-base-bg bg-dark-surface p-4"
     >
       <h2 className="font-noto text-xs leading-[1.18] font-bold">みんなの新着！</h2>
-      {items.length === 0 && <p className="text-sm text-dark-text/60">「！」はまだありません</p>}
-      <ul ref={listRef} className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+      {loading && items.length === 0 ? (
+        <RecentExclamationsSkeleton />
+      ) : (
+        items.length === 0 && <p className="text-sm text-dark-text/60">「！」はまだありません</p>
+      )}
+      <ul ref={listRef} className="flex min-h-0 flex-col gap-4 overflow-y-auto pb-0.5">
         {items.map((item) => {
           const kind = EXCLAMATION_KINDS.find((kind) => kind.id === item.kind)!;
           return (
@@ -78,19 +115,21 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
                 className="size-9 shrink-0"
               />
               <div className="flex min-w-0 flex-col gap-1">
-                <div
-                  className="flex flex-wrap items-baseline gap-x-1.5 leading-3"
-                  style={{ color: kind.color }}
-                >
-                  <span className="text-[11px] tracking-[0.05em] wrap-anywhere">
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 leading-4">
+                  <span
+                    className="text-[11px] tracking-[0.05em] wrap-anywhere"
+                    style={{ color: kind.color }}
+                  >
                     {item.username?.trim() || "匿名"}
                   </span>
-                  <span className="text-[8px] leading-none tracking-[0.05em]">
+                  <span
+                    className="text-[8px] leading-none tracking-[0.05em] whitespace-nowrap tabular-nums"
+                    style={{ color: kind.color }}
+                  >
                     {item.presentationTime}
                   </span>
-                  {/* TODO(#205): スライド番号の見た目が決まるまで、仮にプレゼン時間と同じ大きさで後ろに出す */}
-                  <span className="text-[8px] leading-none tracking-[0.05em]">
-                    {item.slideNumber}枚目
+                  <span className="inline-flex shrink-0 items-center rounded-full border border-dark-border bg-dark-bg px-1.5 py-0.5 text-[10px] leading-none tracking-[0.04em] whitespace-nowrap text-dark-text/75 tabular-nums">
+                    {`${item.slideNumber}枚目`}
                   </span>
                 </div>
                 <p className="text-lg leading-5 font-bold tracking-widest wrap-anywhere">
