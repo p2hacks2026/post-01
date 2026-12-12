@@ -220,6 +220,7 @@ export function CommentScreen({
 
   return (
     <div
+      role="presentation"
       onClick={bubbles.state.pinnedId === null ? undefined : () => bubbles.pin(null)}
       className="flex h-dvh overflow-hidden bg-dark-bg py-6 pr-6"
     >
