@@ -33,7 +33,10 @@ export const ANIMATION_HOLD_FRAME: Record<ExclamationKindId, number> = {
   atsui: 15,
 };
 
-export function animationDurationMs(kind: ExclamationKindId) {
-  const { fr, ip, op } = EXCLAMATION_KIND_ANIMATIONS[kind];
+export function animationDurationMs(
+  kind: ExclamationKindId,
+  animations: Record<ExclamationKindId, LottieAnimationData> = EXCLAMATION_KIND_ANIMATIONS,
+) {
+  const { fr, ip, op } = animations[kind];
   return ((op - ip) / fr) * 1000;
 }

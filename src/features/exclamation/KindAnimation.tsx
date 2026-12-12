@@ -1,17 +1,19 @@
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import lottie from "lottie-web/build/player/lottie_light";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useEffectEvent, useRef } from "react";
 import { heldAnimationDurationMs, heldFrameAt } from "./held-playback";
 import { EXCLAMATION_KIND_ANIMATIONS, type LottieAnimationData } from "./kind-animations";
 
 // 種類の Lottie を1回再生する。startAtMs を渡すと、その時点から再生する。
-// holdMs を渡すと、スライドの上の JSON を、完全に出現したコマで holdMs たつまで止めてから最後まで再生する
+// holdMs を渡すと、スライドの上の JSON を、完全に出現したコマで holdMs たつまで止めてから最後まで再生する。
+// onComplete は最後のコマまで再生したときに呼ぶ。loop か holdMs を渡したときは呼ばない
 export function KindAnimation({
   kind,
   animations = EXCLAMATION_KIND_ANIMATIONS,
   startAtMs = 0,
   loop = false,
   holdMs,
+  onComplete,
   style,
 }: {
   kind: ExclamationKindId;
@@ -19,9 +21,11 @@ export function KindAnimation({
   startAtMs?: number;
   loop?: boolean;
   holdMs?: number;
+  onComplete?: () => void;
   style?: CSSProperties;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const complete = useEffectEvent(() => onComplete?.());
   useEffect(() => {
     if (!container.current) return;
     const animation = lottie.loadAnimation({
@@ -31,6 +35,7 @@ export function KindAnimation({
       autoplay: holdMs === undefined,
       animationData: animations[kind],
     });
+    animation.addEventListener("complete", complete);
     let frameRequest: number | undefined;
     if (holdMs !== undefined) {
       const startedAt = performance.now() - startAtMs;
