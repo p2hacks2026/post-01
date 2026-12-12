@@ -6,6 +6,7 @@ import { useNotice } from "../../components/Notice";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
+import { joinUrl } from "../../features/presentation-links/join-url";
 import { LookupFallback } from "../presentation-switch/LookupFallback";
 import {
   type PresentationLookup,
@@ -16,6 +17,7 @@ import { type ReviewContent, ReviewScreen } from "./ReviewScreen";
 import { useHtmlExport } from "./useHtmlExport";
 
 const WORDS_SETTLED_MS = 30_000;
+const COPY_FAILED_MESSAGE = "参加リンクをコピーできませんでした";
 
 type ReviewData = Omit<ReviewContent, "wordCloud"> & {
   exclamationWords: ExclamationWords[];
@@ -183,6 +185,8 @@ function PresenterReview({ presenterToken, presentation, onDisplayOpen }: Presen
       view="presenter"
       {...review}
       wordCloud={<WordCloud words={words} variant="review" />}
+      joinUrl={joinUrl(presentation.joinCode)}
+      onCopyJoinLinkFailed={() => notice.show(COPY_FAILED_MESSAGE)}
       exportHtmlStatus={htmlExport.status}
       onExportHtml={() => htmlExport.run(lookup.presentation)}
       onResume={() => void resume()}
@@ -193,6 +197,7 @@ function PresenterReview({ presenterToken, presentation, onDisplayOpen }: Presen
 function AudienceReview({ joinCode }: { joinCode: string }) {
   const lookup = useSettledReview(joinCode, loadAudienceReview, loadAudienceList);
   const words = useReviewWords(lookup);
+  const notice = useNotice();
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { exclamationWords: _, ...review } = lookup.presentation;
   return (
@@ -200,6 +205,8 @@ function AudienceReview({ joinCode }: { joinCode: string }) {
       view="audience"
       {...review}
       wordCloud={<WordCloud words={words} variant="review" />}
+      joinUrl={joinUrl(joinCode)}
+      onCopyJoinLinkFailed={() => notice.show(COPY_FAILED_MESSAGE)}
     />
   );
 }
