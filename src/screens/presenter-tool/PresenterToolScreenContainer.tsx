@@ -16,6 +16,7 @@ import { useNotice, usePersistentNotice } from "../../components/Notice";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { usePresentationConnection } from "../../features/sync/usePresentationConnection";
 import { elapsedTime } from "./elapsed-time";
+import { EndPresentation } from "./end-presentation";
 import { PresenterToolScreen } from "./PresenterToolScreen";
 import { addExclamations, recentExclamations } from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
@@ -64,12 +65,15 @@ export function PresenterToolScreenContainer({
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   // 言葉は「！」より少し遅れて届く
   const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
+  const [exclamationsLoaded, setExclamationsLoaded] = useState(false);
   const [extractionDeadlines, setExtractionDeadlines] = useState<ExtractionDeadlines>(
     () => new Map(),
   );
   const [extractionCheckedAt, setExtractionCheckedAt] = useState(Date.now);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [endPresentation] = useState(() => new EndPresentation(setEnding));
   const notice = useNotice();
   const [timerSync] = useState(
     () =>
@@ -87,6 +91,7 @@ export function PresenterToolScreenContainer({
     const now = Date.now();
     setExclamations((current) => addExclamations(current, list.exclamations));
     setExclamationWords((current) => addExclamationWords(current, list.exclamationWords));
+    setExclamationsLoaded(true);
     setExtractionDeadlines((current) => addLoadedDeadlines(current, list.exclamations, now));
     setExtractionCheckedAt(now);
   }
@@ -188,9 +193,20 @@ export function PresenterToolScreenContainer({
     );
   }
 
+  function end() {
+    const failureMessage = "発表を終了できませんでした";
+    void endPresentation.run({
+      onBeforeSend: () => notice.hide(failureMessage),
+      send: () => presenter.end.$post({ param }),
+      onFailure: () => notice.show(failureMessage),
+    });
+  }
+
   useSlideKeyListener(presentation.joinCode, (direction) => {
     void switchSlide(direction);
   });
+
+  const exclamationsLoading = !exclamationsLoaded && !loadFailed;
 
   return (
     <>
@@ -202,16 +218,19 @@ export function PresenterToolScreenContainer({
           // 一覧の応答の timeOrigin は使わない。この画面は、経過時間が動いていない間の「！」をすべて「開始前」と出す
           timer?.timerStartedAt ?? null,
         )}
+        exclamationsLoading={exclamationsLoading}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
         wordCloud={
           <WordCloud
             words={cloudWords}
             variant="presenterTool"
             emptyText="コメントはまだありません"
+            loading={exclamationsLoading}
             extracting={extractionDeadline !== null}
           />
         }
         joinUrl={joinUrl(presentation.joinCode)}
+        ending={ending}
         onSwitchSlide={switchSlide}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
         onCopyJoinLinkFailed={() => notice.show("参加リンクをコピーできませんでした")}
@@ -226,7 +245,7 @@ export function PresenterToolScreenContainer({
         onPrepare={() =>
           operate("準備に戻れませんでした", () => presenter.prepare.$post({ param }))
         }
-        onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
+        onEnd={end}
       />
       <ConnectionLostNotice status={status} />
     </>

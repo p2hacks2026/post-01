@@ -13,9 +13,11 @@ export type PresenterToolScreenProps = {
   slides: readonly Pick<PresenterSlide, "imageUrl" | "script">[];
   currentSlide: number; // 1 始まり
   exclamations: readonly RecentExclamation[];
+  exclamationsLoading: boolean;
   elapsedTime: PresenterTimerProps["elapsedTime"];
   joinUrl: string;
   wordCloud: ReactNode;
+  ending: boolean;
   onSwitchSlide: (step: SlideStep) => void;
   onOpenDisplay: () => void;
   onCopyJoinLinkFailed: () => void;
@@ -29,9 +31,11 @@ export function PresenterToolScreen({
   slides,
   currentSlide,
   exclamations,
+  exclamationsLoading,
   elapsedTime,
   joinUrl,
   wordCloud,
+  ending,
   onSwitchSlide,
   onOpenDisplay,
   onCopyJoinLinkFailed,
@@ -78,7 +82,7 @@ export function PresenterToolScreen({
           onNext={() => onSwitchSlide("next")}
         />
         <div className="grid min-h-60 w-full flex-1 grid-cols-2 gap-4">
-          <RecentExclamations items={exclamations} />
+          <RecentExclamations items={exclamations} loading={exclamationsLoading} />
           <div className="min-h-0 min-w-0">{wordCloud}</div>
         </div>
       </div>
@@ -101,6 +105,7 @@ export function PresenterToolScreen({
           <PresenterTimer elapsedTime={elapsedTime} onStart={onStartTimer} />
           <PresenterActions
             joinUrl={joinUrl}
+            ending={ending}
             onOpenDisplay={onOpenDisplay}
             onCopyJoinLinkFailed={onCopyJoinLinkFailed}
             onResetTimer={onResetTimer}

@@ -157,9 +157,11 @@ const meta = {
     slides,
     currentSlide: 4,
     exclamations: recent,
+    exclamationsLoading: false,
     elapsedTime: "0:12",
     joinUrl: "https://example.com/join/123456",
     wordCloud: <WordCloud words={cloudWords} variant="presenterTool" />,
+    ending: false,
     onSwitchSlide: fn(),
     onOpenDisplay: fn(),
     onCopyJoinLinkFailed: fn(),
@@ -220,6 +222,57 @@ export const NoExclamations: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("「！」はまだありません")).toBeVisible();
     await expect(canvas.getByText("コメントはまだありません")).toBeVisible();
+  },
+};
+
+export const LoadingExclamations: Story = {
+  args: {
+    exclamations: [],
+    exclamationsLoading: true,
+    elapsedTime: undefined,
+    wordCloud: (
+      <WordCloud words={[]} variant="presenterTool" emptyText="コメントはまだありません" loading />
+    ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText("「！」はまだありません")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("コメントはまだありません")).not.toBeInTheDocument();
+    const recentRegion = canvas.getByRole("region", { name: "みんなの新着！" });
+    const cloudRegion = canvas.getByRole("region", { name: "みんなの注目！" });
+    await expect(recentRegion).toHaveAttribute("aria-busy", "true");
+    await expect(cloudRegion).toHaveAttribute("aria-busy", "true");
+    await expect(within(recentRegion).getByRole("status")).toBeVisible();
+    await expect(within(cloudRegion).getByRole("status")).toBeVisible();
+  },
+};
+
+export const Ending: Story = {
+  args: { ending: true },
+  play: async ({ canvas, canvasElement }) => {
+    const end = canvas.getByRole("button", { name: "終了中" });
+    await expect(end).toBeDisabled();
+    await expect(end).toHaveAttribute("aria-busy", "true");
+    await expect(getComputedStyle(end).opacity).toBe("0.7");
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole("alertdialog"),
+    ).not.toBeInTheDocument();
+  },
+};
+
+export const EndingSmallestTargetSize: Story = {
+  globals: { viewport: { value: "smallestTarget" } },
+  args: { elapsedTime: null, ending: true },
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvasElement.ownerDocument.documentElement;
+    await expect([page.clientWidth, page.clientHeight]).toEqual([1280, 640]);
+    await expect([page.scrollWidth, page.scrollHeight]).toEqual([1280, 640]);
+    await loadFont();
+    const start = canvas.getByRole("button", { name: "発表計測スタート" });
+    await expect(lineCount(start)).toBe(1);
+    await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth);
+    const end = canvas.getByRole("button", { name: "終了中" });
+    await expect(end).toBeDisabled();
+    await expect(getComputedStyle(end).opacity).toBe("0.7");
   },
 };
 

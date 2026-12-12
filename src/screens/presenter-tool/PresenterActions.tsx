@@ -3,6 +3,7 @@ import { Menu } from "@base-ui/react/menu";
 import {
   IconArrowBackUp,
   IconExternalLink,
+  IconLoader2,
   IconMenu2,
   IconPower,
   IconRotateClockwise,
@@ -33,6 +34,7 @@ export type PresenterOverlay = (typeof overlays)[number];
 
 type PresenterActionsProps = {
   joinUrl: string;
+  ending: boolean;
   onOpenDisplay: () => void;
   onCopyJoinLinkFailed: () => void;
   onResetTimer: () => void;
@@ -43,6 +45,7 @@ type PresenterActionsProps = {
 
 export function PresenterActions({
   joinUrl,
+  ending,
   onOpenDisplay,
   onCopyJoinLinkFailed,
   onResetTimer,
@@ -84,9 +87,17 @@ export function PresenterActions({
       />
       <div className="flex gap-2">
         <AlertDialog.Root open={endConfirmOpen} onOpenChange={changeEndConfirmOpen}>
-          <AlertDialog.Trigger className={presenterButton({ tone: "danger" })}>
-            <IconPower aria-hidden="true" className="size-5.5" />
-            終了
+          <AlertDialog.Trigger
+            disabled={ending}
+            aria-busy={ending || undefined}
+            className={presenterButton({ tone: "danger" })}
+          >
+            {ending ? (
+              <IconLoader2 aria-hidden="true" className="size-5.5 shrink-0 animate-spin" />
+            ) : (
+              <IconPower aria-hidden="true" className="size-5.5 shrink-0" />
+            )}
+            <span className="whitespace-nowrap">{ending ? "終了中" : "終了"}</span>
           </AlertDialog.Trigger>
           <ConfirmDialogPopup
             title="発表を終了しますか？"

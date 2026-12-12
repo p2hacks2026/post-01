@@ -106,7 +106,11 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = { args: { words: [] } };
+export const Empty: Story = { args: { words: [], emptyText: "コメントはまだありません" } };
+
+export const Loading: Story = {
+  args: { words: [], emptyText: "コメントはまだありません", loading: true },
+};
 
 export const EmptyExtracting: Story = {
   args: { words: [], emptyText: "コメントはまだありません", extracting: true },
