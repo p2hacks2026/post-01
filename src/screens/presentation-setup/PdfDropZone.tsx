@@ -1,6 +1,8 @@
 import { PDF_MAX_BYTES } from "@shared/limits";
-import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
+import { IconFileUpload } from "@tabler/icons-react";
 import { useRef } from "react";
+import type { ImportProgress } from "./import-progress";
+import { PdfProgress } from "./PdfProgress";
 
 export type ImportError =
   | "not-pdf"
@@ -31,6 +33,7 @@ export const RETRY_LABELS: Partial<Record<ImportError, string>> = {
 
 export function PdfDropZone({
   importing,
+  importProgress,
   importError,
   onFileSelect,
   onRetryUpload,
@@ -38,6 +41,7 @@ export function PdfDropZone({
 }: {
   variant?: "drop-area" | "below-slide";
   importing: boolean;
+  importProgress?: ImportProgress;
   importError?: ImportError;
   onFileSelect: (file: File) => void;
   onRetryUpload?: () => void;
@@ -62,12 +66,7 @@ export function PdfDropZone({
       }}
     >
       {importing ? (
-        <>
-          <IconLoader2
-            className={`${belowSlide ? "size-8" : "size-20"} animate-spin text-primary`}
-          />
-          <p className="text-xl font-bold">PDF を取り込んでいます</p>
-        </>
+        <PdfProgress variant={variant} label="PDF を取り込んでいます" progress={importProgress} />
       ) : (
         <>
           {!belowSlide && (

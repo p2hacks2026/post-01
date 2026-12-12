@@ -3,15 +3,18 @@ import { IconFileUpload, IconLoader2 } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { type PdfFileRejection, validatePdfFile } from "../../features/pdf/validatePdfFile";
+import { type ImportProgress, importProgressPercent } from "./import-progress";
 import { setupButtonClass } from "./setup-button";
 
 export function PdfReplaceButton({
   replacing,
+  progress,
   disabled,
   onReplace,
   onReject,
 }: {
   replacing: boolean;
+  progress?: ImportProgress;
   disabled: boolean;
   onReplace: (file: File) => void;
   // 選んだファイルを差し替えに使えないときは、確認を出さずにこれを呼ぶ
@@ -19,6 +22,9 @@ export function PdfReplaceButton({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const replacingLabel = progress
+    ? `差し替え中 ${importProgressPercent(progress)}%`
+    : "PDFを差し替えています";
 
   return (
     <>
@@ -33,8 +39,8 @@ export function PdfReplaceButton({
         ) : (
           <IconFileUpload aria-hidden="true" className="size-5.5" />
         )}
-        <span className="flex-1 text-center">
-          {replacing ? "PDFを差し替えています" : "PDFを差し替える"}
+        <span className="flex-1 text-center tabular-nums">
+          {replacing ? replacingLabel : "PDFを差し替える"}
         </span>
       </button>
       <input

@@ -1,9 +1,11 @@
 import { IconArrowBack, IconExternalLink } from "@tabler/icons-react";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useId } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import type { PdfFileRejection } from "../../features/pdf/validatePdfFile";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
+import type { ImportProgress } from "./import-progress";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
+import { PdfProgress } from "./PdfProgress";
 import { PdfReplaceButton } from "./PdfReplaceButton";
 import { shownSlideIndex } from "./preload-slides";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
@@ -17,6 +19,7 @@ export type Slide = RenderedSlide & { script: string };
 type BeforeImportProps = {
   view: "before-import";
   importing: boolean;
+  importProgress?: ImportProgress;
   pages: readonly RenderedSlide[];
   importError?: ImportError;
   onFileSelect: (file: File) => void;
@@ -33,6 +36,7 @@ type PreparedProps = {
   starting?: boolean;
   startFailed?: boolean;
   replacing: boolean;
+  replaceProgress?: ImportProgress;
   reloadFailed: boolean;
   onScriptChange: (slideIndex: number, script: string) => void;
   onOpenDisplay: () => void;
@@ -81,6 +85,7 @@ function SlideStage({
 }
 
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
+  const replaceNoticeId = useId();
   const header = (
     // 下の線の 2px を上にも空け、線を含めた帯の上下中央にそろえる
     <div className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 pt-0.5">
@@ -107,6 +112,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       <PdfDropZone
         variant={page ? "below-slide" : "drop-area"}
         importing={props.importing}
+        importProgress={props.importProgress}
         importError={props.importError}
         onFileSelect={props.onFileSelect}
         onRetryUpload={props.onRetryUpload}
@@ -131,6 +137,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
             <SidebarFooter>
               <button
                 type="button"
+                disabled={props.importing}
                 className={`${setupButtonClass} w-full`}
                 onClick={props.onRestore}
               >
@@ -183,6 +190,7 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
         <SidebarFooter>
           <PdfReplaceButton
             replacing={props.replacing}
+            progress={props.replaceProgress}
             disabled={props.starting ?? false}
             onReplace={props.onPdfReplace}
             onReject={props.onPdfReject}
@@ -192,15 +200,24 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       contentClassName="flex p-12"
     >
       <SlideStage imageUrl={selectedSlide?.imageUrl} slideNumber={selectedIndex + 1}>
-        <div className="flex items-center gap-8">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex items-start gap-8">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
             {selectedSlide && (
               <textarea
                 aria-label={`スライド ${selectedIndex + 1} の台本`}
+                aria-describedby={props.replacing ? replaceNoticeId : undefined}
                 value={selectedSlide.script}
                 readOnly={busy}
                 onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
-                className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em]"
+                className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em] read-only:cursor-not-allowed read-only:opacity-60"
+              />
+            )}
+            {props.replacing && (
+              <PdfProgress
+                variant="inline"
+                label="PDFを差し替えています（差し替え中は台本を編集できません）"
+                labelId={replaceNoticeId}
+                progress={props.replaceProgress}
               />
             )}
             {props.scriptSaveFailed && (

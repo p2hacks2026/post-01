@@ -87,13 +87,40 @@ export const BeforeImport: Story = { args: beforeImportArgs };
 
 export const Restorable: Story = { args: { ...beforeImportArgs, onRestore: fn() } };
 
-export const Importing: Story = { args: { ...beforeImportArgs, importing: true } };
+export const Importing: Story = {
+  args: {
+    ...beforeImportArgs,
+    importing: true,
+    importProgress: { total: 40, rendered: 0, uploaded: 0 },
+    onRestore: fn(),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "前の発表を復元" })).toBeDisabled();
+    await expect(canvas.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+  },
+};
 
 export const ImportingWithPages: Story = {
   args: {
     ...beforeImportArgs,
     importing: true,
-    pages: mockSlides(3),
+    importProgress: { total: 40, rendered: 12, uploaded: 6 },
+    pages: mockSlides(12),
+    onRestore: fn(),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "前の発表を復元" })).toBeDisabled();
+    await expect(canvas.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "22");
+  },
+};
+
+export const ImportingCompleted: Story = {
+  args: {
+    ...beforeImportArgs,
+    importing: true,
+    importProgress: { total: 9, rendered: 9, uploaded: 9 },
+    pages: mockSlides(9),
+    onRestore: fn(),
   },
 };
 
@@ -186,7 +213,39 @@ export const ScriptSaveFailed: Story = {
 
 export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
 
-export const Replacing: Story = { args: { ...preparedArgs, replacing: true } };
+export const ReplacingStart: Story = {
+  args: {
+    ...preparedArgs,
+    replacing: true,
+    replaceProgress: { total: 40, rendered: 0, uploaded: 0 },
+  },
+};
+
+export const Replacing: Story = {
+  args: {
+    ...preparedArgs,
+    selectedIndex: 1,
+    replacing: true,
+    replaceProgress: { total: 40, rendered: 18, uploaded: 10 },
+  },
+  play: async ({ canvas }) => {
+    const textarea = canvas.getByLabelText("スライド 2 の台本");
+    await expect(textarea).toHaveAttribute("readonly");
+    await expect(textarea).toHaveAccessibleDescription(
+      "PDFを差し替えています（差し替え中は台本を編集できません）",
+    );
+    await expect(canvas.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "35");
+  },
+};
+
+export const ReplacingCompleted: Story = {
+  args: {
+    ...preparedArgs,
+    selectedIndex: 1,
+    replacing: true,
+    replaceProgress: { total: 9, rendered: 9, uploaded: 9 },
+  },
+};
 
 export const ReloadFailedAfterReplace: Story = { args: { ...preparedArgs, reloadFailed: true } };
 

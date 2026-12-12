@@ -8,6 +8,7 @@ import { joinUrl } from "../../features/presentation-links/join-url";
 import { loadPresenterPresentation } from "../presentation-switch/usePresenterPresentation";
 import { handOver, handoverFor } from "./handover";
 import type { SlideUpload } from "./import-pdf";
+import type { ImportProgress } from "./import-progress";
 import { SlideImport } from "./import-slides";
 import { readLastPresenterToken, saveLastPresenterToken } from "./last-presentation";
 import { IMPORT_ERROR_MESSAGES, type ImportError, RETRY_LABELS } from "./PdfDropZone";
@@ -87,6 +88,7 @@ function useSelection(initial: number) {
 function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
   const restorable = useRestorablePresenterToken();
   const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState<ImportProgress>();
   const [error, setError] = useState<ImportError>();
   // 取り込みの途中で設定した値も保存できるよう、保存するときは ref から読む
   const [names, setNames] = useState<PresentationNames>({
@@ -109,10 +111,13 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
       },
       showImporting: () => {
         setImporting(true);
+        setProgress(undefined);
         setError(undefined);
       },
+      showProgress: setProgress,
       showError: (reason) => {
         setImporting(false);
+        setProgress(undefined);
         setError(reason);
       },
       open: async (upload, signal) => {
@@ -157,11 +162,18 @@ function ImportScreen({ onCreated, onRestore }: BeforeImportProps) {
       onSelect={selection.select}
       sidebarRef={sidebarRef}
       importing={importing}
+      importProgress={progress}
       pages={rendered.slides}
       importError={error}
       onFileSelect={(file) => void importPdf(file)}
       onRetryUpload={error && RETRY_LABELS[error] ? () => void importPdf() : undefined}
-      onRestore={restorable === null ? undefined : () => onRestore(restorable)}
+      onRestore={
+        restorable === null
+          ? undefined
+          : () => {
+              if (!importing) onRestore(restorable);
+            }
+      }
     />
   );
 }
@@ -185,6 +197,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   const [starting, setStarting] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
   const [replacing, setReplacing] = useState(false);
+  const [replaceProgress, setReplaceProgress] = useState<ImportProgress>();
   const [reloadFailed, setReloadFailed] = useState(false);
   const notice = useNotice();
   const replaceRequest = useRef<AbortController | null>(null);
@@ -231,17 +244,22 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     const controller = new AbortController();
     replaceRequest.current = controller;
     setReplacing(true);
+    setReplaceProgress(undefined);
     try {
       if (!(await saveScriptsBeforeReplace(controller.signal))) return;
       await replaceSlides(presenterToken, file, controller.signal, {
         addPage: replacement.add,
+        showProgress: setReplaceProgress,
         reload: () => reloadSlides(controller.signal),
         restore: () => restoreSlides(controller.signal),
         notify: notice.show,
       });
     } finally {
       replaceRequest.current = null;
-      if (!controller.signal.aborted) setReplacing(false);
+      if (!controller.signal.aborted) {
+        setReplacing(false);
+        setReplaceProgress(undefined);
+      }
     }
   }
 
@@ -302,6 +320,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
       starting={starting}
       startFailed={startFailed}
       replacing={replacing}
+      replaceProgress={replaceProgress}
       reloadFailed={reloadFailed}
       onScriptChange={(index, script) => {
         setSlides((current) =>

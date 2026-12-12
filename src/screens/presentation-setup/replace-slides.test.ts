@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import type { ImportProgress } from "./import-progress";
 import { replaceSlides } from "./replace-slides";
 import { fakePdf, fakeServer } from "./test-helpers";
 
@@ -19,9 +20,11 @@ beforeEach(() => {
 
 async function replace() {
   const events: string[] = [];
+  const progresses: ImportProgress[] = [];
   let pages = 0;
   await replaceSlides("token", new File(["%PDF-"], "new.pdf"), new AbortController().signal, {
     addPage: () => events.push(`add ${++pages}`),
+    showProgress: (progress) => progresses.push(progress),
     restore: async () => {
       events.push("restore");
     },
@@ -30,13 +33,17 @@ async function replace() {
       events.push("reload");
     },
   });
-  return events;
+  return { events, progresses };
 }
 
 test("全ページを送れたとき、描いたページから順に出して引き直す", async () => {
   fakePdf.pageCount = 3;
 
-  expect(await replace()).toEqual(["add 1", "add 2", "add 3", "reload"]);
+  const { events, progresses } = await replace();
+
+  expect(events).toEqual(["add 1", "add 2", "add 3", "reload"]);
+  expect(progresses[0]).toEqual({ total: 3, rendered: 0, uploaded: 0 });
+  expect(progresses.at(-1)).toEqual({ total: 3, rendered: 3, uploaded: 3 });
   expect(fakeServer.uploaded.toSorted((a, b) => a - b)).toEqual([1, 2, 3]);
   expect(fakeServer.completed).toBe(1);
 });
@@ -44,7 +51,11 @@ test("全ページを送れたとき、描いたページから順に出して�
 test("1ページの PDF のとき、そのページを送って引き直す", async () => {
   fakePdf.pageCount = 1;
 
-  expect(await replace()).toEqual(["add 1", "reload"]);
+  const { events, progresses } = await replace();
+
+  expect(events).toEqual(["add 1", "reload"]);
+  expect(progresses[0]).toEqual({ total: 1, rendered: 0, uploaded: 0 });
+  expect(progresses.at(-1)).toEqual({ total: 1, rendered: 1, uploaded: 1 });
   expect(fakeServer.uploaded).toEqual([1]);
 });
 
@@ -56,10 +67,15 @@ test.each([
   fakePdf.pageCount = pageCount;
   fakeServer.failingSlide = failing;
 
-  const events = await replace();
+  const { events, progresses } = await replace();
 
   expect(events.slice(-2)).toEqual(["restore", `notify ${FAILED}`]);
   expect(events).not.toContain("reload");
+  expect(progresses.at(-1)).not.toEqual({
+    total: pageCount,
+    rendered: pageCount,
+    uploaded: pageCount,
+  });
   expect(fakeServer.completed).toBe(0);
 });
 
@@ -71,10 +87,15 @@ test.each([
   fakePdf.pageCount = pageCount;
   fakePdf.failingPage = failing;
 
-  const events = await replace();
+  const { events, progresses } = await replace();
 
   expect(events.slice(-2)).toEqual(["restore", `notify ${FAILED}`]);
   expect(events.filter((event) => event.startsWith("add"))).toHaveLength(failing - 1);
+  expect(progresses.at(-1)).not.toEqual({
+    total: pageCount,
+    rendered: pageCount,
+    uploaded: pageCount,
+  });
   expect(fakeServer.completed).toBe(0);
 });
 
@@ -82,7 +103,7 @@ test("PDF の送信を断られたとき、理由を知らせ、そのあとは�
   fakePdf.pageCount = 8;
   fakeServer.rejectedPdfStatus = 415;
 
-  const events = await replace();
+  const { events } = await replace();
   await fakePdf.closed();
 
   expect(events.slice(-2)).toEqual(["restore", "notify PDF ファイルを選んでください"]);
@@ -94,12 +115,14 @@ test("画面を離れたときは画面を変えず、残りのページを描�
   fakePdf.pageCount = 8;
   const left = new AbortController();
   const events: string[] = [];
+  const progresses: ImportProgress[] = [];
 
   await replaceSlides("token", new File(["%PDF-"], "new.pdf"), left.signal, {
     addPage: () => {
       events.push("add");
       left.abort();
     },
+    showProgress: (progress) => progresses.push(progress),
     restore: async () => {
       events.push("restore");
     },
@@ -111,6 +134,7 @@ test("画面を離れたときは画面を変えず、残りのページを描�
   await fakePdf.closed();
 
   expect(events).toEqual(["add"]);
+  expect(progresses).toEqual([{ total: 8, rendered: 0, uploaded: 0 }]);
   expect(fakeServer.uploaded).toEqual([]);
   expect(fakeServer.completed).toBe(0);
 });
