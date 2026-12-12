@@ -63,7 +63,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | --- | --- | --- | --- | --- |
 | `POST /api/presentations` | PDF を受け取り、準備中の発表を作る | クエリの `filename`（元のファイル名。末尾の `.pdf` を外して発表名にする）と `pageCount`（ページ数。1以上の整数）。本文は PDF そのもの。`Content-Type` は `application/pdf` | 201、`CreatedPresentation` | 400 `invalid_input`、413 `file_too_large`、415 `unsupported_file_type` |
 
-- PDF の大きさは `Content-Length` で確かめる。上限は50MBで、値は `shared/limits.ts` の `PDF_MAX_BYTES` にある
+- PDF の大きさは `Content-Length` で確かめる。上限は100MBで、値は `shared/limits.ts` の `PDF_MAX_BYTES` にある
 - `Content-Length` がないときと0のときは、400と `invalid_input` を返す（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
 
 ### 発表者用
