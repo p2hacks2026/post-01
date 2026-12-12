@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import type { ImportProgress } from "./import-progress";
 import { SlideImport } from "./import-slides";
 import { fakePdf, fakeServer } from "./test-helpers";
 
@@ -20,12 +21,15 @@ beforeEach(() => {
 // 画面に起きた変化を、起きた順に持つ
 function fakeScreen() {
   const events: string[] = [];
+  const progresses: ImportProgress[] = [];
   return {
     events,
+    progresses,
     pages: () => events.slice(events.lastIndexOf("discard") + 1).filter((e) => e === "add").length,
     addPage: () => void events.push("add"),
     discardPages: () => void events.push("discard"),
     showImporting: () => void events.push("importing"),
+    showProgress: (progress: ImportProgress) => void progresses.push(progress),
     showError: (error: string) => void events.push(`error ${error}`),
     open: vi.fn(async (): Promise<"names-save-failed" | "open-failed" | undefined> => undefined),
   };
@@ -40,6 +44,8 @@ test("全ページを送れたとき、描いたページを残したまま発�
   await new SlideImport().run(file, screen);
 
   expect(screen.events).toEqual(["discard", "importing", "add", "add", "add"]);
+  expect(screen.progresses[0]).toEqual({ total: 3, rendered: 0, uploaded: 0 });
+  expect(screen.progresses.at(-1)).toEqual({ total: 3, rendered: 3, uploaded: 3 });
   expect(screen.open).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ presenterToken: "token", filename: "a.pdf" }),
     expect.any(AbortSignal),
@@ -65,6 +71,11 @@ test.each([
     expect(atFailure).toBeGreaterThanOrEqual(failing);
     expect(screen.pages()).toBe(atFailure);
     expect(screen.events.at(-1)).toBe("error upload-failed");
+    expect(screen.progresses.at(-1)).not.toEqual({
+      total: pageCount,
+      rendered: pageCount,
+      uploaded: pageCount,
+    });
     expect(screen.open).not.toHaveBeenCalled();
     fakeServer.failingSlide = 0;
     await slideImport.run(undefined, screen);
@@ -73,6 +84,11 @@ test.each([
       Array.from({ length: pageCount }, (_unused, index) => index + 1),
     );
     expect(screen.pages()).toBe(pageCount);
+    expect(screen.progresses.at(-1)).toEqual({
+      total: pageCount,
+      rendered: pageCount,
+      uploaded: pageCount,
+    });
     expect(screen.events.filter((event) => event === "discard")).toHaveLength(1);
     expect(screen.open).toHaveBeenCalledOnce();
   },

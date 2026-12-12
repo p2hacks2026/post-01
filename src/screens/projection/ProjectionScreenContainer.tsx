@@ -77,10 +77,12 @@ function ConnectedProjection({
           joinCode={joinCode}
           onSlideKey={sendSlideKey}
         />
+      ) : state === "ended" ? (
+        <ProjectionScreen state="ended" onSlideKey={sendSlideKey} />
       ) : (
         imageUrl && (
           <ProjectionScreen
-            state={state}
+            state="presenting"
             imageUrl={imageUrl}
             exclamations={exclamations}
             onSlideKey={sendSlideKey}
