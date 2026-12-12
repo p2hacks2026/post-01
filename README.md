@@ -152,7 +152,7 @@ LT、ハッカソンの成果発表、授業での発表など、**スライド�
 
    Premoteの「！」は、ワァ！／アツイ！／ナイチャウ！／オモシロイ！／ナルホド！／キニナル！の6種類のキャラクターと色で、気持ちの種類まで表せます。
    いくつかのLT会、登壇イベントの実況チャンネルを分析し、この6種類に絞り込みました。
-   <img width="2475" height="412" alt="キャラクター一覧" src="https://github.com/user-attachments/assets/a793f376-ce06-4a15-9526-54a7bbe46c25" />
+<img width="2475" height="412" alt="image" src="https://github.com/user-attachments/assets/65abd866-f616-48b7-ad9d-974b78a657ac" />
 
 3. **聴き手の「盛り上がり」が、そのまま発表者へのフィードバックになる**
 
