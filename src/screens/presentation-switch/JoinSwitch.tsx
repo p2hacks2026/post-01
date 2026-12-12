@@ -34,7 +34,7 @@ function Connected({
 
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   const { presentation } = lookup;
-  const { state, currentSlide } = received ?? presentation;
+  const { state, currentSlide, startedAt } = received ?? presentation;
   const screen = joinScreenFor(state);
   switch (screen.screen) {
     case "start":
@@ -45,6 +45,7 @@ function Connected({
           <StartScreenContainer
             joinCode={joinCode}
             state={screen.state}
+            started={startedAt !== null}
             renderComment={(username) => (
               <CommentScreenContainer
                 joinCode={joinCode}

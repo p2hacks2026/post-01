@@ -8,11 +8,14 @@ import { setupButtonClass } from "./setup-button";
 export function PdfReplaceButton({
   replacing,
   disabled,
+  locked,
   onReplace,
   onReject,
 }: {
   replacing: boolean;
   disabled: boolean;
+  // 「！」が届いた発表では差し替えられないので、押せなくして理由を出す
+  locked: boolean;
   onReplace: (file: File) => void;
   // 選んだファイルを差し替えに使えないときは、確認を出さずにこれを呼ぶ
   onReject: (reason: PdfFileRejection) => void;
@@ -24,7 +27,7 @@ export function PdfReplaceButton({
     <>
       <button
         type="button"
-        disabled={disabled || replacing}
+        disabled={disabled || locked || replacing}
         className={`${setupButtonClass} w-full`}
         onClick={() => inputRef.current?.click()}
       >
@@ -37,6 +40,11 @@ export function PdfReplaceButton({
           {replacing ? "PDFを差し替えています" : "PDFを差し替える"}
         </span>
       </button>
+      {locked && (
+        <p className="mt-2 text-[13px] leading-[normal] font-bold whitespace-pre-line text-dark-text-muted">
+          {"「！」が届いた発表では、\nPDFを差し替えられません"}
+        </p>
+      )}
       <input
         ref={inputRef}
         type="file"
