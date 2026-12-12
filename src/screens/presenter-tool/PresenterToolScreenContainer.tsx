@@ -18,7 +18,13 @@ import { usePresentationConnection } from "../../features/sync/usePresentationCo
 import { elapsedTime } from "./elapsed-time";
 import { EndPresentation } from "./end-presentation";
 import { PresenterToolScreen } from "./PresenterToolScreen";
-import { addExclamations, recentExclamations } from "./recent-exclamations";
+import {
+  addExclamations,
+  changeReactionCounts,
+  reactionCountsFromList,
+  type ReactionCountsById,
+  recentExclamations,
+} from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
 import {
   addLoadedDeadlines,
@@ -65,6 +71,7 @@ export function PresenterToolScreenContainer({
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   // 言葉は「！」より少し遅れて届く
   const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
+  const [reactionCounts, setReactionCounts] = useState<ReactionCountsById>(() => new Map());
   const [exclamationsLoaded, setExclamationsLoaded] = useState(false);
   const [extractionDeadlines, setExtractionDeadlines] = useState<ExtractionDeadlines>(
     () => new Map(),
@@ -91,6 +98,7 @@ export function PresenterToolScreenContainer({
     const now = Date.now();
     setExclamations((current) => addExclamations(current, list.exclamations));
     setExclamationWords((current) => addExclamationWords(current, list.exclamationWords));
+    setReactionCounts(reactionCountsFromList(list.reactions));
     setExclamationsLoaded(true);
     setExtractionDeadlines((current) => addLoadedDeadlines(current, list.exclamations, now));
     setExtractionCheckedAt(now);
@@ -128,8 +136,8 @@ export function PresenterToolScreenContainer({
             setExtractionCheckedAt(Date.now());
             break;
           }
-          // TODO: コメントに付いたリアクションの件数を出す
           case "exclamation_reactions_changed":
+            setReactionCounts((current) => changeReactionCounts(current, message));
             break;
           case "timer_changed":
             timerSync.receive({ timerStartedAt: message.timerStartedAt });
@@ -220,6 +228,7 @@ export function PresenterToolScreenContainer({
           exclamations,
           // 一覧の応答の timeOrigin は使わない。この画面は、経過時間が動いていない間の「！」をすべて「開始前」と出す
           timer?.timerStartedAt ?? null,
+          reactionCounts,
         )}
         exclamationsLoading={exclamationsLoading}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}

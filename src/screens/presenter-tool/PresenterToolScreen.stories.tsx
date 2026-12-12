@@ -36,6 +36,7 @@ const recent: RecentExclamation[] = [
     username: "びっくりくん",
     presentationTime: "0:12",
     text: "プロセの完成度ではない",
+    reactionCounts: { wa: 5, omoshiroi: 2 },
   },
   {
     id: "2",
@@ -44,6 +45,7 @@ const recent: RecentExclamation[] = [
     username: "お兄さん",
     presentationTime: "0:12",
     text: "ガチで何を言っているの？？？",
+    reactionCounts: {},
   },
   {
     id: "1",
@@ -52,6 +54,7 @@ const recent: RecentExclamation[] = [
     username: "おじさん",
     presentationTime: "0:10",
     text: "可愛くなれて嬉しいナ😍",
+    reactionCounts: { naruhodo: 3 },
   },
 ];
 
@@ -392,6 +395,7 @@ export const ManyExclamations: Story = {
       username: i % 3 === 0 ? null : "聴取者",
       presentationTime: i < 13 ? `0:${String(12 - i).padStart(2, "0")}` : "開始前",
       text: `スライドを見て届いたコメント ${24 - i}`,
+      reactionCounts: i % 4 === 0 ? { wa: i + 1, atsui: 1 } : {},
     })),
   },
 };
@@ -406,6 +410,7 @@ export const RecentSlideNumbers: Story = {
         username: "gjpqy 太郎",
         presentationTime: "100:00",
         text: "Typography の happy query が2行になっても縦に切れないか確かめる",
+        reactionCounts: {},
       },
       {
         id: "r2",
@@ -414,6 +419,7 @@ export const RecentSlideNumbers: Story = {
         username: "Jiggly Puppy Query 太郎 gjpqy の長いユーザーネーム",
         presentationTime: "開始前",
         text: "長い名前のあとでも時刻と1枚目が折り返して崩れない",
+        reactionCounts: {},
       },
       {
         id: "r3",
@@ -422,6 +428,7 @@ export const RecentSlideNumbers: Story = {
         username: null,
         presentationTime: "0:45",
         text: "匿名の行でも12枚目とプレゼン時間が紛れない",
+        reactionCounts: {},
       },
       {
         id: "r4",
@@ -430,6 +437,7 @@ export const RecentSlideNumbers: Story = {
         username: "おもしろ太郎",
         presentationTime: "0:12",
         text: "オモシロイ！の行の見え方",
+        reactionCounts: {},
       },
       {
         id: "r5",
@@ -438,6 +446,7 @@ export const RecentSlideNumbers: Story = {
         username: "キニナル花子",
         presentationTime: "0:08",
         text: "キニナル！の行の見え方",
+        reactionCounts: {},
       },
       {
         id: "r6",
@@ -446,6 +455,7 @@ export const RecentSlideNumbers: Story = {
         username: "アツイ次郎",
         presentationTime: "0:03",
         text: "アツイ！の行の見え方",
+        reactionCounts: {},
       },
     ],
   },
@@ -744,6 +754,7 @@ export const SmallestTargetSize: Story = {
       username: i === 0 ? "gjpqy 太郎" : "聴取者",
       presentationTime: i === 1 ? "開始前" : "0:12",
       text: `2行になる長さのコメントでも、新しい2件が見える ${i}`,
+      reactionCounts: i === 0 ? { wa: 12, naichau: 3, kininaru: 1 } : {},
     })),
     wordCloud: tightCloud,
   },

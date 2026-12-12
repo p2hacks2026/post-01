@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ReactionCounts } from "@shared/exclamation";
 import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
 import { useLayoutEffect, useRef } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
@@ -8,6 +8,7 @@ import { rowMotions } from "./row-motions";
 export type RecentExclamation = Pick<Exclamation, "id" | "slideNumber" | "kind" | "username"> & {
   text: string;
   presentationTime: string;
+  reactionCounts: ReactionCounts;
 };
 
 const EASING = "cubic-bezier(.05, .7, .1, 1)";
