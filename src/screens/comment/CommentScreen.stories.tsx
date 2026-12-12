@@ -440,3 +440,26 @@ export const PastSlideWithoutUpdate: Story = {
     onReturnToLatest: fn(),
   },
 };
+
+export const MidScroll: Story = {
+  args: {
+    slideNumber: 2,
+    slideImageUrl,
+    slides: THREE_SLIDES,
+    presenterSlide: 3,
+    hasSlideUpdate: true,
+    exclamations: PAST_SLIDE_CONVERSATION,
+    onViewingSlideChange: fn(),
+    onReturnToLatest: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const scroller = canvasElement.querySelector<HTMLDivElement>("main .overflow-y-auto");
+    const firstSlide = canvasElement.querySelector<HTMLDivElement>('[data-slide-number="1"]');
+    if (!scroller || !firstSlide) return;
+    const step = firstSlide.offsetHeight + 48;
+    // 2 枚目と 3 枚目のちょうど中間位置で止め、スライドに暗幕が付いてこないことを確かめる
+    scroller.style.scrollSnapType = "none";
+    scroller.scrollTop = Math.round(step * 1.45);
+  },
+};

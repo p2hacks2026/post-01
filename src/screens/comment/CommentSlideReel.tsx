@@ -26,11 +26,15 @@ const BOTTOM_BREATHING_SPACE = 20;
 const PROGRAMMATIC_SCROLL_IDLE_MS = 160;
 const PROGRAMMATIC_SCROLL_TOLERANCE_PX = 2;
 
-// Figma 1366:6731 / 1366:7219 の前後スライドの暗グラデーション（実スライド画像上で上下対称に溶かす）
-const ABOVE_SLIDE_FADE =
-  "linear-gradient(180deg, rgb(30, 30, 30) 0%, rgb(30, 30, 30) 92.2%, rgba(30, 30, 30, 0.895) 95.7%, rgba(30, 30, 30, 0.68) 100%)";
-const BELOW_SLIDE_FADE =
-  "linear-gradient(180deg, rgba(30, 30, 30, 0.68) 0%, rgba(30, 30, 30, 0.895) 4.3%, rgb(30, 30, 30) 7.8%, rgb(30, 30, 30) 100%)";
+// ビューポート上下端の固定フェード。中央のスライド本体（赤枠・左上ラベル含む）は完全に不透明（1.0）とし、
+// 上下にのぞく前後スライドだけを画面端に向かって継ぎ目なくなめらかに背景色へ溶かす。
+const REEL_EDGE_MASK = [
+  "linear-gradient(to bottom,",
+  "transparent 0px,",
+  "black max(0px, calc(var(--comment-slide-top) - 24px)),",
+  "black min(100%, calc(var(--comment-slide-bottom) + 8px)),",
+  "transparent 100%)",
+].join(" ");
 
 export type CommentSlideReelSlide = {
   slideNumber: number;
@@ -168,16 +172,27 @@ export function CommentSlideReel({
   }, [viewingSlide, slides.length]);
 
   // 画面リサイズ時に見ているスライドが中央からずれないよう即座に追従させる
+  const syncOnResize = useEffectEvent(() => {
+    if (programmaticTargetTopRef.current !== null) return;
+    scrollToSlide(viewingSlide, false);
+  });
+
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (container === null || typeof ResizeObserver === "undefined") return;
+    let lastWidth = container.clientWidth;
+    let lastHeight = container.clientHeight;
     const observer = new ResizeObserver(() => {
-      if (programmaticTargetTopRef.current !== null) return;
-      scrollToSlide(viewingSlide, false);
+      const nextWidth = container.clientWidth;
+      const nextHeight = container.clientHeight;
+      if (nextWidth === lastWidth && nextHeight === lastHeight) return;
+      lastWidth = nextWidth;
+      lastHeight = nextHeight;
+      syncOnResize();
     });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [viewingSlide]);
+  }, []);
 
   // scrollend 対応環境ではプログラムによるスムーズスクロール終了を即座に検知する
   useEffect(() => {
@@ -266,6 +281,8 @@ export function CommentSlideReel({
     containerType: "size",
     "--comment-slide-height": `min(562.5px, calc((100cqw - 48px) * 9 / 16), max(120px, calc(100cqh - ${reservedVertical}px)))`,
     "--comment-slide-width": "calc(var(--comment-slide-height) * 16 / 9)",
+    "--comment-slide-top": "calc((100cqh - var(--comment-slide-height)) / 2)",
+    "--comment-slide-bottom": "calc((100cqh + var(--comment-slide-height)) / 2)",
   } as CSSProperties;
 
   return (
@@ -283,13 +300,14 @@ export function CommentSlideReel({
         onScroll={handleScroll}
         onWheel={handleUserScrollStart}
         onTouchStart={handleUserScrollStart}
+        style={{ maskImage: REEL_EDGE_MASK, WebkitMaskImage: REEL_EDGE_MASK }}
         className="relative h-full w-full snap-y snap-proximity [scrollbar-width:none] overflow-y-auto overscroll-y-contain [&::-webkit-scrollbar]:hidden"
       >
         <div
           className="relative flex min-h-full flex-col items-center gap-12 px-6"
           style={{
-            paddingTop: "calc((100cqh - var(--comment-slide-height)) / 2)",
-            paddingBottom: "calc((100cqh - var(--comment-slide-height)) / 2)",
+            paddingTop: "var(--comment-slide-top)",
+            paddingBottom: "var(--comment-slide-top)",
           }}
         >
           {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」と入力の枠はこの上に重ねる */}
@@ -305,12 +323,6 @@ export function CommentSlideReel({
             const isViewing = slide.slideNumber === viewingSlide;
             const isPresenterCurrent =
               presenterSlide !== null && slide.slideNumber === presenterSlide;
-            const fadeBackground =
-              slide.slideNumber < viewingSlide
-                ? ABOVE_SLIDE_FADE
-                : slide.slideNumber > viewingSlide
-                  ? BELOW_SLIDE_FADE
-                  : undefined;
 
             return (
               <div
@@ -367,15 +379,6 @@ export function CommentSlideReel({
                     ))}
                 </div>
 
-                {/* 前後ののぞいているスライドを背景色へ溶かす暗グラデーション（赤枠より下に置く） */}
-                {fadeBackground !== undefined && (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 transition-opacity duration-200"
-                    style={{ backgroundImage: fadeBackground }}
-                  />
-                )}
-
                 {isViewing && (
                   <>
                     {renderSlideOverlay?.(slide.slideNumber)}
@@ -387,12 +390,6 @@ export function CommentSlideReel({
           })}
         </div>
       </div>
-
-      {/* スクロール中も画面上端が硬く切れないようにする薄い上端フェード */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-linear-to-b from-dark-bg to-dark-bg/0"
-      />
 
       {/* 種類のバーと「最新のスライドに戻る」ボタン。見ているスライドの少し下に固定配置する */}
       <div

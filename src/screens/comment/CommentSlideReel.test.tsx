@@ -98,7 +98,7 @@ test("前のスライドに戻っているとき、下の現在スライドに�
   expect(html).toContain("更新があります");
 });
 
-test("縦スクロール領域に snap-y snap-proximity、各スライドに snap-center が付く", () => {
+test("縦スクロール領域に snap-y snap-proximity と固定の上下マスクが付き、各スライド個別の暗幕は付かない", () => {
   const html = renderToStaticMarkup(
     <CommentSlideReel
       slides={slides}
@@ -115,4 +115,6 @@ test("縦スクロール領域に snap-y snap-proximity、各スライドに sna
 
   expect(html).toContain("snap-y snap-proximity");
   expect(html).toContain("snap-center");
+  expect(html).toContain("mask-image:linear-gradient(to bottom");
+  expect(html).not.toContain("background-image:linear-gradient");
 });
