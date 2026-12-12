@@ -172,6 +172,108 @@ export const WithBubbles: Story = {
     const [first, second] = canvas.getAllByRole("button", { name: "ワァ！" });
     await userEvent.click(first!);
     await userEvent.hover(second!);
+    await expect(canvasElement.querySelector('[style*="translate3d"]')).toBeNull();
+  },
+};
+
+export const HoverExclamationHidesGhost: Story = {
+  args: {
+    slideNumber: 1,
+    exclamations: [
+      comment("h1", 0, 1, "wa", "この視点はなかった！", {
+        username: "test1",
+        position: { x: 0.35, y: 0.45 },
+      }),
+      comment("h2", 1, 1, "naruhodo", "ここ分かりやすい！", {
+        username: "test2",
+        position: { x: 0.72, y: 0.36 },
+      }),
+      comment("h3", 2, 1, "atsui", null, { position: { x: 0.55, y: 0.62 } }),
+      comment("h4", 3, 2, "omoshiroi", "2枚目のコメント", {
+        username: "test3",
+        position: { x: 0.4, y: 0.5 },
+      }),
+    ],
+  },
+  render: function Render(args) {
+    const [slideNumber, setSlideNumber] = useState(args.slideNumber);
+    return (
+      <CommentScreen
+        {...args}
+        slideNumber={slideNumber}
+        onStepSlide={(direction) =>
+          setSlideNumber((current) =>
+            direction === "next" ? current + 1 : Math.max(1, current - 1),
+          )
+        }
+      />
+    );
+  },
+  play: async ({ canvasElement, args }) => {
+    const user = userEvent.setup();
+    const canvas = within(canvasElement);
+    const slideStage = () => within(canvas.getByRole("img", { name: /スライド/ }).parentElement!);
+    const preview = () => canvasElement.querySelector('[style*="translate3d"]');
+    const centerOf = (element: HTMLElement) => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    };
+
+    // スライド上の何もない場所へポインタを動かすとカーソル追従プレビューが出る
+    const emptyPoint = slidePoint(canvasElement, 0.2, 0.3);
+    await user.pointer({
+      target: emptyPoint.button,
+      coords: { x: emptyPoint.clientX, y: emptyPoint.clientY },
+    });
+    await waitFor(() => expect(preview()).not.toBeNull());
+
+    // 位置つきコメントの点へホバーするとプレビューが消え、吹き出しが見える
+    const commentDot = slideStage().getByRole("button", { name: "ワァ！" });
+    await user.pointer({ target: commentDot, coords: centerOf(commentDot) });
+    await waitFor(() => expect(preview()).toBeNull());
+    await expect(slideStage().getByText("この視点はなかった！")).toBeVisible();
+
+    // 点から外れてスライド上の何もない場所へ戻るとプレビューが即座に再表示される
+    await user.pointer({
+      target: emptyPoint.button,
+      coords: { x: emptyPoint.clientX, y: emptyPoint.clientY },
+    });
+    await waitFor(() => expect(preview()).not.toBeNull());
+
+    // 文章なしリアクションの点へホバーしてもプレビューが消える
+    const reactionDot = slideStage().getByRole("button", { name: "アツイ！" });
+    await user.pointer({ target: reactionDot, coords: centerOf(reactionDot) });
+    await waitFor(() => expect(preview()).toBeNull());
+
+    // 点にホバーしたままスライドを切り替えるとホバー状態が解除されプレビューが再表示される
+    await fireEvent.keyDown(window, { key: "ArrowDown" });
+    await waitFor(() =>
+      expect(canvas.getByRole("img", { name: "2 枚目のスライド" })).toBeVisible(),
+    );
+    await waitFor(() => expect(preview()).not.toBeNull());
+
+    // 1枚目へ戻って空きスペースをクリックしても既存の設置挙動は変わらない
+    await fireEvent.keyDown(window, { key: "ArrowUp" });
+    await waitFor(() =>
+      expect(canvas.getByRole("img", { name: "1 枚目のスライド" })).toBeVisible(),
+    );
+    await fireEvent.click(emptyPoint.button, {
+      clientX: emptyPoint.clientX,
+      clientY: emptyPoint.clientY,
+    });
+    await waitFor(() =>
+      expect(args.onSubmit).toHaveBeenLastCalledWith({
+        slideNumber: 1,
+        position: { x: expect.closeTo(0.2, 1), y: expect.closeTo(0.3, 1) },
+        kind: "wa",
+      }),
+    );
+
+    // 最終表示は点ホバー中（吹き出し表示・プレビュー非表示）にして見た目を確認できるようにする
+    const firstDot = slideStage().getByRole("button", { name: "ワァ！" });
+    await user.pointer({ target: firstDot, coords: centerOf(firstDot) });
+    await waitFor(() => expect(preview()).toBeNull());
+    await expect(slideStage().getByText("この視点はなかった！")).toBeVisible();
   },
 };
 

@@ -12,3 +12,11 @@ export function addExclamations(
 export function slideToShow(currentSlide: number | null, heldSlide: number | null): number | null {
   return heldSlide ?? currentSlide;
 }
+
+// スライド上の既存の「！」にカーソルを乗せている間はカーソル追従プレビューを出さない
+export function cursorDraftPosition(
+  cursorPosition: { x: number; y: number } | null,
+  hoveredExclamationId: string | null,
+): { x: number; y: number } | null {
+  return hoveredExclamationId === null ? cursorPosition : null;
+}
