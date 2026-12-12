@@ -5,6 +5,8 @@ import { AnchoredBubble } from "./AnchoredBubble";
 type SlideExclamationProps = {
   exclamation: Pick<Exclamation, "kind" | "text"> & { position: ExclamationPosition };
   bubbleVisible: boolean;
+  // 置かれた直後の3秒自動表示中はキャラクターを出し、ホバー表示では点に向ける
+  showCharacter?: boolean;
   highlighted?: boolean;
   onHoverChange: (hovered: boolean) => void;
   // 点の上を押してもスライド上のクリックとして扱う（吹き出し固定は行わない）
@@ -14,6 +16,7 @@ type SlideExclamationProps = {
 export function SlideExclamation({
   exclamation: { position, kind, text },
   bubbleVisible,
+  showCharacter = false,
   highlighted = false,
   onHoverChange,
   onPress,
@@ -39,7 +42,11 @@ export function SlideExclamation({
         }}
       />
       {bubbleVisible && text !== null && text.trim() !== "" && (
-        <AnchoredBubble position={position} kind={kind} text={text} />
+        <AnchoredBubble
+          position={position}
+          text={text}
+          character={showCharacter ? kind : undefined}
+        />
       )}
     </>
   );

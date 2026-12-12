@@ -11,8 +11,7 @@ test("文字があるとき translate3d と will-change: transform で半透明�
   expect(html).toContain("left:0;top:0");
   expect(html).toContain("transform:translate3d(50%, 45%, 0)");
   expect(html).toContain("will-change:transform");
-  expect(html).toContain("opacity-50");
-  expect(html).toContain("opacity-60");
+  expect(html).toContain("opacity-55");
   expect(html).toContain(getExclamationKind("wa").color);
   expect(html).toContain("コメントコメント");
 });
