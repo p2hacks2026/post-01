@@ -34,6 +34,9 @@ function ByState({
   // 開始の確認で発表画面を開けなかったことを、発表者ツール画面に替わったあとに出すので、ここで持つ
   const [displayOpenFailed, setDisplayOpenFailed] = useState(false);
   const onDisplayOpen = (opened: boolean) => setDisplayOpenFailed(!opened);
+  // 開いたときに引いた発表は、状態が変わるまでは振り返り画面でも使える。発表に戻ったあとの終了では時刻が古い
+  const [stateChanged, setStateChanged] = useState(false);
+  if (!stateChanged && state !== presentation.state) setStateChanged(true);
   // 発表者ツール画面は自分で WebSocket につないで切れたことを出すので、それ以外の画面のときだけここで出す
   switch (presenterScreenFor(state)) {
     case "presentation-setup":
@@ -60,7 +63,11 @@ function ByState({
       return (
         <>
           <ConnectionLostNotice status={status} />
-          <ReviewScreenContainer view="presenter" presenterToken={presenterToken} />
+          <ReviewScreenContainer
+            view="presenter"
+            presenterToken={presenterToken}
+            openedPresentation={stateChanged ? null : presentation}
+          />
         </>
       );
   }
