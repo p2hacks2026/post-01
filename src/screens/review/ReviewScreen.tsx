@@ -1,12 +1,16 @@
+import "@fontsource/noto-sans-jp/700.css";
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
-import { IconFileExport } from "@tabler/icons-react";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { IconFileExport, IconPlayerPlay } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import { currentSlideIndex } from "./current-slide";
 import { ExclamationCounts } from "./ExclamationCounts";
 import { formatPresentationTime } from "./presentation-time";
+import { reviewButtonClass } from "./review-button";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
 
@@ -27,15 +31,22 @@ export type ReviewContent = {
   wordCloud: ReactNode;
 };
 
-// 発表者用 URL では発表者用の表示、参加リンクでは HTML 出力ボタンのない聴取者用の表示にする
+// 発表者用 URL では発表者用の表示、参加リンクでは「発表に戻る」と HTML 出力ボタンのない聴取者用の表示にする
 export type ReviewScreenProps = ReviewContent &
   (
-    | { view: "presenter"; exportHtmlStatus: ExportHtmlStatus; onExportHtml: () => void }
+    | {
+        view: "presenter";
+        exportHtmlStatus: ExportHtmlStatus;
+        onExportHtml: () => void;
+        onResume: () => void;
+      }
     | { view: "audience" }
   );
 
-// HTML ファイルを作っている間は exporting、作れなかったら failed
-export type ExportHtmlStatus = "idle" | "exporting" | "failed";
+// HTML ファイルを作っている間は exporting で、done は画像を入れ終えたスライドの枚数
+export type ExportHtmlStatus =
+  | { kind: "idle" }
+  | { kind: "exporting"; done: number; total: number };
 
 export function ReviewScreen(props: ReviewScreenProps) {
   const {
@@ -111,7 +122,10 @@ export function ReviewScreen(props: ReviewScreenProps) {
             {formatPresentationTime(startedAt, timeOrigin, endedAt)}
           </p>
           {props.view === "presenter" && (
-            <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
+            <div className="flex items-center gap-2">
+              <ResumeButton onResume={props.onResume} />
+              <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
+            </div>
           )}
         </div>
         <ExclamationCounts counts={exclamationCounts} />
@@ -139,6 +153,23 @@ export function ReviewScreen(props: ReviewScreenProps) {
   );
 }
 
+function ResumeButton({ onResume }: { onResume: () => void }) {
+  return (
+    <AlertDialog.Root>
+      <AlertDialog.Trigger className={reviewButtonClass}>
+        <IconPlayerPlay aria-hidden="true" className="size-6" />
+        発表に戻る
+      </AlertDialog.Trigger>
+      <ConfirmDialogPopup
+        title="発表に戻りますか？"
+        description="最後に出していたスライドから続けます"
+        confirmLabel="発表に戻る"
+        onConfirm={onResume}
+      />
+    </AlertDialog.Root>
+  );
+}
+
 function HtmlExportButton({
   status,
   onExport,
@@ -146,23 +177,41 @@ function HtmlExportButton({
   status: ExportHtmlStatus;
   onExport: () => void;
 }) {
+  // 数字の文字のファイルはワードクラウドでは読み込まれないので、押した直後に代わりの書体で描かれないよう先に読み込む
+  useEffect(() => {
+    document.fonts.load('700 16px "Noto Sans JP"', "0123456789 /").catch(() => {});
+  }, []);
   return (
-    <>
-      {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
-      {status === "failed" && (
-        <p role="alert" className="shrink-0 text-sm font-bold text-error">
-          HTMLファイルを作れませんでした
-        </p>
+    <button
+      type="button"
+      disabled={status.kind === "exporting"}
+      className={reviewButtonClass}
+      onClick={onExport}
+    >
+      <IconFileExport aria-hidden className="size-6" />
+      {status.kind === "exporting" ? (
+        <ExportProgress done={status.done} total={status.total} />
+      ) : (
+        "HTML出力"
       )}
-      <button
-        type="button"
-        disabled={status === "exporting"}
-        className="flex h-10 shrink-0 items-center gap-2.5 rounded-[7px] border border-dark-border bg-dark-surface p-2 font-bold disabled:opacity-50"
-        onClick={onExport}
-      >
-        <IconFileExport aria-hidden className="size-6" />
-        {status === "exporting" ? "作成中…" : "HTML出力"}
-      </button>
+    </button>
+  );
+}
+
+// 枚数が増えてもボタンの幅が変わらないよう、最後の枚数の文で幅を取っておく
+// 数字は幅のそろう Noto Sans JP で書き、数が進んでも文字が左右に動かないようにする
+function ExportProgress({ done, total }: { done: number; total: number }) {
+  const label = (count: number) => (
+    <>
+      作成中 <span className="font-noto">{`${count} / ${total}`}</span>ページ
     </>
+  );
+  return (
+    <span className="grid">
+      <span aria-hidden className="invisible [grid-area:1/1]">
+        {label(total)}
+      </span>
+      <span className="[grid-area:1/1]">{label(done)}</span>
+    </span>
   );
 }
