@@ -6,7 +6,7 @@
 
 ## 背景
 
-[138](138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) は、本人の ID を使うルートで、cookie がなければ新しい ID を発行すると決めていた。聴取者の「！」とリアクションの回数に上限を付けることになり（[148](148-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）、回数を本人の ID ごとに数える。cookie がないたびに新しい ID を発行すると、cookie を送らないだけで上限から逃れられる。この ADR は 138 を置き換え、ID を発行するルートと、cookie がないときの扱いを変える。そのほかの決定は 138 から書き写した。
+[138](138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) は、本人の ID を使うルートで、cookie がなければ新しい ID を発行すると決めていた。聴取者の「！」とリアクションの回数に上限を付けることになり（[149](149-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）、回数を本人の ID ごとに数える。cookie がないたびに新しい ID を発行すると、cookie を送らないだけで上限から逃れられる。この ADR は 138 を置き換え、ID を発行するルートと、cookie がないときの扱いを変える。そのほかの決定は 138 から書き写した。
 
 以下は 138 の背景である。
 
@@ -48,7 +48,7 @@
 - 付ける操作は `PUT /api/join/:joinCode/exclamations/:exclamationId/reactions/:kind`、外す操作は同じパスの `DELETE` にする。本文はなく、成功したら204を返す
 - 種類はパスで受け取り、`shared/exclamation-kinds.ts` の種類の ID で確かめる
 - 付いている種類への `PUT` と、付いていない種類への `DELETE` も204を返す
-- 受け付けるのは発表中の発表だけにする。ルートは Durable Object の `admitAudience` で状態を読み、回数を数えてから D1 を読み書きする（[148](148-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）
+- 受け付けるのは発表中の発表だけにする。ルートは Durable Object の `admitAudience` で状態を読み、回数を数えてから D1 を読み書きする（[149](149-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）
 - 断るときのステータスとコードは [140](140-return-api-errors-as-status-and-error-code-including-comment-not-found.md) で決める
 - 「自分が付けた種類」の枠は、本人の画面が押したときに付け外しし、`PUT` と `DELETE` が2xx 以外を返したら元に戻す
 
