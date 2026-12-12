@@ -29,7 +29,8 @@ export function KindAnimation({
       renderer: "svg",
       loop,
       autoplay: true,
-      animationData: animations[kind],
+      // lottie-web は渡した JSON に関数を書き込むので、共有の JSON は渡さず写しを渡す
+      animationData: structuredClone(animations[kind]),
     });
     animation.addEventListener("complete", complete);
     if (startAtMs >= 1000 / animations[kind].fr) {
