@@ -2,7 +2,6 @@ import { blankToNull, type Exclamation, type NewExclamation } from "@shared/excl
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { AnchoredBubble } from "./AnchoredBubble";
 import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
 import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
 import { cursorDraftPosition } from "./comment-state";
@@ -13,21 +12,30 @@ import { CommentSlideStage } from "./CommentSlideStage";
 import { CursorDraftPreview } from "./CursorDraftPreview";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
-import { useExclamationBubbles } from "./useExclamationBubbles";
+import type { PositionedBubbleOptions } from "./positioned-bubble-state";
+import {
+  type ArrivedExclamation,
+  type ExclamationBubbles,
+  useExclamationBubbles,
+} from "./useExclamationBubbles";
+import { useSlideAnimations } from "./useSlideAnimations";
 
-const OWN_BUBBLE_MILLISECONDS = 3000;
 // 種類のバーの高さと、スライドとの間の高さ
 const KIND_BAR_GAP = 12;
 const KIND_BAR_HEIGHT = 82;
 
 type Position = { x: number; y: number };
-type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 
 type CommentScreenProps = {
   slideNumber: number;
   slideImageUrl: string;
   // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
   exclamations: readonly Exclamation[];
+  // WebSocket 等で新しく届いた「！」。今見ているスライドのものにアニメーションを出し、位置つきコメントは文章も3秒自動表示する
+  arrivedExclamations?: readonly ArrivedExclamation[];
+  // スライド上の点とコメント欄の相互強調状態を外から共有したいときに渡す
+  bubbles?: ExclamationBubbles;
+  bubbleOptions?: PositionedBubbleOptions;
   reactions: CommentReactions;
   // on が true なら付け、false なら外す
   onReact: (exclamationId: string, kind: ExclamationKindId, on: boolean) => void;
@@ -45,6 +53,9 @@ export function CommentScreen({
   slideNumber,
   slideImageUrl,
   exclamations,
+  arrivedExclamations,
+  bubbles: externalBubbles,
+  bubbleOptions,
   reactions,
   onReact,
   onSubmit,
@@ -56,23 +67,25 @@ export function CommentScreen({
   const [draftText, setDraftText] = useState("");
   const [cursorPosition, setCursorPosition] = useState<Position | null>(null);
   const keyboardFocusedRef = useRef<Element | null>(null);
-  const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
   const [ownCommentCount, setOwnCommentCount] = useState(0);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
-  const [previousSlideNumber, setPreviousSlideNumber] = useState(slideNumber);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // 種類を選ぶ一覧を出しているコメント。出している間はコメント欄を自動で動かさない
   const [pickerFor, setPickerFor] = useState<string | null>(null);
-  const bubbles = useExclamationBubbles(slideNumber);
+  const internalBubbles = useExclamationBubbles(
+    slideNumber,
+    externalBubbles === undefined ? { ...bubbleOptions, arrivedExclamations } : undefined,
+  );
+  const bubbles = externalBubbles ?? internalBubbles;
+  // 位置つきのコメントは、文章が出ている間キャラクターを止める
+  const animations = useSlideAnimations(
+    slideNumber,
+    arrivedExclamations,
+    bubbles.state.autoDurationMs,
+  );
   const previewPosition = cursorDraftPosition(cursorPosition, bubbles.hoveredId);
   const sending = submission === "sending";
   const hasDraft = blankToNull(draftText) !== null;
-
-  useEffect(() => {
-    if (ownBubble === null) return;
-    const timer = setTimeout(() => setOwnBubble(null), OWN_BUBBLE_MILLISECONDS);
-    return () => clearTimeout(timer);
-  }, [ownBubble]);
 
   const notifyInputOpen = useEffectEvent((open: boolean) => {
     onInputOpenChange?.(open);
@@ -83,11 +96,6 @@ export function CommentScreen({
     previousHasDraftRef.current = hasDraft;
     notifyInputOpen(hasDraft);
   }, [hasDraft]);
-
-  if (previousSlideNumber !== slideNumber) {
-    setPreviousSlideNumber(slideNumber);
-    setOwnBubble(null);
-  }
 
   function placeReaction(position: Position, kind: ExclamationKindId) {
     void onSubmit({ slideNumber, position, kind }).catch(() => {});
@@ -111,7 +119,6 @@ export function CommentScreen({
     }
     setSubmission("idle");
     setDraftText("");
-    setOwnBubble({ position, kind, text });
     notifyOwnCommentSent();
   }
 
@@ -144,15 +151,9 @@ export function CommentScreen({
 
   function handleBackgroundPress(point: Position, slide: DOMRect) {
     inputRef.current?.blur();
-    if (bubbles.pinnedId !== null) return bubbles.unpin();
     if (isInSlide(point, slide)) {
       placeAtSlide(toSlideRatio(point, slide), selectedKindId);
     }
-  }
-
-  function pressExclamation(id: string) {
-    inputRef.current?.blur();
-    bubbles.pin(id);
   }
 
   const handleWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -238,8 +239,6 @@ export function CommentScreen({
     };
   }, []);
 
-  const shownOwnBubble = ownBubble !== null && ownBubble.text.trim() !== "" ? ownBubble : null;
-
   return (
     <div className="flex h-dvh overflow-hidden bg-dark-bg py-6 pr-6">
       <CommentSlideStage
@@ -247,21 +246,13 @@ export function CommentScreen({
         slideImageUrl={slideImageUrl}
         exclamations={exclamations}
         bubbles={bubbles}
-        bubbleHiddenAt={shownOwnBubble?.position}
+        animations={animations}
         onBackgroundPress={handleBackgroundPress}
-        onExclamationPress={pressExclamation}
         onCursorPositionChange={setCursorPosition}
         footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
-        {shownOwnBubble !== null && (
-          <AnchoredBubble
-            position={shownOwnBubble.position}
-            text={shownOwnBubble.text}
-            character={shownOwnBubble.kind}
-          />
-        )}
         {previewPosition !== null && (
           <CursorDraftPreview position={previewPosition} kindId={selectedKindId} text={draftText} />
         )}
@@ -269,6 +260,8 @@ export function CommentScreen({
       <CommentPanel
         exclamations={exclamations}
         autoScrollPaused={pickerFor !== null}
+        isCommentHighlighted={bubbles.isCommentHighlighted}
+        onCommentHoverChange={bubbles.setCommentHovered}
         scrollToBottomTrigger={ownCommentCount}
         renderReactions={(id) => (
           <CommentReactionRow

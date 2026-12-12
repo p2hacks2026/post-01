@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { cursorDraftPosition } from "./comment-state";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { CursorDraftPreview } from "./CursorDraftPreview";
+import { createPositionedBubbleState } from "./positioned-bubble-state";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
 
 const SAMPLE_EXCLAMATIONS: Exclamation[] = [
@@ -27,13 +28,18 @@ const SAMPLE_EXCLAMATIONS: Exclamation[] = [
   },
 ];
 
-function bubblesWith(hoveredId: string | null, pinnedId: string | null = null): ExclamationBubbles {
+function bubblesWith(hoveredId: string | null): ExclamationBubbles {
+  const base = createPositionedBubbleState(1);
   return {
+    state: { ...base, hoveredDotId: hoveredId },
     hoveredId,
-    pinnedId,
-    setHovered: () => {},
-    pin: () => {},
-    unpin: () => {},
+    isBubbleVisible: (id) => id === hoveredId,
+    isAutoShown: () => false,
+    isDotHighlighted: () => false,
+    isCommentHighlighted: (id) => id === hoveredId,
+    setDotHovered: () => {},
+    setCommentHovered: () => {},
+    notifyArrived: () => {},
   };
 }
 
@@ -46,8 +52,8 @@ function renderStage(hoveredId: string | null, cursorPosition: { x: number; y: n
       slideImageUrl="/slide-1.webp"
       exclamations={SAMPLE_EXCLAMATIONS}
       bubbles={bubbles}
+      animations={[]}
       onBackgroundPress={() => {}}
-      onExclamationPress={() => {}}
       footer={<div />}
       footerGap={12}
       footerHeight={82}
@@ -88,9 +94,9 @@ function renderHoveredComment(bubbleHiddenAt: { x: number; y: number } | null) {
       slideImageUrl="/slide-1.webp"
       exclamations={SAMPLE_EXCLAMATIONS}
       bubbles={bubblesWith("comment-dot")}
+      animations={[]}
       bubbleHiddenAt={bubbleHiddenAt}
       onBackgroundPress={() => {}}
-      onExclamationPress={() => {}}
       footer={<div />}
       footerGap={12}
       footerHeight={82}
