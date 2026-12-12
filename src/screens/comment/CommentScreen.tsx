@@ -1,17 +1,13 @@
-import type { Exclamation, NewExclamation } from "@shared/exclamation";
-import {
-  EXCLAMATION_KINDS,
-  getExclamationKind,
-  type ExclamationKindId,
-} from "@shared/exclamation-kinds";
+import { blankToNull, type Exclamation, type NewExclamation } from "@shared/exclamation";
+import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
-import { useEffect, useState } from "react";
-import { CommentInput } from "../../components/CommentInput";
-import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import { Anchored } from "./Anchored";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnchoredBubble } from "./AnchoredBubble";
+import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
+import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
 import { CommentSlideStage } from "./CommentSlideStage";
+import { CursorDraftPreview } from "./CursorDraftPreview";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
 import { useExclamationBubbles } from "./useExclamationBubbles";
@@ -19,7 +15,7 @@ import { useExclamationBubbles } from "./useExclamationBubbles";
 const OWN_BUBBLE_MILLISECONDS = 3000;
 // 種類のバーの高さと、スライドとの間の高さ
 const KIND_BAR_GAP = 12;
-const KIND_BAR_HEIGHT = 78;
+const KIND_BAR_HEIGHT = 82;
 
 type Position = { x: number; y: number };
 type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
@@ -29,12 +25,21 @@ type CommentScreenProps = {
   slideImageUrl: string;
   // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
   exclamations: readonly Exclamation[];
-  // 解決すると送信に成功したものとして入力の枠を閉じ、拒否すると枠に失敗を出す
+  // 解決すると送信に成功したものとして扱い、拒否すると入力欄に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
-  // 入力の枠が出ている間は、呼び出し側がスライドを切り替えないようにする。
-  // 枠が出たまま CommentScreen を外したときは false を呼ばないので、外した側が閉じたものとして扱う
-  onInputOpenChange: (open: boolean) => void;
+  // 入力欄に文字がある間は、呼び出し側がスライドを切り替えないようにする（#322 まで暫定）
+  onInputOpenChange?: (open: boolean) => void;
+  // 自分がコメントを送ったあとに呼ぶ
+  onOwnCommentSent?: () => void;
+  // ↑ / ↓ で前後のスライドへ動く口（#322 で接続する）
+  onStepSlide?: (direction: CommentSlideDirection) => void;
 };
+
+function isFocusableButton(target: EventTarget | null) {
+  if (!(target instanceof Element)) return false;
+  const button = target.closest("button");
+  return button !== null && button.tabIndex >= 0;
+}
 
 export function CommentScreen({
   slideNumber,
@@ -42,15 +47,21 @@ export function CommentScreen({
   exclamations,
   onSubmit,
   onInputOpenChange,
+  onOwnCommentSent,
+  onStepSlide,
 }: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
-  const [draft, setDraft] = useState<{ position: Position; text: string } | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [cursorPosition, setCursorPosition] = useState<Position | null>(null);
+  const cursorPositionRef = useRef<Position | null>(null);
   const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
+  const [ownCommentCount, setOwnCommentCount] = useState(0);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
   const [previousSlideNumber, setPreviousSlideNumber] = useState(slideNumber);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const bubbles = useExclamationBubbles(slideNumber);
   const sending = submission === "sending";
-  const selectedKind = getExclamationKind(selectedKindId);
+  const hasDraft = blankToNull(draftText) !== null;
 
   useEffect(() => {
     if (ownBubble === null) return;
@@ -58,55 +69,155 @@ export function CommentScreen({
     return () => clearTimeout(timer);
   }, [ownBubble]);
 
+  const notifyInputOpen = useEffectEvent((open: boolean) => {
+    onInputOpenChange?.(open);
+  });
+  const previousHasDraftRef = useRef(false);
+  useEffect(() => {
+    if (previousHasDraftRef.current === hasDraft) return;
+    previousHasDraftRef.current = hasDraft;
+    notifyInputOpen(hasDraft);
+  }, [hasDraft]);
+
   if (previousSlideNumber !== slideNumber) {
     setPreviousSlideNumber(slideNumber);
     setOwnBubble(null);
   }
 
-  function openDraft(position: Position) {
-    setDraft({ position, text: "" });
-    onInputOpenChange(true);
+  function placeReaction(position: Position, kind: ExclamationKindId) {
+    void onSubmit({ slideNumber, position, kind }).catch(() => {});
   }
 
-  function closeDraft() {
-    setDraft(null);
-    setSubmission("idle");
-    onInputOpenChange(false);
+  function notifyOwnCommentSent() {
+    setOwnCommentCount((count) => count + 1);
+    onOwnCommentSent?.();
   }
 
-  function handleBackgroundPress(point: Position, slide: DOMRect) {
-    if (sending) return;
-    if (bubbles.pinnedId !== null) return bubbles.unpin();
-    if (draft !== null) return closeDraft();
-    if (isInSlide(point, slide)) openDraft(toSlideRatio(point, slide));
-  }
-
-  function pressExclamation(id: string) {
-    if (sending) return;
-    if (draft !== null) {
-      closeDraft();
-    } else {
-      bubbles.pin(id);
-    }
-  }
-
-  async function submit() {
-    if (draft === null) return;
+  async function submitPositionedComment(position: Position, kind: ExclamationKindId) {
+    if (sending || draftText.length > EXCLAMATION_TEXT_MAX_LENGTH) return;
+    const text = draftText;
+    if (blankToNull(text) === null) return;
     setSubmission("sending");
     try {
-      await onSubmit({
-        slideNumber,
-        position: draft.position,
-        kind: selectedKindId,
-        ...(draft.text === "" ? {} : { text: draft.text }),
-      });
+      await onSubmit({ slideNumber, position, kind, text });
     } catch {
       setSubmission("failed");
       return;
     }
-    setOwnBubble({ position: draft.position, kind: selectedKindId, text: draft.text });
-    closeDraft();
+    setSubmission("idle");
+    setDraftText("");
+    setOwnBubble({ position, kind, text });
+    notifyOwnCommentSent();
   }
+
+  async function submitPositionlessComment() {
+    if (sending || draftText.length > EXCLAMATION_TEXT_MAX_LENGTH) return;
+    const text = draftText;
+    if (blankToNull(text) === null) return;
+    setSubmission("sending");
+    try {
+      // 位置なしのコメントはスライドの番号を付けずに送る（ADR 137）
+      await onSubmit({ kind: selectedKindId, text });
+    } catch {
+      setSubmission("failed");
+      inputRef.current?.focus();
+      return;
+    }
+    setSubmission("idle");
+    setDraftText("");
+    notifyOwnCommentSent();
+    inputRef.current?.focus();
+  }
+
+  function placeAtSlide(position: Position, kind: ExclamationKindId) {
+    if (hasDraft) {
+      void submitPositionedComment(position, kind);
+    } else {
+      placeReaction(position, kind);
+    }
+  }
+
+  function handleBackgroundPress(point: Position, slide: DOMRect) {
+    inputRef.current?.blur();
+    if (bubbles.pinnedId !== null) return bubbles.unpin();
+    if (isInSlide(point, slide)) {
+      placeAtSlide(toSlideRatio(point, slide), selectedKindId);
+    }
+  }
+
+  function pressExclamation(id: string) {
+    inputRef.current?.blur();
+    bubbles.pin(id);
+  }
+
+  function handleCursorPositionChange(position: Position | null) {
+    cursorPositionRef.current = position;
+    setCursorPosition(position);
+  }
+
+  const handleWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+    const input = inputRef.current;
+    const inputFocused = input !== null && document.activeElement === input;
+    const currentCursor = cursorPositionRef.current;
+    const action = commentKeyAction(
+      {
+        key: event.key,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        isComposing: event.isComposing,
+        keyCode: event.keyCode,
+      },
+      {
+        inputFocused,
+        cursorOnSlide: currentCursor !== null,
+        onButton: isFocusableButton(event.target),
+      },
+    );
+    if (action === null) return;
+
+    switch (action.type) {
+      case "selectKind": {
+        event.preventDefault();
+        const kind = kindIdAt(action.kindIndex);
+        if (kind === null) return;
+        setSelectedKindId(kind);
+        if (action.placeAtCursor && currentCursor !== null) {
+          placeAtSlide(currentCursor, kind);
+        }
+        return;
+      }
+      case "stepKind": {
+        event.preventDefault();
+        setSelectedKindId((current) => stepKindId(current, action.delta));
+        return;
+      }
+      case "stepSlide": {
+        if (!onStepSlide) return;
+        event.preventDefault();
+        onStepSlide(action.direction);
+        return;
+      }
+      case "submit": {
+        event.preventDefault();
+        void submitPositionlessComment();
+        return;
+      }
+      case "blurInput": {
+        event.preventDefault();
+        input?.blur();
+        return;
+      }
+    }
+  });
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => handleWindowKeyDown(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-dark-bg py-6 pr-6">
@@ -117,32 +228,37 @@ export function CommentScreen({
         bubbles={bubbles}
         onBackgroundPress={handleBackgroundPress}
         onExclamationPress={pressExclamation}
-        footer={
-          <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={sending} />
-        }
+        onCursorPositionChange={handleCursorPositionChange}
+        footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
         {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
-        {draft !== null && (
-          <Anchored position={draft.position} className="pointer-events-auto z-20">
-            {(side) => (
-              <CommentInput
-                side={side}
-                iconSrc={EXCLAMATION_KIND_ICONS[selectedKindId]}
-                color={selectedKind.color}
-                value={draft.text}
-                maxLength={EXCLAMATION_TEXT_MAX_LENGTH}
-                onChange={(text) => setDraft({ ...draft, text })}
-                onSubmit={submit}
-                sending={sending}
-                failed={submission === "failed"}
-              />
-            )}
-          </Anchored>
+        {cursorPosition !== null && (
+          <CursorDraftPreview position={cursorPosition} kindId={selectedKindId} text={draftText} />
         )}
       </CommentSlideStage>
-      <CommentPanel exclamations={exclamations} autoScrollPaused={false} />
+      <CommentPanel
+        exclamations={exclamations}
+        autoScrollPaused={false}
+        scrollToBottomTrigger={ownCommentCount}
+        footer={
+          <CommentInputBar
+            kindId={selectedKindId}
+            value={draftText}
+            onChange={(nextText) => {
+              setDraftText(nextText);
+              if (submission === "failed") setSubmission("idle");
+            }}
+            onSubmit={() => {
+              void submitPositionlessComment();
+            }}
+            sending={sending}
+            failed={submission === "failed"}
+            inputRef={inputRef}
+          />
+        }
+      />
     </div>
   );
 }

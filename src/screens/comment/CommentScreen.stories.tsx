@@ -1,8 +1,8 @@
 import type { Exclamation } from "@shared/exclamation";
-import type { ExclamationKindId } from "@shared/exclamation-kinds";
+import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
-import { fireEvent, fn, userEvent, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
 
@@ -15,6 +15,7 @@ const meta = {
     exclamations: [],
     onSubmit: fn(async () => {}),
     onInputOpenChange: fn(),
+    onOwnCommentSent: fn(),
   },
 } satisfies Meta<typeof CommentScreen>;
 
@@ -32,26 +33,108 @@ function exclamation(
   return { id, slideNumber: 1, position: { x, y }, kind, text, username: null, sentAt: 0 };
 }
 
-const KINDS: ExclamationKindId[] = ["wa", "atsui", "omoshiroi", "naruhodo", "naichau", "kininaru"];
+const KINDS: ExclamationKindId[] = EXCLAMATION_KINDS.map((kind) => kind.id);
 
-// 入力欄への入力は fireEvent.change で送る。textarea に userEvent.type で打つと、DOM の値だけ変わって onChange が呼ばれない
+// 見本の時刻は 10:20 から1分ずつ進める
+const AT_10_20 = new Date(2026, 11, 12, 10, 20).getTime();
 
-// スライドの割合で指定した位置を押して、入力の枠を出す
-async function openInputAt(canvasElement: HTMLElement, x: number, y: number) {
-  const canvas = within(canvasElement);
-  const slide = canvas.getByRole("img", { name: /スライド/ }).getBoundingClientRect();
-  await fireEvent.click(canvas.getByRole("button", { name: "スライド" }), {
-    clientX: slide.left + slide.width * x,
-    clientY: slide.top + slide.height * y,
-  });
-  return canvas.findByRole("textbox", { name: "コメント" });
+function comment(
+  id: string,
+  minutes: number,
+  slideNumber: number,
+  kind: ExclamationKindId,
+  text: string | null,
+  options: { username?: string; position?: { x: number; y: number } } = {},
+): Exclamation {
+  return {
+    id,
+    slideNumber,
+    position: options.position ?? null,
+    kind,
+    text,
+    username: options.username ?? null,
+    sentAt: AT_10_20 + minutes * 60_000,
+  };
 }
 
-export const Empty: Story = {};
+const CONVERSATION: Exclamation[] = [
+  comment("c1", 0, 1, "naruhodo", "コメントコメント", { username: "test1" }),
+  comment("c2", 1, 1, "wa", "コメント", { username: "test2", position: { x: 0.2, y: 0.4 } }),
+  comment("r1", 2, 2, "wa", null, { position: { x: 0.22, y: 0.42 } }),
+  comment("r2", 2, 2, "atsui", null, { position: { x: 0.25, y: 0.5 } }),
+  comment("r3", 2, 2, "naruhodo", null, { position: { x: 0.72, y: 0.36 } }),
+  comment("r4", 2, 2, "wa", null, { position: { x: 0.76, y: 0.4 } }),
+  comment("r5", 2, 2, "naichau", null, { position: { x: 0.7, y: 0.66 } }),
+  comment("c3", 3, 2, "omoshiroi", "コメントコメントコメントコメントコメントコメント", {
+    username: "test3",
+  }),
+  comment("c4", 4, 2, "kininaru", "コメントコメント", { username: "test1" }),
+  comment("c5", 5, 2, "wa", "名前を入れていない人は「ゲスト」と出る"),
+];
 
-export const Composing: Story = {
+function slidePoint(canvasElement: HTMLElement, x: number, y: number) {
+  const canvas = within(canvasElement);
+  const slide = canvas.getByRole("img", { name: /スライド/ }).getBoundingClientRect();
+  return {
+    button: canvas.getByRole("button", { name: "スライド" }),
+    clientX: slide.left + slide.width * x,
+    clientY: slide.top + slide.height * y,
+  };
+}
+
+export const Basic: Story = {
+  args: {
+    slideNumber: 2,
+    exclamations: CONVERSATION,
+  },
+};
+
+export const GhostOnSlide: Story = {
+  args: {
+    slideNumber: 2,
+    exclamations: CONVERSATION,
+  },
   play: async ({ canvasElement }) => {
-    await openInputAt(canvasElement, 0.827, 0.305);
+    const point = slidePoint(canvasElement, 0.5, 0.5);
+    await fireEvent.pointerMove(point.button, {
+      clientX: point.clientX,
+      clientY: point.clientY,
+    });
+  },
+};
+
+export const ComposingWithCursorPreview: Story = {
+  args: {
+    slideNumber: 2,
+    exclamations: CONVERSATION,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "コメントコメント" } });
+    const point = slidePoint(canvasElement, 0.5, 0.5);
+    await fireEvent.pointerMove(point.button, {
+      clientX: point.clientX,
+      clientY: point.clientY,
+    });
+  },
+};
+
+export const ComposingNaruhodo: Story = {
+  args: {
+    slideNumber: 2,
+    exclamations: CONVERSATION,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "ナルホド！", pressed: false }));
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "なるほど分かりやすい！" } });
+    const point = slidePoint(canvasElement, 0.5, 0.5);
+    await fireEvent.pointerMove(point.button, {
+      clientX: point.clientX,
+      clientY: point.clientY,
+    });
   },
 };
 
@@ -99,56 +182,25 @@ export const Overlapping: Story = {
   },
 };
 
-// 見本の時刻は 10:20 から1分ずつ進める
-const AT_10_20 = new Date(2026, 11, 12, 10, 20).getTime();
-
-function comment(
-  id: string,
-  minutes: number,
-  slideNumber: number,
-  kind: ExclamationKindId,
-  text: string | null,
-  options: { username?: string; position?: { x: number; y: number } } = {},
-): Exclamation {
-  return {
-    id,
-    slideNumber,
-    position: options.position ?? null,
-    kind,
-    text,
-    username: options.username ?? null,
-    sentAt: AT_10_20 + minutes * 60_000,
-  };
-}
-
-const CONVERSATION = [
-  comment("c1", 0, 1, "naruhodo", "コメントコメント", { username: "test1" }),
-  comment("c2", 1, 1, "wa", "コメント", { username: "test2", position: { x: 0.2, y: 0.4 } }),
-  comment("r1", 2, 2, "atsui", null, { position: { x: 0.3, y: 0.5 } }),
-  comment("c3", 3, 2, "omoshiroi", "コメントコメントコメントコメントコメントコメント", {
-    username: "test3",
-  }),
-  comment("c4", 4, 2, "kininaru", "コメントコメント", { username: "test1" }),
-  comment("c5", 5, 2, "wa", "名前を入れていない人は「ゲスト」と出る"),
-];
-
 export const WithComments: Story = {
   args: { slideNumber: 2, exclamations: CONVERSATION },
 };
 
+const MANY_COMMENTS = Array.from({ length: 40 }, (_, index) =>
+  comment(
+    `m${index}`,
+    index,
+    Math.floor(index / 8) + 1,
+    KINDS[index % KINDS.length]!,
+    `${index + 1} 件目のコメント`,
+    { username: `user${index % 5}` },
+  ),
+);
+
 export const ManyComments: Story = {
   args: {
     slideNumber: 3,
-    exclamations: Array.from({ length: 40 }, (_, index) =>
-      comment(
-        `m${index}`,
-        index,
-        Math.floor(index / 8) + 1,
-        KINDS[index % KINDS.length]!,
-        `${index + 1} 件目のコメント`,
-        { username: `user${index % 5}` },
-      ),
-    ),
+    exclamations: MANY_COMMENTS,
   },
 };
 
@@ -176,31 +228,113 @@ export const Streaming: Story = {
   },
 };
 
-async function sendText(canvasElement: HTMLElement) {
-  const input = await openInputAt(canvasElement, 0.5, 0.4);
-  await fireEvent.change(input, { target: { value: "この視点はなかった！" } });
-  await fireEvent.keyDown(input, { key: "Enter" });
-}
-
 export const Sending: Story = {
   args: { onSubmit: fn(() => new Promise<void>(() => {})) },
   play: async ({ canvasElement }) => {
-    await sendText(canvasElement);
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "この視点はなかった！" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
   },
 };
 
 export const Failed: Story = {
   args: { onSubmit: fn(() => Promise.reject(new Error("送信に失敗した"))) },
   play: async ({ canvasElement }) => {
-    await sendText(canvasElement);
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "この視点はなかった！" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
   },
 };
 
-export const OverLimit: Story = {
-  play: async ({ canvasElement }) => {
-    const input = await openInputAt(canvasElement, 0.5, 0.4);
-    await fireEvent.change(input, {
-      target: { value: "すごい長文お気持ちすごすご".repeat(8).slice(0, 103) },
+export const KeyboardAndSlideActions: Story = {
+  args: {
+    slideNumber: 1,
+    exclamations: MANY_COMMENTS,
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    const scroller = canvasElement.querySelector<HTMLDivElement>("aside .overflow-y-auto")!;
+
+    // コメント欄を上へさかのぼっておく
+    scroller.scrollTop = 0;
+    await fireEvent.scroll(scroller);
+    await expect(scroller.scrollTop).toBe(0);
+
+    // 空の状態でスライドを押すとリアクションを置く
+    const firstPoint = slidePoint(canvasElement, 0.3, 0.4);
+    await fireEvent.click(firstPoint.button, {
+      clientX: firstPoint.clientX,
+      clientY: firstPoint.clientY,
     });
+    await expect(args.onSubmit).toHaveBeenLastCalledWith({
+      slideNumber: 1,
+      position: { x: expect.closeTo(0.3, 1), y: expect.closeTo(0.4, 1) },
+      kind: "wa",
+    });
+
+    // カーソルがスライド上にある状態で数字キー 2 を押すと、アツイを選んでその位置に置く
+    const secondPoint = slidePoint(canvasElement, 0.6, 0.5);
+    await fireEvent.pointerMove(secondPoint.button, {
+      clientX: secondPoint.clientX,
+      clientY: secondPoint.clientY,
+    });
+    await fireEvent.keyDown(window, { key: "2" });
+    await expect(args.onSubmit).toHaveBeenLastCalledWith({
+      slideNumber: 1,
+      position: { x: expect.closeTo(0.6, 1), y: expect.closeTo(0.5, 1) },
+      kind: "atsui",
+    });
+
+    // ← でワァに戻り、さらに ← で端から反対のキニナルへ移る
+    await fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await expect(canvas.getByRole("button", { name: "キニナル！" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // 入力欄外で文字キーを押しても自動フォーカスしない
+    await fireEvent.keyDown(window, { key: "a" });
+    await expect(input).not.toHaveFocus();
+
+    // 入力欄をクリックして文字を入れ、Enter で slideNumber なしの位置なしコメントを送り、フォーカスが残り、コメント欄がいちばん下へ動く
+    await userEvent.click(input);
+    await expect(input).toHaveFocus();
+    await fireEvent.change(input, { target: { value: "位置なしコメント" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() =>
+      expect(args.onSubmit).toHaveBeenLastCalledWith({
+        kind: "kininaru",
+        text: "位置なしコメント",
+      }),
+    );
+    await waitFor(() => expect(args.onOwnCommentSent).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
+      ).toBeLessThanOrEqual(2),
+    );
+    await expect(input).toHaveFocus();
+
+    // 入力欄に文字がある状態でスライドを押すと位置つきコメントを置き、入力が空になってもカーソル上のゴーストは残る
+    await fireEvent.change(input, { target: { value: "位置つきコメント" } });
+    await fireEvent.click(secondPoint.button, {
+      clientX: secondPoint.clientX,
+      clientY: secondPoint.clientY,
+    });
+    await waitFor(() =>
+      expect(args.onSubmit).toHaveBeenLastCalledWith({
+        slideNumber: 1,
+        position: { x: expect.closeTo(0.6, 1), y: expect.closeTo(0.5, 1) },
+        kind: "kininaru",
+        text: "位置つきコメント",
+      }),
+    );
+    await waitFor(() => expect(args.onOwnCommentSent).toHaveBeenCalledTimes(2));
+    await expect(input).not.toHaveFocus();
+    await expect(canvasElement.querySelector('[style*="translate3d"]')).not.toBeNull();
   },
 };
