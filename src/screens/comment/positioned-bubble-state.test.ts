@@ -10,12 +10,10 @@ import {
   isCommentHighlighted,
   isDotHighlighted,
   isPositionedComment,
-  onBackgroundPress,
   onCommentPointerEnter,
   onCommentPointerLeave,
   onDotPointerEnter,
   onDotPointerLeave,
-  onDotPress,
   onExclamationArrived,
   onSlideChange,
   tickPositionedBubbles,
@@ -129,7 +127,8 @@ describe("onExclamationArrived", () => {
 });
 
 describe("onDotPointerEnter / onDotPointerLeave", () => {
-  test("点にカーソルを乗せた直後と499msでは出さず、500ms止めたときだけ文章と相互強調を出す", () => {
+  test("点にカーソルを乗せた直後と199msでは出さず、200ms止めたときだけ文章と相互強調を出す", () => {
+    expect(HOVER_DWELL_DURATION_MS).toBe(200);
     const initial = createPositionedBubbleState(1);
     const entered = onDotPointerEnter(initial, "a", 1000);
 
@@ -137,18 +136,18 @@ describe("onDotPointerEnter / onDotPointerLeave", () => {
     expect(isDotHighlighted(entered, "a")).toBe(false);
     expect(isCommentHighlighted(entered, "a")).toBe(false);
 
-    const at499 = tickPositionedBubbles(entered, 1000 + HOVER_DWELL_DURATION_MS - 1);
-    expect(at499).toBe(entered);
-    expect(isBubbleVisible(at499, "a")).toBe(false);
+    const at199 = tickPositionedBubbles(entered, 1000 + HOVER_DWELL_DURATION_MS - 1);
+    expect(at199).toBe(entered);
+    expect(isBubbleVisible(at199, "a")).toBe(false);
 
-    const at500 = tickPositionedBubbles(at499, 1000 + HOVER_DWELL_DURATION_MS);
-    expect(isBubbleVisible(at500, "a")).toBe(true);
-    expect(isDotHighlighted(at500, "a")).toBe(true);
-    expect(isCommentHighlighted(at500, "a")).toBe(true);
-    expect(at500.pendingHover).toBeNull();
+    const at200 = tickPositionedBubbles(at199, 1000 + HOVER_DWELL_DURATION_MS);
+    expect(isBubbleVisible(at200, "a")).toBe(true);
+    expect(isDotHighlighted(at200, "a")).toBe(true);
+    expect(isCommentHighlighted(at200, "a")).toBe(true);
+    expect(at200.pendingHover).toBeNull();
   });
 
-  test("500ms たつ前にカーソルを離すと、通過扱いになり500ms後も文章が出ない", () => {
+  test("200ms たつ前にカーソルを離すと、通過扱いになり200ms後も文章が出ない", () => {
     const initial = createPositionedBubbleState(1);
     const entered = onDotPointerEnter(initial, "a", 1000);
     const left = onDotPointerLeave(entered, "a");
@@ -164,7 +163,7 @@ describe("onDotPointerEnter / onDotPointerLeave", () => {
 
   test("ホバー静止で文章が出たあとにカーソルを離すと、文章と相互強調が消える", () => {
     const initial = createPositionedBubbleState(1);
-    const shown = tickPositionedBubbles(onDotPointerEnter(initial, "a", 1000), 1500);
+    const shown = tickPositionedBubbles(onDotPointerEnter(initial, "a", 1000), 1200);
     const left = onDotPointerLeave(shown, "a");
 
     expect(isBubbleVisible(left, "a")).toBe(false);
@@ -172,76 +171,37 @@ describe("onDotPointerEnter / onDotPointerLeave", () => {
     expect(isCommentHighlighted(left, "a")).toBe(false);
   });
 
-  test("別の点へカーソルを移すと前の点の表示が消え、新しい点の500ms計測が始まる", () => {
+  test("別の点へカーソルを移すと前の点の表示が消え、新しい点の200ms計測が始まる", () => {
     const initial = createPositionedBubbleState(1);
-    const shownA = tickPositionedBubbles(onDotPointerEnter(initial, "a", 1000), 1500);
-    const enterB = onDotPointerEnter(shownA, "b", 1600);
+    const shownA = tickPositionedBubbles(onDotPointerEnter(initial, "a", 1000), 1200);
+    const enterB = onDotPointerEnter(shownA, "b", 1300);
 
     expect(isBubbleVisible(enterB, "a")).toBe(false);
     expect(isBubbleVisible(enterB, "b")).toBe(false);
-    expect(getNextTimerAt(enterB)).toBe(2100);
+    expect(getNextTimerAt(enterB)).toBe(1500);
 
-    const shownB = tickPositionedBubbles(enterB, 2100);
+    const shownB = tickPositionedBubbles(enterB, 1500);
     expect(isBubbleVisible(shownB, "b")).toBe(true);
     expect(isCommentHighlighted(shownB, "b")).toBe(true);
   });
 
   test("別の点の leave が遅れて届いても、現在計測中または表示中の点を解除しない", () => {
     const initial = createPositionedBubbleState(1);
-    const enterB = onDotPointerEnter(onDotPointerEnter(initial, "a", 1000), "b", 1200);
+    const enterB = onDotPointerEnter(onDotPointerEnter(initial, "a", 1000), "b", 1100);
     const staleLeaveA = onDotPointerLeave(enterB, "a");
 
     expect(staleLeaveA).toBe(enterB);
-    expect(staleLeaveA.pendingHover).toEqual({ id: "b", activatesAt: 1700 });
+    expect(staleLeaveA.pendingHover).toEqual({ id: "b", activatesAt: 1300 });
   });
 
   test("すでにホバー表示中の点へ再度 enter したとき、表示を保ち再待機しない", () => {
     const initial = createPositionedBubbleState(1);
-    const shown = tickPositionedBubbles(onDotPointerEnter(initial, "a", 1000), 1500);
+    const shown = tickPositionedBubbles(onDotPointerEnter(initial, "a", 1000), 1200);
     const reentered = onDotPointerEnter(shown, "a", 2000);
 
     expect(reentered).toBe(shown);
     expect(isBubbleVisible(reentered, "a")).toBe(true);
     expect(reentered.pendingHover).toBeNull();
-  });
-});
-
-describe("onDotPress / onBackgroundPress", () => {
-  test("enablePin が既定のとき、点を押すと文章が固定され点とコメント欄が強調され、ほかの場所を押すと解除される", () => {
-    const initial = createPositionedBubbleState(1);
-    const pinned = onDotPress(initial, "a");
-
-    expect(pinned.pinnedDotId).toBe("a");
-    expect(isBubbleVisible(pinned, "a")).toBe(true);
-    expect(isDotHighlighted(pinned, "a")).toBe(true);
-    expect(isCommentHighlighted(pinned, "a")).toBe(true);
-
-    const unpinned = onBackgroundPress(pinned);
-    expect(unpinned.pinnedDotId).toBeNull();
-    expect(isBubbleVisible(unpinned, "a")).toBe(false);
-    expect(isDotHighlighted(unpinned, "a")).toBe(false);
-    expect(isCommentHighlighted(unpinned, "a")).toBe(false);
-  });
-
-  test("別の点を押すと固定先が切り替わり、同じ点のホバー待機は片付く", () => {
-    const initial = createPositionedBubbleState(1);
-    const hoveringB = onDotPointerEnter(onDotPress(initial, "a"), "b", 1000);
-    const pinnedB = onDotPress(hoveringB, "b");
-
-    expect(pinnedB.pinnedDotId).toBe("b");
-    expect(pinnedB.pendingHover).toBeNull();
-    expect(isBubbleVisible(pinnedB, "a")).toBe(false);
-    expect(isBubbleVisible(pinnedB, "b")).toBe(true);
-  });
-
-  test("enablePin が false のとき、点を押しても固定されない", () => {
-    const initial = createPositionedBubbleState(1, { enablePin: false });
-    const pressed = onDotPress(initial, "a");
-
-    expect(pressed).toBe(initial);
-    expect(isBubbleVisible(pressed, "a")).toBe(false);
-    expect(isDotHighlighted(pressed, "a")).toBe(false);
-    expect(isCommentHighlighted(pressed, "a")).toBe(false);
   });
 });
 
@@ -267,19 +227,6 @@ describe("onCommentPointerEnter / onCommentPointerLeave", () => {
     expect(isDotHighlighted(hoveredB, "b")).toBe(true);
   });
 
-  test("点を固定している間にコメント欄の別コメントへホバーすると、どちらも強調され固定は維持される", () => {
-    const initial = createPositionedBubbleState(1);
-    const state = onCommentPointerEnter(onDotPress(initial, "a"), "b");
-
-    expect(isBubbleVisible(state, "a")).toBe(true);
-    expect(isDotHighlighted(state, "a")).toBe(true);
-    expect(isCommentHighlighted(state, "a")).toBe(true);
-
-    expect(isBubbleVisible(state, "b")).toBe(false);
-    expect(isDotHighlighted(state, "b")).toBe(true);
-    expect(isCommentHighlighted(state, "b")).toBe(true);
-  });
-
   test("3秒自動表示中のコメントにコメント欄からホバーすると、3秒後に吹き出しだけ消えて強調は残る", () => {
     const initial = createPositionedBubbleState(1);
     const state = onCommentPointerEnter(onExclamationArrived(initial, comment("a"), 1000), "a");
@@ -296,26 +243,29 @@ describe("onCommentPointerEnter / onCommentPointerLeave", () => {
 });
 
 describe("onSlideChange / getNextTimerAt", () => {
-  test("スライドを切り替えると自動表示・ホバー待機・ホバー表示・固定がすべて消え、戻しても復活しない", () => {
+  test("スライドを切り替えると自動表示・ホバー待機・ホバー表示がすべて消え、戻しても復活しない", () => {
     let state = createPositionedBubbleState(1);
     state = onExclamationArrived(state, comment("auto"), 1000);
-    state = onDotPress(state, "pin");
-    state = onDotPointerEnter(state, "hover", 1100);
+    state = tickPositionedBubbles(onDotPointerEnter(state, "shown", 1050), 1250);
+    state = onDotPointerEnter(state, "hover", 1300);
 
     const nextSlide = onSlideChange(state, 2);
     expect(nextSlide.viewingSlide).toBe(2);
     expect(isBubbleVisible(nextSlide, "auto")).toBe(false);
-    expect(isBubbleVisible(nextSlide, "pin")).toBe(false);
+    expect(isBubbleVisible(nextSlide, "shown")).toBe(false);
     expect(nextSlide.pendingHover).toBeNull();
     expect(getNextTimerAt(nextSlide)).toBeNull();
 
     const backTo1 = onSlideChange(nextSlide, 1);
     expect(isBubbleVisible(backTo1, "auto")).toBe(false);
-    expect(isBubbleVisible(backTo1, "pin")).toBe(false);
+    expect(isBubbleVisible(backTo1, "shown")).toBe(false);
   });
 
   test("同じスライド番号への onSlideChange は状態をそのまま返す", () => {
-    const state = onDotPress(createPositionedBubbleState(1), "a");
+    const state = tickPositionedBubbles(
+      onDotPointerEnter(createPositionedBubbleState(1), "a", 1000),
+      1200,
+    );
     expect(onSlideChange(state, 1)).toBe(state);
   });
 
@@ -325,10 +275,10 @@ describe("onSlideChange / getNextTimerAt", () => {
 
     state = onExclamationArrived(state, comment("a"), 1000); // 4000
     state = onExclamationArrived(state, comment("b"), 1200); // 4200
-    state = onDotPointerEnter(state, "c", 1300); // 1800
-    expect(getNextTimerAt(state)).toBe(1800);
+    state = onDotPointerEnter(state, "c", 1300); // 1500
+    expect(getNextTimerAt(state)).toBe(1500);
 
-    state = tickPositionedBubbles(state, 1800);
+    state = tickPositionedBubbles(state, 1500);
     expect(getNextTimerAt(state)).toBe(4000);
 
     state = tickPositionedBubbles(state, 4000);

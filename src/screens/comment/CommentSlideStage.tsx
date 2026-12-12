@@ -15,7 +15,6 @@ type CommentSlideStageProps = {
   bubbles: ExclamationBubbles;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
-  onExclamationPress: (id: string) => void;
   // スライドの下に置く部品と、スライドとの間の高さ
   footer: ReactNode;
   footerGap: number;
@@ -31,7 +30,6 @@ export function CommentSlideStage({
   exclamations,
   bubbles,
   onBackgroundPress,
-  onExclamationPress,
   footer,
   footerGap,
   footerHeight,
@@ -90,7 +88,9 @@ export function CommentSlideStage({
                 onHoverChange={(hovered) => {
                   if (hasComment) bubbles.setDotHovered(exclamation.id, hovered);
                 }}
-                onPress={() => onExclamationPress(exclamation.id)}
+                onPress={(point) =>
+                  onBackgroundPress(point, slideRef.current!.getBoundingClientRect())
+                }
               />
             );
           })}

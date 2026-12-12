@@ -12,7 +12,7 @@ import { Anchored } from "./Anchored";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
-import { isPositionedComment, type PositionedBubbleOptions } from "./positioned-bubble-state";
+import type { PositionedBubbleOptions } from "./positioned-bubble-state";
 import {
   type ArrivedExclamation,
   type ExclamationBubbles,
@@ -76,23 +76,8 @@ export function CommentScreen({
 
   function handleBackgroundPress(point: Position, slide: DOMRect) {
     if (sending) return;
-    if (bubbles.pinnedId !== null) return bubbles.unpin();
     if (draft !== null) return closeDraft();
     if (isInSlide(point, slide)) openDraft(toSlideRatio(point, slide));
-  }
-
-  function pressExclamation(id: string) {
-    if (sending) return;
-    if (draft !== null) {
-      closeDraft();
-      return;
-    }
-    const target = exclamations.find((item) => item.id === id);
-    if (target !== undefined && isPositionedComment(target)) {
-      bubbles.pin(id);
-    } else if (bubbles.pinnedId !== null) {
-      bubbles.unpin();
-    }
   }
 
   async function submit() {
@@ -119,7 +104,6 @@ export function CommentScreen({
       exclamations={exclamations}
       bubbles={bubbles}
       onBackgroundPress={handleBackgroundPress}
-      onExclamationPress={pressExclamation}
       footer={
         <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={sending} />
       }

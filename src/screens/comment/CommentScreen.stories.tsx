@@ -68,20 +68,45 @@ export const Composing: Story = {
   },
 };
 
+const WITH_BUBBLES_FIRST = exclamation("a", 0.827, 0.305, "wa", "この視点はなかった！");
+const WITH_BUBBLES_SECOND = exclamation(
+  "b",
+  0.9,
+  0.79,
+  "wa",
+  "そんなに少ないんだ！もっとあると思った！",
+);
+
+function WithBubblesHarness() {
+  const [arrivedExclamations] = useState<readonly ArrivedExclamation[]>(() => [
+    { exclamation: WITH_BUBBLES_FIRST, arrivedAt: performance.now() },
+  ]);
+  return (
+    <CommentScreen
+      slideNumber={1}
+      slideImageUrl={slideImageUrl}
+      exclamations={[
+        WITH_BUBBLES_FIRST,
+        WITH_BUBBLES_SECOND,
+        exclamation("c", 0.4, 0.5, "naruhodo"),
+      ]}
+      arrivedExclamations={arrivedExclamations}
+      onSubmit={fn(async () => {})}
+      onInputOpenChange={fn()}
+    />
+  );
+}
+
 export const WithBubbles: Story = {
-  args: {
-    exclamations: [
-      exclamation("a", 0.827, 0.305, "wa", "この視点はなかった！"),
-      exclamation("b", 0.9, 0.79, "wa", "そんなに少ないんだ！もっとあると思った！"),
-      exclamation("c", 0.4, 0.5, "naruhodo"),
-    ],
-  },
+  render: () => <WithBubblesHarness />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const [first, second] = canvas.getAllByRole("button", { name: "ワァ！" });
-    await userEvent.click(first!);
+    const [, second] = canvas
+      .getAllByRole("button", { name: "ワァ！" })
+      .filter((button) => !button.hasAttribute("aria-pressed"));
     await userEvent.hover(second!);
-    await canvas.findByText("そんなに少ないんだ！もっとあると思った！");
+    await expect(await canvas.findByText("この視点はなかった！")).toBeVisible();
+    await expect(await canvas.findByText("そんなに少ないんだ！もっとあると思った！")).toBeVisible();
   },
 };
 
@@ -339,7 +364,7 @@ function HighlightPreviewHarness() {
   );
 }
 
-// 点ホバー静止＋強調: スライド上の点に 0.5 秒カーソルを止めると文章が出て、点（拡大＋白縁）とコメント欄の行が同時に強調される
+// 点ホバー静止＋強調: スライド上の点に 0.2 秒カーソルを止めると文章が出て、点（拡大＋白縁）とコメント欄の行が同時に強調される
 export const DotHoverDwellHighlight: Story = {
   render: () => <HighlightPreviewHarness />,
   play: async ({ canvas }) => {

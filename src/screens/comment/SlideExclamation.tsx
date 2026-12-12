@@ -7,7 +7,8 @@ type SlideExclamationProps = {
   bubbleVisible: boolean;
   highlighted?: boolean;
   onHoverChange: (hovered: boolean) => void;
-  onPress: () => void;
+  // 点の上を押してもスライド上のクリックとして扱う（吹き出し固定は行わない）
+  onPress?: (point: { x: number; y: number }) => void;
 };
 
 export function SlideExclamation({
@@ -27,7 +28,7 @@ export function SlideExclamation({
         data-highlighted={highlighted ? "true" : undefined}
         onPointerEnter={() => onHoverChange(true)}
         onPointerLeave={() => onHoverChange(false)}
-        onClick={onPress}
+        onClick={onPress ? (event) => onPress({ x: event.clientX, y: event.clientY }) : undefined}
         className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${
           highlighted ? "z-10 size-6 ring-[3px] ring-white" : "size-4"
         }`}

@@ -7,12 +7,10 @@ import {
   isBubbleVisible,
   isCommentHighlighted,
   isDotHighlighted,
-  onBackgroundPress,
   onCommentPointerEnter,
   onCommentPointerLeave,
   onDotPointerEnter,
   onDotPointerLeave,
-  onDotPress,
   onExclamationArrived,
   onSlideChange,
   tickPositionedBubbles,
@@ -33,14 +31,11 @@ export type UseExclamationBubblesOptions = PositionedBubbleOptions & {
 
 export type ExclamationBubbles = {
   state: PositionedBubbleState;
-  pinnedId: string | null;
   isBubbleVisible: (id: string) => boolean;
   isAutoShown: (id: string) => boolean;
   isDotHighlighted: (id: string) => boolean;
   isCommentHighlighted: (id: string) => boolean;
   setDotHovered: (id: string, hovered: boolean) => void;
-  pin: (id: string) => void;
-  unpin: () => void;
   setCommentHovered: (id: string, hovered: boolean) => void;
   notifyArrived: (exclamation: Exclamation, arrivedAt?: number) => void;
 };
@@ -68,7 +63,7 @@ function applyUnseenArrivals(
   return { bubbles: nextBubbles, processedArrivalIds: nextProcessed };
 }
 
-// スライド上の位置つきコメントの3秒自動表示・0.5秒ホバー静止・クリック固定・コメント欄との相互強調を管理する
+// スライド上の位置つきコメントの3秒自動表示・0.2秒ホバー静止・コメント欄との相互強調を管理する
 export function useExclamationBubbles(
   slideNumber: number,
   options?: UseExclamationBubblesOptions,
@@ -123,20 +118,6 @@ export function useExclamationBubbles(
     });
   }, []);
 
-  const pin = useCallback((id: string) => {
-    setHookState((current) => {
-      const nextBubbles = onDotPress(current.bubbles, id);
-      return nextBubbles === current.bubbles ? current : { ...current, bubbles: nextBubbles };
-    });
-  }, []);
-
-  const unpin = useCallback(() => {
-    setHookState((current) => {
-      const nextBubbles = onBackgroundPress(current.bubbles);
-      return nextBubbles === current.bubbles ? current : { ...current, bubbles: nextBubbles };
-    });
-  }, []);
-
   const setCommentHovered = useCallback((id: string, hovered: boolean) => {
     setHookState((current) => {
       const nextBubbles = hovered
@@ -152,14 +133,11 @@ export function useExclamationBubbles(
 
   return {
     state,
-    pinnedId: state.pinnedDotId,
     isBubbleVisible: (id) => isBubbleVisible(state, id),
     isAutoShown: (id) => isAutoShown(state, id),
     isDotHighlighted: (id) => isDotHighlighted(state, id),
     isCommentHighlighted: (id) => isCommentHighlighted(state, id),
     setDotHovered,
-    pin,
-    unpin,
     setCommentHovered,
     notifyArrived,
   };
