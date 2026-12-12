@@ -789,7 +789,7 @@ export const SmallestTargetSize: Story = {
       username: i === 0 ? "gjpqy 太郎" : "聴取者",
       presentationTime: i === 1 ? "開始前" : "0:12",
       text: `2行になる長さのコメントでも、新しい2件が見える ${i}`,
-      reactionCounts: i === 0 ? { wa: 12, naichau: 3, kininaru: 1 } : {},
+      reactionCounts: {},
     })),
     wordCloud: tightCloud,
   },
@@ -850,7 +850,7 @@ export const SmallestTargetSizeWithTextless: Story = {
   args: {
     elapsedTime: null,
     exclamations: [
-      ...recent,
+      ...recent.map((item) => ({ ...item, reactionCounts: {} })),
       {
         id: "4",
         slideNumber: 2,
