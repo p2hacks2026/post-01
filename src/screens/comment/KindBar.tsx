@@ -93,15 +93,14 @@ function KindButton({
   onSelect: (id: ExclamationKindId) => void;
 }) {
   // null の間は再生していない。再生している途中で play を呼んでも、始め直さない。
-  // named は名前を出す再生かどうかで、キー操作で選ばれたときは出さない
-  const [playback, setPlayback] = useState<{ named: boolean } | null>(null);
-  const play = (named: boolean) => setPlayback((current) => current ?? { named });
-  const [hovered, setHovered] = useState(false);
+  // nameHidden は、再生の途中でカーソルを外して名前を隠したかどうか
+  const [playback, setPlayback] = useState<{ nameHidden: boolean } | null>(null);
+  const play = () => setPlayback((current) => current ?? { nameHidden: false });
   // キー操作などで選ばれたときも再生する
   const [wasSelected, setWasSelected] = useState(selected);
   if (wasSelected !== selected) {
     setWasSelected(selected);
-    if (selected) play(false);
+    if (selected) play();
   }
 
   return (
@@ -112,13 +111,13 @@ function KindButton({
       aria-keyshortcuts={shortcut}
       disabled={disabled}
       onPointerEnter={() => {
-        setHovered(true);
-        play(true);
+        // 再生している途中で乗せ直したときは、始め直さずに名前だけ戻す
+        setPlayback({ nameHidden: false });
       }}
-      onPointerLeave={() => setHovered(false)}
+      onPointerLeave={() => setPlayback((current) => current && { nameHidden: true })}
       onClick={() => {
         // 選んでいる種類を押したときは selected が替わらないので、ここで再生する
-        play(hovered);
+        play();
         onSelect(kind.id);
       }}
       // 下の余白は、選択中の板の中の点（間 6.667px、点 10.667px、下 4px）の分
@@ -141,19 +140,17 @@ function KindButton({
               onComplete={() => setPlayback(null)}
               style={animationStyle(kind.id)}
             />
-            {/* 名前はカーソルを乗せている間だけ見せる。途中で乗せたときも、アニメーションの進み具合に合わせる */}
-            {playback.named && (
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none absolute bottom-full left-1/2 mb-5 -translate-x-1/2 text-xs leading-[13.5px] font-bold whitespace-nowrap ${hovered ? "" : "invisible"}`}
-                style={{
-                  color: kind.color,
-                  animation: `kind-name ${animationDurationMs(kind.id, EXCLAMATION_KIND_BAR_ANIMATIONS)}ms linear both`,
-                }}
-              >
-                {kind.name}
-              </span>
-            )}
+            {/* 名前は消さずに隠し、乗せ直したときにアニメーションの進み具合と合うようにする */}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute bottom-full left-1/2 mb-5 -translate-x-1/2 text-xs leading-[13.5px] font-bold whitespace-nowrap ${playback.nameHidden ? "invisible" : ""}`}
+              style={{
+                color: kind.color,
+                animation: `kind-name ${animationDurationMs(kind.id, EXCLAMATION_KIND_BAR_ANIMATIONS)}ms linear both`,
+              }}
+            >
+              {kind.name}
+            </span>
           </>
         )}
         <span
