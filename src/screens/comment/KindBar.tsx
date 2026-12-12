@@ -4,14 +4,15 @@ import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 type KindBarProps = {
   selectedId: ExclamationKindId;
   onSelect: (id: ExclamationKindId) => void;
-  disabled: boolean;
+  disabled?: boolean;
 };
 
-export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
+export function KindBar({ selectedId, onSelect, disabled = false }: KindBarProps) {
   return (
-    <div className="flex w-85 items-center justify-center gap-1.5 rounded-3xl bg-dark-surface p-2">
+    <div className="flex w-max items-center justify-center gap-1 rounded-3xl bg-dark-surface px-2 pt-2 pb-1 drop-shadow-[0_8px_8px_rgb(0_0_0/0.36)]">
       {EXCLAMATION_KINDS.map((kind, index) => {
         const selected = kind.id === selectedId;
+        const shortcut = String(index + 1);
         // 選択中の板は、両端ではバーの角の丸みに合わせる
         const corners =
           index === 0
@@ -25,15 +26,29 @@ export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
             type="button"
             aria-label={kind.name}
             aria-pressed={selected}
+            aria-keyshortcuts={shortcut}
             disabled={disabled}
             onClick={() => onSelect(kind.id)}
             // 選択が変わってもアイコンが動かないよう、どのボタンも同じ大きさにし、点の場所も取っておく
-            className={`flex min-w-px flex-1 flex-col items-center gap-[7px] px-1 pt-[7px] pb-0.5 ${corners} ${selected ? "bg-base-bg" : ""}`}
+            className={`flex w-14 shrink-0 flex-col items-center gap-[7px] px-2 pt-2 pb-1 ${corners} ${selected ? "bg-base-bg" : ""}`}
           >
-            <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt="" className="size-10" />
+            <span className="relative block size-10">
+              <img
+                src={EXCLAMATION_KIND_ICONS[kind.id]}
+                alt=""
+                draggable={false}
+                className="size-10 select-none"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-[5px] -left-[5px] flex size-[14px] items-center justify-center rounded-[4px] bg-dark-bg text-[9px] leading-none font-bold text-dark-text"
+              >
+                {shortcut}
+              </span>
+            </span>
             <span
               aria-hidden="true"
-              className="size-1.5 rounded-full"
+              className="size-2.5 rounded-full"
               style={selected ? { backgroundColor: kind.color } : undefined}
             />
           </button>
