@@ -456,7 +456,12 @@ test("参加リンクの文字列でつないだとき発表の ID を名前に�
   });
   ws.accept();
 
-  expect(await message).toEqual({ type: "snapshot", state: "preparing", currentSlide: null });
+  expect(await message).toEqual({
+    type: "snapshot",
+    state: "preparing",
+    currentSlide: null,
+    startedAt: null,
+  });
   ws.close(1000);
 
   const created = (await durableObjectIds()).filter((objectId) => !before.includes(objectId));
