@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnchoredBubble } from "./AnchoredBubble";
 import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
 import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
+import { cursorDraftPosition } from "./comment-state";
 import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
 import { CommentReactionRow } from "./CommentReactionRow";
@@ -63,6 +64,7 @@ export function CommentScreen({
   // 種類を選ぶ一覧を出しているコメント。出している間はコメント欄を自動で動かさない
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const bubbles = useExclamationBubbles(slideNumber);
+  const previewPosition = cursorDraftPosition(cursorPosition, bubbles.hoveredId);
   const sending = submission === "sending";
   const hasDraft = blankToNull(draftText) !== null;
 
@@ -251,8 +253,8 @@ export function CommentScreen({
         footerHeight={KIND_BAR_HEIGHT}
       >
         {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
-        {cursorPosition !== null && (
-          <CursorDraftPreview position={cursorPosition} kindId={selectedKindId} text={draftText} />
+        {previewPosition !== null && (
+          <CursorDraftPreview position={previewPosition} kindId={selectedKindId} text={draftText} />
         )}
       </CommentSlideStage>
       <CommentPanel
