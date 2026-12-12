@@ -5,6 +5,8 @@ import { AnchoredBubble } from "./AnchoredBubble";
 type SlideExclamationProps = {
   exclamation: Pick<Exclamation, "kind" | "text"> & { position: ExclamationPosition };
   bubbleVisible: boolean;
+  // 置かれた直後のアニメーションを出している。JSON にも点が描いてあるので、点をキャラクターより上に出して隠す
+  animating: boolean;
   // 置かれた直後のキャラクターを、点の上に止めて出している
   characterShown: boolean;
   highlighted?: boolean;
@@ -16,6 +18,7 @@ type SlideExclamationProps = {
 export function SlideExclamation({
   exclamation: { position, kind, text },
   bubbleVisible,
+  animating,
   characterShown,
   highlighted = false,
   onHoverChange,
@@ -33,7 +36,7 @@ export function SlideExclamation({
         onPointerLeave={() => onHoverChange(false)}
         onClick={onPress ? (event) => onPress({ x: event.clientX, y: event.clientY }) : undefined}
         className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${
-          highlighted ? "z-10 size-6 ring-[3px] ring-white" : "size-4"
+          highlighted ? "z-10 size-6 ring-[3px] ring-white" : animating ? "z-2 size-4" : "size-4"
         }`}
         style={{
           left: `${position.x * 100}%`,

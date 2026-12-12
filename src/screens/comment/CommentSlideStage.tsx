@@ -26,6 +26,8 @@ function characterStyle({ kind, position }: SlideAnimation) {
     top: `calc(${position.y * 100}% - ${ANIMATION_DOT_CENTER.y * scale}px)`,
     width: w * scale,
     height: h * scale,
+    // ほかの「！」の点より上に出す。自分の点は SlideExclamation がさらに上に出す
+    zIndex: 1,
   } as const;
 }
 
@@ -106,7 +108,6 @@ export function CommentSlideStage({
           draggable={false}
           className="size-full object-cover select-none"
         />
-        {/* JSON にも点が描いてあるので、下の「！」の点より先に描いて、点の後ろに隠す */}
         {animations.map((animation) => (
           <KindAnimation
             key={animation.id}
@@ -125,6 +126,7 @@ export function CommentSlideStage({
                 key={exclamation.id}
                 exclamation={exclamation}
                 bubbleVisible={bubbles.isBubbleVisible(exclamation.id)}
+                animating={animatingIds.has(exclamation.id)}
                 // 文章が消えたあとの残りの再生では、キャラクターは縮んで消えるので、吹き出しにアイコンを出す
                 characterShown={
                   animatingIds.has(exclamation.id) && bubbles.isAutoShown(exclamation.id)
