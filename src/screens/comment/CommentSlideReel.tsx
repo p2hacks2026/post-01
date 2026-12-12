@@ -5,6 +5,7 @@ import {
   ANIMATION_SQUARE_WIDTH,
   EXCLAMATION_KIND_ANIMATIONS,
 } from "../../features/exclamation/kind-animations";
+import { HeldKindAnimation } from "../../features/exclamation/HeldKindAnimation";
 import { KindAnimation } from "../../features/exclamation/KindAnimation";
 import { CHARACTER_SIZE } from "./AnchoredBubble";
 import { isPositionedComment } from "./positioned-bubble-state";
@@ -203,14 +204,22 @@ export function CommentSlideReel({
                 />
 
                 {isViewing &&
-                  animations.map((animation) => (
-                    <KindAnimation
-                      key={animation.id}
-                      kind={animation.kind}
-                      holdMs={animation.holdMs}
-                      style={characterStyle(animation)}
-                    />
-                  ))}
+                  animations.map((animation) =>
+                    animation.holdMs === undefined ? (
+                      <KindAnimation
+                        key={animation.id}
+                        kind={animation.kind}
+                        style={characterStyle(animation)}
+                      />
+                    ) : (
+                      <HeldKindAnimation
+                        key={animation.id}
+                        kind={animation.kind}
+                        holdMs={animation.holdMs}
+                        style={characterStyle(animation)}
+                      />
+                    ),
+                  )}
                 {/* スライド上の「！」（見ているスライドの点だけ操作できる） */}
                 <div inert={!isViewing}>
                   {dotsBySlide.get(slide.slideNumber)?.map((exclamation) => (
