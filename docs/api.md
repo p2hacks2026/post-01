@@ -38,7 +38,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 失敗の応答
 
-失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[150](adr/150-return-too-many-requests-when-audience-exceeds-rate-limit.md)）。コードの型は `shared/api-error.ts` にある。
+失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[151](adr/151-return-too-many-requests-when-audience-exceeds-rate-limit.md)）。コードの型は `shared/api-error.ts` にある。
 
 | ステータスコード | コード | 場面 |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
 - 「！」を受け付けるのは、発表中の発表だけである
-- 聴取者1人が送れる回数は、「！」とコメントへのリアクションの付け外しのそれぞれで、10秒に10回までである。超えた分は保存も配信もせず、429で断る。聴取者は cookie の ID で見分ける。数は発表の Durable Object のメモリーで数える（[149](adr/149-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）
+- 聴取者1人が送れる回数は、「！」とコメントへのリアクションの付け外しのそれぞれで、10秒に10回までである。超えた分は保存も配信もせず、429で断る。聴取者は cookie の ID で見分ける。数は発表の Durable Object のメモリーで数える（[150](adr/150-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）
 - 位置のある「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
 - 位置のない「！」のスライド番号は、サーバーが受け付けたときに発表者が出しているスライド（`currentSlide`）にする（[137](adr/137-put-current-slide-into-positionless-exclamations.md)）
 - 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートの中身に、本人が付けたリアクションの種類（`myReactions`）を足したものである（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
@@ -141,7 +141,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 #### コメントへのリアクション
 
-リアクションの付け外しと本人の見分け方は [148](adr/148-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md) で決めている。
+リアクションの付け外しと本人の見分け方は [149](adr/149-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md) で決めている。
 
 - 本人の ID は、サーバーが発行して cookie で持たせる。画面は ID を作らず、送る処理も書かない。同じオリジンへの `fetch` には、ブラウザーが cookie を付ける
 - cookie の名前は `audience_id` で、値は22文字の base64url である。`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/join` を付け、期限は400日である
@@ -317,7 +317,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
-`exclamation_reactions_changed` は発表者用 URL と参加リンクの接続に送り、表示用 URL の接続には送らない。`counts` は、そのコメントの全種類の件数である。0件の種類はキーがない。本人が付けたかどうかは入らない（[148](adr/148-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。
+`exclamation_reactions_changed` は発表者用 URL と参加リンクの接続に送り、表示用 URL の接続には送らない。`counts` は、そのコメントの全種類の件数である。0件の種類はキーがない。本人が付けたかどうかは入らない（[149](adr/149-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。
 
 `slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す。発表者用 URL の切り替える部分は、引いた発表の状態か開始の時刻がメッセージで届いた値と違う間は引き直し、そろうまで画面を出さない（[129](adr/129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。
 

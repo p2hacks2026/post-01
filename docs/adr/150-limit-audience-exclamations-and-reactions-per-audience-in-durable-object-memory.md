@@ -21,10 +21,10 @@ API には回数の上限がなかった。1人が「！」を連打すると、
   - コメントへのリアクションを付ける・外す（`PUT`、`DELETE` `/api/join/:joinCode/exclamations/:exclamationId/reactions/:kind`）。付けると外すは、同じ枠で数える
 - 「！」とリアクションの付け外しは、別々の枠で数える
 - 値は、本人ごとに、直近の10秒に10回までにする。値は `shared/limits.ts` に置く
-- 上限を超えた要求は、保存も配信もせず、429と `too_many_requests` で断る（[150](150-return-too-many-requests-when-audience-exceeds-rate-limit.md)）
+- 上限を超えた要求は、保存も配信もせず、429と `too_many_requests` で断る（[151](151-return-too-many-requests-when-audience-exceeds-rate-limit.md)）
 - 発表中でない発表への要求と、上限で断った要求は数えない
 - スライドやコメントが見つからずに404で断った要求（`slide_not_found`、`comment_not_found`）は数える
-- 本人は cookie の `audience_id` で見分ける。cookie がない要求は数えずに断る（[148](148-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）
+- 本人は cookie の `audience_id` で見分ける。cookie がない要求は数えずに断る（[149](149-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）
 - 回数は、発表ごとの Durable Object のメモリーに、本人ごとの受け付けた時刻として置き、古い時刻は数えるたびに捨てる
 - ルートは、発表の状態を読むのと同じ RPC（`admitAudience`）で回数を数える
 - そのほかの操作には上限を付けない。「！」の一覧の取得、発表を作る、参加コードで引く、WebSocket の接続、発表者の操作、台本と発表名と発表者名の字数、PDF のページ数が当たる
@@ -42,7 +42,7 @@ API には回数の上限がなかった。1人が「！」を連打すると、
 - 同じ聴取者が10秒に11件目の「！」を送ったときと11回目の付け外しをしたときに、429を返して保存も配信もしないこと、ほかの聴取者は送れることを、テストで確かめた
 - 10秒が過ぎるとまた受け付けること、ほかの本人の回数は数えないことを、Durable Object のテストで確かめた
 - 文章のある「！」と文章のない「！」が同じ枠であること、「！」とリアクションの付け外しが別の枠であることも、テストで確かめた
-- 1人が ID を作り直して上限から逃れることは防げない（[148](148-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。防ぐ仕組みは、ハッカソンの規模では要らないと判断した
+- 1人が ID を作り直して上限から逃れることは防げない（[149](149-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。防ぐ仕組みは、ハッカソンの規模では要らないと判断した
 
 ## 検討したほかの案
 
@@ -56,4 +56,4 @@ Cloudflare の公式の文書によると、時間枠は10秒か60秒だけで�
 
 ### cookie がない要求を IP アドレスで数える
 
-会場の同じ Wi-Fi の人が1つの枠になるので、採用しなかった（[148](148-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。
+会場の同じ Wi-Fi の人が1つの枠になるので、採用しなかった（[149](149-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。

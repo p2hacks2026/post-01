@@ -8,7 +8,7 @@
 
 失敗の応答の形と、ステータスコードとコードの対応は [140](140-return-api-errors-as-status-and-error-code-including-comment-not-found.md) で決めていた。
 
-聴取者が「！」を送る回数と、コメントへのリアクションを付け外しする回数に、上限を付けることになった（[149](149-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）。上限を超えた要求を断るときのコードが、140 の表になかった。140 の表に1行足すので、140 を全体で置き換える。
+聴取者が「！」を送る回数と、コメントへのリアクションを付け外しする回数に、上限を付けることになった（[150](150-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）。上限を超えた要求を断るときのコードが、140 の表になかった。140 の表に1行足すので、140 を全体で置き換える。
 
 ## 決めたこと
 
