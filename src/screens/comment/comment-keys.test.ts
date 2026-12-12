@@ -17,37 +17,21 @@ function keyEvent(key: string, overrides: Partial<CommentKeyEvent> = {}): Commen
     shiftKey: false,
     isComposing: false,
     keyCode: 0,
-    repeat: false,
     ...overrides,
   };
 }
 
-const outsideSlide: CommentKeyContext = { inputFocused: false, cursorOnSlide: false };
-const onSlide: CommentKeyContext = { inputFocused: false, cursorOnSlide: true };
-const inInput: CommentKeyContext = { inputFocused: true, cursorOnSlide: false };
+const outsideInput: CommentKeyContext = { inputFocused: false };
+const inInput: CommentKeyContext = { inputFocused: true };
 
-test("入力欄外で 1〜6 を押したとき、対応する種類の選択になり、カーソルがスライド上ならその位置に置く判定になる", () => {
+test("入力欄外で 1〜6 を押したとき、対応する種類の選択のみになる", () => {
   for (let index = 0; index < 6; index++) {
     const key = String(index + 1);
-    expect(commentKeyAction(keyEvent(key), outsideSlide)).toEqual({
+    expect(commentKeyAction(keyEvent(key), outsideInput)).toEqual({
       type: "selectKind",
       kindIndex: index,
-      placeAtCursor: false,
-    });
-    expect(commentKeyAction(keyEvent(key), onSlide)).toEqual({
-      type: "selectKind",
-      kindIndex: index,
-      placeAtCursor: true,
     });
   }
-});
-
-test("数字キーの長押しリピートのときは、スライド上でもその位置に置く判定にしない", () => {
-  expect(commentKeyAction(keyEvent("2", { repeat: true }), onSlide)).toEqual({
-    type: "selectKind",
-    kindIndex: 1,
-    placeAtCursor: false,
-  });
 });
 
 test("入力欄外で 1〜6 以外の数字やそのほかの文字キーを押したとき、入力欄へフォーカスを移して入力開始になる", () => {
@@ -62,49 +46,48 @@ test("入力欄外で 1〜6 以外の数字やそのほかの文字キーを押�
     keyEvent("9"),
     keyEvent("Process", { keyCode: 229 }),
   ]) {
-    expect(commentKeyAction(event, outsideSlide)).toEqual({ type: "focusInputAndType" });
-    expect(commentKeyAction(event, onSlide)).toEqual({ type: "focusInputAndType" });
+    expect(commentKeyAction(event, outsideInput)).toEqual({ type: "focusInputAndType" });
   }
 });
 
 test("入力欄外で ← と → を押したとき、種類の循環切替になる", () => {
-  expect(commentKeyAction(keyEvent("ArrowLeft"), outsideSlide)).toEqual({
+  expect(commentKeyAction(keyEvent("ArrowLeft"), outsideInput)).toEqual({
     type: "stepKind",
     delta: -1,
   });
-  expect(commentKeyAction(keyEvent("ArrowRight"), outsideSlide)).toEqual({
+  expect(commentKeyAction(keyEvent("ArrowRight"), outsideInput)).toEqual({
     type: "stepKind",
     delta: 1,
   });
 });
 
 test("入力欄外で ↑ と ↓ を押したとき、前後のスライド移動の判定になる", () => {
-  expect(commentKeyAction(keyEvent("ArrowUp"), outsideSlide)).toEqual({
+  expect(commentKeyAction(keyEvent("ArrowUp"), outsideInput)).toEqual({
     type: "stepSlide",
     direction: "previous",
   });
-  expect(commentKeyAction(keyEvent("ArrowDown"), outsideSlide)).toEqual({
+  expect(commentKeyAction(keyEvent("ArrowDown"), outsideInput)).toEqual({
     type: "stepSlide",
     direction: "next",
   });
 });
 
 test("入力欄外で Enter を押したとき、キーボードでフォーカスしたボタン上ならボタンに任せ、それ以外は送信になる", () => {
-  expect(commentKeyAction(keyEvent("Enter"), outsideSlide)).toEqual({ type: "submit" });
-  expect(commentKeyAction(keyEvent("Enter"), { ...outsideSlide, onButton: true })).toBeNull();
+  expect(commentKeyAction(keyEvent("Enter"), outsideInput)).toEqual({ type: "submit" });
+  expect(commentKeyAction(keyEvent("Enter"), { ...outsideInput, onButton: true })).toBeNull();
 });
 
 test("入力欄外で特殊キーやスペース、修飾キー付きのキーを押したとき、何もしない", () => {
   for (const key of [" ", "Tab", "Escape", "Backspace", "Shift", "Home", "End", "F5"]) {
-    expect(commentKeyAction(keyEvent(key), outsideSlide)).toBeNull();
+    expect(commentKeyAction(keyEvent(key), outsideInput)).toBeNull();
   }
   for (const modifier of ["altKey", "ctrlKey", "metaKey"] as const) {
     for (const key of ["1", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "a"]) {
-      expect(commentKeyAction(keyEvent(key, { [modifier]: true }), onSlide)).toBeNull();
+      expect(commentKeyAction(keyEvent(key, { [modifier]: true }), outsideInput)).toBeNull();
     }
   }
   for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter"]) {
-    expect(commentKeyAction(keyEvent(key, { shiftKey: true }), outsideSlide)).toBeNull();
+    expect(commentKeyAction(keyEvent(key, { shiftKey: true }), outsideInput)).toBeNull();
   }
 });
 
@@ -113,7 +96,7 @@ test("入力欄にフォーカスがあるとき、Enter は送信、Esc はフ�
   expect(commentKeyAction(keyEvent("Escape"), inInput)).toEqual({ type: "blurInput" });
 
   for (const key of ["1", "6", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "a", " "]) {
-    expect(commentKeyAction(keyEvent(key), { ...inInput, cursorOnSlide: true })).toBeNull();
+    expect(commentKeyAction(keyEvent(key), inInput)).toBeNull();
   }
   expect(commentKeyAction(keyEvent("Enter", { shiftKey: true }), inInput)).toBeNull();
   expect(commentKeyAction(keyEvent("Escape", { shiftKey: true }), inInput)).toBeNull();
@@ -124,8 +107,8 @@ test("日本語の変換中の Enter と Esc は送信やフォーカス解除�
   expect(commentKeyAction(keyEvent("Enter", { keyCode: 229 }), inInput)).toBeNull();
   expect(commentKeyAction(keyEvent("Escape", { isComposing: true }), inInput)).toBeNull();
   expect(commentKeyAction(keyEvent("Escape", { keyCode: 229 }), inInput)).toBeNull();
-  expect(commentKeyAction(keyEvent("Enter", { isComposing: true }), outsideSlide)).toBeNull();
-  expect(commentKeyAction(keyEvent("Enter", { keyCode: 229 }), outsideSlide)).toBeNull();
+  expect(commentKeyAction(keyEvent("Enter", { isComposing: true }), outsideInput)).toBeNull();
+  expect(commentKeyAction(keyEvent("Enter", { keyCode: 229 }), outsideInput)).toBeNull();
 });
 
 test("stepKindId は Figma の並び順で種類を動かし、端では反対の端へ移る", () => {

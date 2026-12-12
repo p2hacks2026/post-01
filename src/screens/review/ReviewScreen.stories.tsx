@@ -1,11 +1,10 @@
-import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KIND_IDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
 import { wholeTextWords } from "../../features/exclamation/stories/whole-text-words";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
-import { ReviewScreen, type ReviewSlide } from "./ReviewScreen";
+import { type ReviewExclamation, ReviewScreen, type ReviewSlide } from "./ReviewScreen";
 
 const STARTED_AT = new Date(2026, 11, 13, 12, 45).getTime();
 const ENDED_AT = new Date(2026, 11, 13, 12, 52).getTime();
@@ -29,8 +28,8 @@ function slideImage(slideNumber: number) {
 }
 
 // 同じ引数からは同じ「！」を作る。1件目は起点より前に送った「！」にする。
-// 文章のある「！」の3件に1件は位置なしにする
-function mockExclamations(slideNumber: number, count: number): Exclamation[] {
+// 文章のある「！」の3件に1件は位置なしにし、2件に1件にリアクションを付ける
+function mockExclamations(slideNumber: number, count: number): ReviewExclamation[] {
   return Array.from({ length: count }, (_, index) => {
     const seed = slideNumber * 31 + index * 7;
     const text = TEXTS[seed % TEXTS.length] ?? null;
@@ -45,6 +44,10 @@ function mockExclamations(slideNumber: number, count: number): Exclamation[] {
       text,
       username: USERNAMES[seed % USERNAMES.length] ?? null,
       sentAt: TIME_ORIGIN + (slideNumber - 1) * 45_000 + index * 4_000 - (index === 0 ? 40_000 : 0),
+      reactionCounts:
+        text !== null && index % 2 === 0
+          ? { wa: (seed % 5) + 1, ...(seed % 3 === 0 ? { omoshiroi: 2 } : {}) }
+          : {},
     };
   });
 }

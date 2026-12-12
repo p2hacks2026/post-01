@@ -1,9 +1,9 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { ReviewExclamation } from "./ReviewScreen";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { SlideSection } from "./SlideSection";
 
-function exclamation(overrides: Partial<Exclamation>): Exclamation {
+function exclamation(overrides: Partial<ReviewExclamation>): ReviewExclamation {
   return {
     id: "e1",
     slideNumber: 1,
@@ -12,11 +12,12 @@ function exclamation(overrides: Partial<Exclamation>): Exclamation {
     text: "おもしろい",
     username: "びっくりくん",
     sentAt: 0,
+    reactionCounts: {},
     ...overrides,
   };
 }
 
-function render(exclamations: Exclamation[], selectedId: string | null = null) {
+function render(exclamations: ReviewExclamation[], selectedId: string | null = null) {
   return renderToStaticMarkup(
     <SlideSection
       id="slide-1"
