@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import { usernameOrGuest, type Exclamation } from "@shared/exclamation";
 import type { ReactNode } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import { formatClockTime } from "./comment-feed";
@@ -18,7 +18,7 @@ export function CommentItem({ exclamation, reactions }: CommentItemProps) {
         <div>
           <p className="flex items-center gap-1 font-bold">
             <span className="truncate text-[10px] leading-3 text-light-text-placeholder">
-              {exclamation.username ?? "ゲスト"}
+              {usernameOrGuest(exclamation.username)}
             </span>
             <time
               dateTime={new Date(exclamation.sentAt).toISOString()}

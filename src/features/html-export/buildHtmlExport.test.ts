@@ -134,7 +134,7 @@ test("文章のない「！」は、一覧の行に出さず、「○」とア�
   expect(html).toContain('class="count-number">2</span><span class="count-name">ワァ！');
 });
 
-test("ユーザーネームのない「！」は、匿名と出す", () => {
+test("ユーザーネームのない「！」は、ゲストと出す", () => {
   const html = buildHtmlExport(
     input({
       slides: [
@@ -146,7 +146,7 @@ test("ユーザーネームのない「！」は、匿名と出す", () => {
       ],
     }),
   );
-  expect(rowsOf(html)[0]).toContain("匿名");
+  expect(rowsOf(html)[0]).toContain("ゲスト");
 });
 
 test("「！の個数」は、すべてのスライドの「！」を種類ごとに数え、0件の種類も出す", () => {

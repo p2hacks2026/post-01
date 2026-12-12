@@ -1,4 +1,9 @@
-import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
+import {
+  hasPosition,
+  usernameOrGuest,
+  type Exclamation,
+  type ExclamationPosition,
+} from "@shared/exclamation";
 import {
   EXCLAMATION_KINDS,
   type ExclamationKind,
@@ -64,8 +69,6 @@ const KINDS_BY_ID = Object.fromEntries(EXCLAMATION_KINDS.map((kind) => [kind.id,
   ExclamationKindId,
   ExclamationKind
 >;
-
-const ANONYMOUS_NAME = "匿名";
 
 export const WORD_CLOUD_HEADING = "みんなの注目！";
 
@@ -167,7 +170,7 @@ function SlideMarkers({ exclamations }: { exclamations: readonly HtmlExportExcla
           className="marker"
           data-exclamation-id={exclamation.id}
           aria-pressed={false}
-          aria-label={`${kind.name} ${exclamation.username ?? ANONYMOUS_NAME}`}
+          aria-label={`${kind.name} ${usernameOrGuest(exclamation.username)}`}
           style={{ ...positionStyle(exclamation), backgroundColor: kind.color }}
         />
         <button
@@ -225,7 +228,7 @@ function RowContent({ exclamation }: { exclamation: HtmlExportExclamation }) {
       <KindIcon kind={kind} className="row-icon" />
       <span className="row-text">
         <span className="row-meta" style={{ color: kind.commentTextColor }}>
-          <span className="row-name">{exclamation.username ?? ANONYMOUS_NAME}</span>
+          <span className="row-name">{usernameOrGuest(exclamation.username)}</span>
           <span className="row-time">{exclamation.time}</span>
         </span>
         <span className="row-body">{exclamation.text}</span>

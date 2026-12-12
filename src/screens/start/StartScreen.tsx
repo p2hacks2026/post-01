@@ -1,3 +1,4 @@
+import { GUEST_NAME } from "@shared/exclamation";
 import { USERNAME_MAX_LENGTH } from "@shared/limits";
 import { cardClass, cardInputClass } from "../../components/card";
 import { PremoteLogo } from "../../components/PremoteLogo";
@@ -53,7 +54,7 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             maxLength={USERNAME_MAX_LENGTH}
-            placeholder="匿名"
+            placeholder={GUEST_NAME}
             autoComplete="off"
             className={cardInputClass}
           />
