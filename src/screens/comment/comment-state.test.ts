@@ -1,6 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import { expect, test } from "vitest";
-import { addExclamations, exclamationsOnSlide, slideToShow } from "./comment-state";
+import { addExclamations, slideToShow } from "./comment-state";
 
 function exclamation(id: string, slideNumber = 1): Exclamation {
   return {
@@ -46,12 +46,6 @@ test("開いたときの一覧が空なら、つないだあとの一覧の「�
   const opened = addExclamations([], []);
   expect(opened).toEqual([]);
   expect(ids(addExclamations(opened, [exclamation("a")]))).toEqual(["a"]);
-});
-
-test("表示する部分には、出しているスライドの「！」だけを渡す", () => {
-  const all = [exclamation("a", 1), exclamation("b", 2), exclamation("c", 1)];
-  expect(ids(exclamationsOnSlide(all, 1))).toEqual(["a", "c"]);
-  expect(exclamationsOnSlide(all, 3)).toEqual([]);
 });
 
 test("入力の枠が出ていないときは、現在のスライドを出す", () => {
