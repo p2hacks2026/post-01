@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as NewRouteImport } from './routes/new'
 import { Route as JoinJoinCodeRouteImport } from './routes/join.$joinCode'
 import { Route as PresenterPresenterTokenRouteImport } from './routes/presenter.$presenterToken'
 import { Route as ScreenJoinCodeRouteImport } from './routes/screen.$joinCode'
@@ -17,6 +18,11 @@ import { Route as ScreenJoinCodeRouteImport } from './routes/screen.$joinCode'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewRoute = NewRouteImport.update({
+  id: '/new',
+  path: '/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinJoinCodeRoute = JoinJoinCodeRouteImport.update({
@@ -37,12 +43,14 @@ const ScreenJoinCodeRoute = ScreenJoinCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/new': typeof NewRoute
   '/join/$joinCode': typeof JoinJoinCodeRoute
   '/presenter/$presenterToken': typeof PresenterPresenterTokenRoute
   '/screen/$joinCode': typeof ScreenJoinCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/new': typeof NewRoute
   '/join/$joinCode': typeof JoinJoinCodeRoute
   '/presenter/$presenterToken': typeof PresenterPresenterTokenRoute
   '/screen/$joinCode': typeof ScreenJoinCodeRoute
@@ -50,6 +58,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/new': typeof NewRoute
   '/join/$joinCode': typeof JoinJoinCodeRoute
   '/presenter/$presenterToken': typeof PresenterPresenterTokenRoute
   '/screen/$joinCode': typeof ScreenJoinCodeRoute
@@ -57,13 +66,22 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/join/$joinCode' | '/presenter/$presenterToken' | '/screen/$joinCode'
+    | '/'
+    | '/new'
+    | '/join/$joinCode'
+    | '/presenter/$presenterToken'
+    | '/screen/$joinCode'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/join/$joinCode' | '/presenter/$presenterToken' | '/screen/$joinCode'
+    | '/'
+    | '/new'
+    | '/join/$joinCode'
+    | '/presenter/$presenterToken'
+    | '/screen/$joinCode'
   id:
     | '__root__'
     | '/'
+    | '/new'
     | '/join/$joinCode'
     | '/presenter/$presenterToken'
     | '/screen/$joinCode'
@@ -71,6 +89,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  NewRoute: typeof NewRoute
   JoinJoinCodeRoute: typeof JoinJoinCodeRoute
   PresenterPresenterTokenRoute: typeof PresenterPresenterTokenRoute
   ScreenJoinCodeRoute: typeof ScreenJoinCodeRoute
@@ -83,6 +102,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new': {
+      id: '/new'
+      path: '/new'
+      fullPath: '/new'
+      preLoaderRoute: typeof NewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join/$joinCode': {
@@ -111,6 +137,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  NewRoute: NewRoute,
   JoinJoinCodeRoute: JoinJoinCodeRoute,
   PresenterPresenterTokenRoute: PresenterPresenterTokenRoute,
   ScreenJoinCodeRoute: ScreenJoinCodeRoute,
