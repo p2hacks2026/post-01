@@ -140,12 +140,11 @@ function KindButton({
               onComplete={() => setPlayback(null)}
               style={animationStyle(kind.id)}
             />
-            {/* 名前はカーソルを乗せている間だけ見せる。途中で乗せたときも、アニメーションの進み具合に合わせる。
-                文字の大きさは、発表画面に映る画面のキャラクターと名前の比（48px に 24px）に合わせている */}
+            {/* 名前はカーソルを乗せている間だけ見せる。途中で乗せたときも、アニメーションの進み具合に合わせる */}
             {playback.named && (
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute bottom-full left-1/2 mb-5 -translate-x-1/2 text-xl leading-[22.5px] font-bold whitespace-nowrap ${hovered ? "" : "invisible"}`}
+                className={`pointer-events-none absolute bottom-full left-1/2 mb-5 -translate-x-1/2 text-[10px] leading-[11.25px] font-bold whitespace-nowrap ${hovered ? "" : "invisible"}`}
                 style={{
                   color: kind.color,
                   animation: `kind-name ${animationDurationMs(kind.id, EXCLAMATION_KIND_BAR_ANIMATIONS)}ms linear both`,
