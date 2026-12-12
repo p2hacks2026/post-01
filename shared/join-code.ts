@@ -30,7 +30,12 @@ export function formatJoinCode(joinCode: string): string {
   return groups.join("-");
 }
 
-export function displayJoinCode(input: string): string {
+// 参加リンクと画面に出す形にする。形が違う入力は null を返す
+export function joinCodeFromInput(input: string): string | null {
   const joinCode = normalizeJoinCode(input);
-  return joinCode === null ? input : formatJoinCode(joinCode);
+  return joinCode === null ? null : formatJoinCode(joinCode);
+}
+
+export function displayJoinCode(input: string): string {
+  return joinCodeFromInput(input) ?? input;
 }
