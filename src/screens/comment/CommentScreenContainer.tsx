@@ -9,6 +9,7 @@ import { NO_REACTIONS, setMyReaction, type CommentReactions } from "./comment-re
 import { slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
+import type { ArrivedExclamation } from "./useExclamationBubbles";
 
 const join = client.api.join[":joinCode"];
 
@@ -34,11 +35,22 @@ export function CommentScreenContainer({
 }) {
   const [heldSlide, setHeldSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
+  const [arrivedExclamations, setArrivedExclamations] = useState<readonly ArrivedExclamation[]>([]);
   const [reactions, setReactions] = useState<CommentReactions>(NO_REACTIONS);
 
   useEffect(
     () =>
-      followExclamations(listen, () => loadExclamations(joinCode), setExclamations, setReactions),
+      followExclamations(
+        listen,
+        () => loadExclamations(joinCode),
+        setExclamations,
+        setReactions,
+        (exclamation) =>
+          setArrivedExclamations((current) => [
+            ...current,
+            { exclamation, arrivedAt: performance.now() },
+          ]),
+      ),
     [listen, joinCode],
   );
 
@@ -75,6 +87,7 @@ export function CommentScreenContainer({
           slideNumber={slideNumber}
           slideImageUrl={imageUrl}
           exclamations={exclamations}
+          arrivedExclamations={arrivedExclamations}
           reactions={reactions}
           onReact={(exclamationId, kind, on) => void react(exclamationId, kind, on)}
           onSubmit={submit}

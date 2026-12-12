@@ -27,6 +27,8 @@
   --color-dark-bg: #1e1e1e;
   /* Figma の「黒背景」と、発表者ツールのボタンの枠線（スタイル名なし） */
   --color-dark-surface: #2c2c2c;
+  /* Figma の変数 dark/surface-hover。コメント欄の位置つきコメント強調背景（リアクションのチップ base-bg より暗い色） */
+  --color-dark-surface-hover: #343338;
   --color-dark-border: #404040;
   --color-dark-text: #eeeeee;
   --color-dark-text-muted: #7f7f7f;
