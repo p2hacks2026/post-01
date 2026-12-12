@@ -1,5 +1,6 @@
 import { hasPosition, type Exclamation } from "@shared/exclamation";
 import { useRef, type ReactNode } from "react";
+import { isPositionedComment } from "./positioned-bubble-state";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
 import { SlideExclamation } from "./SlideExclamation";
 
@@ -14,7 +15,6 @@ type CommentSlideStageProps = {
   bubbles: ExclamationBubbles;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
-  onExclamationPress: (id: string) => void;
   // スライドの下に置く部品と、スライドとの間の高さ
   footer: ReactNode;
   footerGap: number;
@@ -30,7 +30,6 @@ export function CommentSlideStage({
   exclamations,
   bubbles,
   onBackgroundPress,
-  onExclamationPress,
   footer,
   footerGap,
   footerHeight,
@@ -84,17 +83,23 @@ export function CommentSlideStage({
         {exclamations
           .filter((exclamation) => exclamation.slideNumber === slideNumber)
           .filter(hasPosition)
-          .map((exclamation) => (
-            <SlideExclamation
-              key={exclamation.id}
-              exclamation={exclamation}
-              bubbleVisible={
-                bubbles.hoveredId === exclamation.id || bubbles.pinnedId === exclamation.id
-              }
-              onHoverChange={(hovered) => bubbles.setHovered(exclamation.id, hovered)}
-              onPress={() => onExclamationPress(exclamation.id)}
-            />
-          ))}
+          .map((exclamation) => {
+            const hasComment = isPositionedComment(exclamation);
+            return (
+              <SlideExclamation
+                key={exclamation.id}
+                exclamation={exclamation}
+                bubbleVisible={bubbles.isBubbleVisible(exclamation.id)}
+                highlighted={bubbles.isDotHighlighted(exclamation.id)}
+                onHoverChange={(hovered) => {
+                  if (hasComment) bubbles.setDotHovered(exclamation.id, hovered);
+                }}
+                onPress={(point) =>
+                  onBackgroundPress(point, slideRef.current!.getBoundingClientRect())
+                }
+              />
+            );
+          })}
         {children}
       </div>
       <div className="relative" style={{ marginTop: footerGap }}>

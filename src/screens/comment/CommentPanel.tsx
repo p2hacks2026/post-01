@@ -11,6 +11,9 @@ type CommentPanelProps = {
   autoScrollPaused: boolean;
   // コメントの文章の下に出す、リアクションの行
   renderReactions: (exclamationId: string) => ReactNode;
+  // スライド上の点と相互強調するための判定とホバー通知
+  isCommentHighlighted?: (id: string) => boolean;
+  onCommentHoverChange?: (id: string, hovered: boolean) => void;
 };
 
 // コメント画面の右のコメント欄のパネル
@@ -18,6 +21,8 @@ export function CommentPanel({
   exclamations,
   autoScrollPaused,
   renderReactions,
+  isCommentHighlighted,
+  onCommentHoverChange,
 }: CommentPanelProps) {
   const feed = useMemo(() => buildCommentFeed(exclamations), [exclamations]);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -36,7 +41,12 @@ export function CommentPanel({
         コメント
       </h2>
       <div className="relative min-h-0 flex-1">
-        <div ref={scrollerRef} onScroll={handleScroll} className="h-full overflow-y-auto">
+        {/* 位置つきコメントの強調背景（-inset-1.5）がスクロール領域の端で切れないよう、6px 分だけ内側に余白を確保しつつ表示位置は揃える */}
+        <div
+          ref={scrollerRef}
+          onScroll={handleScroll}
+          className="-mx-1.5 -my-1.5 h-[calc(100%+12px)] overflow-y-auto px-1.5 py-1.5"
+        >
           <ol className="flex min-h-full flex-col justify-end gap-3.5">
             {feed.map(({ exclamation, dividerBefore }) => (
               <Fragment key={exclamation.id}>
@@ -51,6 +61,12 @@ export function CommentPanel({
                   <CommentItem
                     exclamation={exclamation}
                     reactions={renderReactions(exclamation.id)}
+                    highlighted={isCommentHighlighted?.(exclamation.id) ?? false}
+                    onHoverChange={
+                      onCommentHoverChange
+                        ? (hovered) => onCommentHoverChange(exclamation.id, hovered)
+                        : undefined
+                    }
                   />
                 </li>
               </Fragment>
