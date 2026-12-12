@@ -1,11 +1,33 @@
 import { hasPosition, type Exclamation } from "@shared/exclamation";
 import { useRef, type ReactNode } from "react";
+import {
+  ANIMATION_DOT_CENTER,
+  ANIMATION_SQUARE_WIDTH,
+  EXCLAMATION_KIND_ANIMATIONS,
+} from "../../features/exclamation/kind-animations";
+import { KindAnimation } from "../../features/exclamation/KindAnimation";
 import { isPositionedComment } from "./positioned-bubble-state";
+import type { SlideAnimation } from "./slide-animation-state";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
 import { SlideExclamation } from "./SlideExclamation";
 
 // 種類のバーの下に、画面の端まで最低限あける高さ
 const BOTTOM_MARGIN = 24;
+// 置かれた直後に出すキャラクターの、四角の幅（px）
+const CHARACTER_WIDTH = 36;
+
+// JSON に描かれた点の中心を、置かれた位置に合わせる
+function characterStyle({ kind, position }: SlideAnimation) {
+  const scale = CHARACTER_WIDTH / ANIMATION_SQUARE_WIDTH;
+  const { w, h } = EXCLAMATION_KIND_ANIMATIONS[kind];
+  return {
+    position: "absolute",
+    left: `calc(${position.x * 100}% - ${ANIMATION_DOT_CENTER.x * scale}px)`,
+    top: `calc(${position.y * 100}% - ${ANIMATION_DOT_CENTER.y * scale}px)`,
+    width: w * scale,
+    height: h * scale,
+  } as const;
+}
 
 type CommentSlideStageProps = {
   slideNumber: number;
@@ -13,6 +35,8 @@ type CommentSlideStageProps = {
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
+  // 置かれた直後のアニメーション。slideNumber のものだけを渡す
+  animations: readonly SlideAnimation[];
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
   // スライドの下に置く部品と、スライドとの間の高さ
@@ -29,6 +53,7 @@ export function CommentSlideStage({
   slideImageUrl,
   exclamations,
   bubbles,
+  animations,
   onBackgroundPress,
   footer,
   footerGap,
@@ -38,6 +63,7 @@ export function CommentSlideStage({
   const slideRef = useRef<HTMLDivElement>(null);
   // スライドを上下中央に置くため、下の部品と同じ高さを上にもあける
   const footerSpace = footerGap + footerHeight;
+  const animatingIds = new Set(animations.map((animation) => animation.id));
 
   return (
     <main
@@ -80,6 +106,15 @@ export function CommentSlideStage({
           draggable={false}
           className="size-full object-cover select-none"
         />
+        {/* JSON にも点が描いてあるので、下の「！」の点より先に描いて、点の後ろに隠す */}
+        {animations.map((animation) => (
+          <KindAnimation
+            key={animation.id}
+            kind={animation.kind}
+            holdMs={animation.holdMs}
+            style={characterStyle(animation)}
+          />
+        ))}
         {exclamations
           .filter((exclamation) => exclamation.slideNumber === slideNumber)
           .filter(hasPosition)
@@ -90,6 +125,10 @@ export function CommentSlideStage({
                 key={exclamation.id}
                 exclamation={exclamation}
                 bubbleVisible={bubbles.isBubbleVisible(exclamation.id)}
+                // 文章が消えたあとの残りの再生では、キャラクターは縮んで消えるので、吹き出しにアイコンを出す
+                characterShown={
+                  animatingIds.has(exclamation.id) && bubbles.isAutoShown(exclamation.id)
+                }
                 highlighted={bubbles.isDotHighlighted(exclamation.id)}
                 onHoverChange={(hovered) => {
                   if (hasComment) bubbles.setDotHovered(exclamation.id, hovered);

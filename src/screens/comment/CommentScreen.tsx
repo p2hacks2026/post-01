@@ -21,6 +21,7 @@ import {
   type ExclamationBubbles,
   useExclamationBubbles,
 } from "./useExclamationBubbles";
+import { useSlideAnimations } from "./useSlideAnimations";
 
 // 種類のバーの高さと、スライドとの間の高さ
 const KIND_BAR_GAP = 12;
@@ -33,7 +34,7 @@ type CommentScreenProps = {
   slideImageUrl: string;
   // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
   exclamations: readonly Exclamation[];
-  // WebSocket 等で新しく届いた「！」（今見ているスライドの位置つきコメントだけ3秒自動表示する）
+  // WebSocket 等で新しく届いた「！」。今見ているスライドのものにアニメーションを出し、位置つきコメントは文章も3秒自動表示する
   arrivedExclamations?: readonly ArrivedExclamation[];
   // スライド上の点とコメント欄の相互強調状態を外から共有したいときに渡す
   bubbles?: ExclamationBubbles;
@@ -70,6 +71,12 @@ export function CommentScreen({
     externalBubbles === undefined ? { ...bubbleOptions, arrivedExclamations } : undefined,
   );
   const bubbles = externalBubbles ?? internalBubbles;
+  // 位置つきのコメントは、文章が出ている間キャラクターを止める
+  const animations = useSlideAnimations(
+    slideNumber,
+    arrivedExclamations,
+    bubbles.state.autoDurationMs,
+  );
   const sending = submission === "sending";
   const selectedKind = getExclamationKind(selectedKindId);
 
@@ -114,6 +121,7 @@ export function CommentScreen({
         slideImageUrl={slideImageUrl}
         exclamations={exclamations}
         bubbles={bubbles}
+        animations={animations}
         onBackgroundPress={handleBackgroundPress}
         footer={
           <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={sending} />
