@@ -58,14 +58,14 @@ test("準備中は「！」を出さず、開始後に出し、終了すると�
   expect(updateProjection(preparing, reaction("a", 1), 0)).toEqual(preparing);
   const started = updateProjection(
     preparing,
-    { type: "state_changed", state: "presenting", currentSlide: 1 },
+    { type: "state_changed", state: "presenting", currentSlide: 1, startedAt: 1 },
     1,
   );
   const showing = updateProjection(started, reaction("b", 1), 2);
   expect(showing.exclamations.map((item) => item.id)).toEqual(["b"]);
   const ended = updateProjection(
     showing,
-    { type: "state_changed", state: "ended", currentSlide: 1 },
+    { type: "state_changed", state: "ended", currentSlide: 1, startedAt: 1 },
     3,
   );
   expect(ended).toMatchObject({ state: "ended", currentSlide: 1, exclamations: [] });
@@ -117,7 +117,7 @@ test("再接続時の snapshot で現在のスライドに追いつき、前の�
   const showing = updateProjection(presenting, reaction("a", 1), 0);
   const reconnected = updateProjection(
     showing,
-    { type: "snapshot", state: "presenting", currentSlide: 3 },
+    { type: "snapshot", state: "presenting", currentSlide: 3, startedAt: 1 },
     1500,
   );
   expect(reconnected).toMatchObject({ state: "presenting", currentSlide: 3, exclamations: [] });

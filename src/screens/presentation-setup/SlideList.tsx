@@ -14,7 +14,9 @@ export function SlideList({
       {thumbnailUrls.map((thumbnailUrl, index) => {
         const selected = index === selectedIndex;
         return (
-          <li key={thumbnailUrl} className="flex items-start gap-2">
+          // 画像の URL が替わっても img を作り直さず、灰色の枠を挟まない
+          // oxlint-disable-next-line react/no-array-index-key
+          <li key={index} className="flex items-start gap-2">
             <SlideNumber number={index + 1} selected={selected} />
             <button
               type="button"

@@ -26,10 +26,13 @@ function mockSlides(count: number): Slide[] {
 // useArgs で args を書き換えると反映が非同期になり、速く打つと文字が抜ける。
 // 発表名と発表者名も、onNamesSave が true を返したら画面の左上に出す
 function ScreenWithScriptState(props: PresentationSetupScreenProps) {
+  const [selectedIndex, setSelectedIndex] = useState(props.selectedIndex);
   const [slides, setSlides] = useState(props.view === "prepared" ? props.slides : undefined);
   const [names, setNames] = useState(props.names);
   const { onNamesSave } = props;
-  const namesProps = {
+  const sharedProps = {
+    selectedIndex,
+    onSelect: setSelectedIndex,
     names,
     onNamesSave: async (newNames: PresentationNames) => {
       const saved = await onNamesSave(newNames);
@@ -38,13 +41,13 @@ function ScreenWithScriptState(props: PresentationSetupScreenProps) {
     },
   };
   if (props.view === "before-import" || slides === undefined) {
-    return <PresentationSetupScreen {...props} {...namesProps} />;
+    return <PresentationSetupScreen {...props} {...sharedProps} />;
   }
   const { onScriptChange } = props;
   return (
     <PresentationSetupScreen
       {...props}
-      {...namesProps}
+      {...sharedProps}
       slides={slides}
       onScriptChange={(slideIndex: number, script: string) => {
         onScriptChange(slideIndex, script);
@@ -68,11 +71,15 @@ type Story = StoryObj<typeof meta>;
 
 const emptyNames: PresentationNames = { presentationName: "", presenterName: "" };
 
+const listArgs = { selectedIndex: 0, onSelect: fn(), sidebarRef: null };
+
 const beforeImportArgs = {
+  ...listArgs,
   view: "before-import" as const,
   names: emptyNames,
   onNamesSave: fn(async () => true),
   importing: false,
+  pages: [],
   onFileSelect: fn(),
 };
 
@@ -81,6 +88,14 @@ export const BeforeImport: Story = { args: beforeImportArgs };
 export const Restorable: Story = { args: { ...beforeImportArgs, onRestore: fn() } };
 
 export const Importing: Story = { args: { ...beforeImportArgs, importing: true } };
+
+export const ImportingWithPages: Story = {
+  args: {
+    ...beforeImportArgs,
+    importing: true,
+    pages: mockSlides(3),
+  },
+};
 
 export const NotPdf: Story = { args: { ...beforeImportArgs, importError: "not-pdf" } };
 
@@ -93,21 +108,43 @@ export const UnsupportedBrowser: Story = {
 export const ImportFailed: Story = { args: { ...beforeImportArgs, importError: "failed" } };
 
 export const UploadFailed: Story = {
-  args: { ...beforeImportArgs, importError: "upload-failed", onRetryUpload: fn() },
+  args: {
+    ...beforeImportArgs,
+    pages: mockSlides(3),
+    importError: "upload-failed",
+    onRetryUpload: fn(),
+  },
 };
 
 export const NamesSaveFailedAfterImport: Story = {
-  args: { ...beforeImportArgs, importError: "names-save-failed", onRetryUpload: fn() },
+  args: {
+    ...beforeImportArgs,
+    pages: mockSlides(3),
+    importError: "names-save-failed",
+    onRetryUpload: fn(),
+  },
+};
+
+export const OpenFailed: Story = {
+  args: {
+    ...beforeImportArgs,
+    pages: mockSlides(3),
+    importError: "open-failed",
+    onRetryUpload: fn(),
+  },
 };
 
 // 発表名の初期値は、PDF のファイル名から .pdf を外した値
 const preparedArgs = {
+  ...listArgs,
   view: "prepared" as const,
   names: { presentationName: "P2HACKS2026_発表資料", presenterName: "" },
   onNamesSave: fn(async () => true),
   slides: mockSlides(9),
   joinUrl: "https://example.com/join/abc123",
   scriptSaveFailed: false,
+  started: false,
+  hasExclamations: false,
   onScriptChange: fn(),
   onOpenDisplay: fn(),
   onCopyJoinLinkFailed: fn(),
@@ -149,8 +186,6 @@ export const ScriptSaveFailed: Story = {
   args: { ...preparedArgs, scriptSaveFailed: true },
 };
 
-export const StartFailed: Story = { args: { ...preparedArgs, startFailed: true } };
-
 export const Replacing: Story = { args: { ...preparedArgs, replacing: true } };
 
 export const ReloadFailedAfterReplace: Story = { args: { ...preparedArgs, reloadFailed: true } };
@@ -190,7 +225,22 @@ export const StartConfirmation: Story = {
     const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
       name: "発表を開始しますか？",
     });
-    await expect(dialog).toHaveAccessibleDescription("開始すると、準備中には戻せません");
+    await expect(dialog).toHaveAccessibleDescription("発表画面を別のウィンドウで開きます");
+  },
+};
+
+// 発表中から準備に戻り、「！」が届いている発表
+export const ReturnedToPreparing: Story = {
+  args: { ...preparedArgs, started: true, hasExclamations: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(canvas.queryByRole("button", { name: "発表を開始" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "PDFを差し替える" })).toBeDisabled();
+    await expect(canvas.getByText(/「！」が届いた発表では/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "発表に戻る" }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
+      name: "発表に戻りますか？",
+    });
+    await expect(dialog).toHaveAccessibleDescription("最後に出していたスライドから続けます");
   },
 };
 

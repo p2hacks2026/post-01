@@ -18,6 +18,8 @@ export type HtmlExportSlide = {
   imageDataUrl: string;
   // そのスライドの「！」で、送信時刻の古い順に並ぶ
   exclamations: readonly HtmlExportExclamation[];
+  // 見出しの行に出す、一覧から外した文章のない「！」の種類ごとの数。数え方と並びは振り返り画面と同じものを受け取る
+  textlessCounts: readonly { kindId: ExclamationKindId; count: number }[];
 };
 
 // x と y は CLOUD_AREA の中心を原点にした、文字の横の中心とベースラインの位置
@@ -39,6 +41,8 @@ export type HtmlExportInput = {
   // 位置を決めたワードクラウドの言葉
   words: readonly HtmlExportWord[];
   kindIconDataUrls: Record<ExclamationKindId, string>;
+  // 書体の @font-face と規約のコメント。embedFonts で作る
+  fontFaceCss: string;
 };
 
 // 「！の個数」は、定義の順ではなく Figma の HTML 出力のフレームの順に並べる。
@@ -62,6 +66,12 @@ const KINDS_BY_ID = Object.fromEntries(EXCLAMATION_KINDS.map((kind) => [kind.id,
 >;
 
 const ANONYMOUS_NAME = "匿名";
+
+export const WORD_CLOUD_HEADING = "みんなの注目！";
+
+function slideId(index: number) {
+  return `slide-${index + 1}`;
+}
 
 function positionStyle({ position }: Exclamation) {
   return { left: `${position.x * 100}%`, top: `${position.y * 100}%` };
@@ -120,7 +130,7 @@ function ExclamationCounts({ input }: { input: HtmlExportInput }) {
 function WordCloud({ words }: { words: readonly HtmlExportWord[] }) {
   return (
     <section className="box cloud">
-      <h2 className="box-heading">みんなの注目！</h2>
+      <h2 className="box-heading">{WORD_CLOUD_HEADING}</h2>
       {/* 箱が狭いときは、言葉の位置を保ったまま全体を縮める */}
       <svg
         className="cloud-words"
@@ -177,7 +187,37 @@ function SlideMarkers({ exclamations }: { exclamations: readonly HtmlExportExcla
   });
 }
 
-// 一覧には文章のある「！」だけを出す。文章のない「！」は「○」と個数にだけ出る
+// 振り返り画面の見出しの行と同じく、何枚目かと全体の枚数、一覧に出さなかった文章のない「！」の数を出す
+function SlideHeading({
+  slideNumber,
+  slideCount,
+  textlessCounts,
+}: {
+  slideNumber: number;
+  slideCount: number;
+  textlessCounts: HtmlExportSlide["textlessCounts"];
+}) {
+  return (
+    <div className="slide-heading">
+      <p className="slide-number">
+        <span className="slide-number-current">{slideNumber}</span>
+        <span className="slide-number-total"> / {slideCount}</span>
+      </p>
+      {textlessCounts.length > 0 && (
+        <ul className="textless-counts" aria-label="文章のない「！」の数">
+          {textlessCounts.map(({ kindId, count }) => (
+            <li key={kindId} className="textless-count">
+              <KindIcon kind={KINDS_BY_ID[kindId]} className="textless-icon" />
+              {count}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// 一覧には文章のある「！」だけを出す。文章のない「！」は、「○」、見出しの行の数、「！の個数」にだけ出る
 function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportExclamation[] }) {
   const withText = exclamations.filter((exclamation) => exclamation.text !== null);
   if (withText.length === 0) {
@@ -211,6 +251,43 @@ function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportEx
   );
 }
 
+// 振り返り画面のスライドの一覧と同じ並び。画像は、ファイルに同じ data URL を2回入れないよう、
+// html-export-script.ts が開いたときにスライドのまとまりの画像から写す
+function SlideList({ slides }: { slides: readonly HtmlExportSlide[] }) {
+  return (
+    <ol className="thumbs">
+      {slides.map((slide, index) => {
+        const count = slide.exclamations.length;
+        const kinds = KINDS_IN_COUNT_ORDER.filter((kind) =>
+          slide.exclamations.some((exclamation) => exclamation.kind === kind.id),
+        );
+        return (
+          <li key={slideId(index)} className="thumb">
+            <span className="thumb-number">{index + 1}</span>
+            <a
+              className="thumb-link"
+              href={`#${slideId(index)}`}
+              aria-label={`スライド ${index + 1}、「！」${count} 件`}
+            >
+              <img className="thumb-image" alt="" data-thumbnail-of={slideId(index)} />
+              {count > 0 && (
+                <span className="thumb-count" aria-hidden>
+                  {count}
+                </span>
+              )}
+            </a>
+            <span className="thumb-kinds" aria-hidden>
+              {kinds.map((kind) => (
+                <span key={kind.id} style={{ backgroundColor: kind.color }} />
+              ))}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
   return (
     <html lang="ja">
@@ -218,37 +295,61 @@ function HtmlExportDocument({ input }: { input: HtmlExportInput }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{input.title}</title>
+        {/* React は <style> の子の文字列にある </style を書き換えるので、要素の外には出ない */}
+        <style>{input.fontFaceCss}</style>
         <style dangerouslySetInnerHTML={{ __html: HTML_EXPORT_STYLE }} />
       </head>
       <body>
-        <main className="page" style={iconVariables(input.kindIconDataUrls)}>
-          <header className="header">
-            <h1 className="presentation-name">{input.presentationName}</h1>
-            <p className="presenter-name">{input.presenterName}</p>
-            <p className="presentation-time">{input.presentationTime}</p>
-          </header>
-          <div className="summary">
-            <ExclamationCounts input={input} />
-            <WordCloud words={input.words} />
-          </div>
-          {input.slides.map((slide, index) => (
-            // スライドには ID がない。renderToStaticMarkup で1回出力するだけで並び替えないので、添字でも困らない
-            // oxlint-disable-next-line react/no-array-index-key
-            <section key={index} className="slide" aria-label={`スライド ${index + 1}`}>
-              <div className="slide-frame">
-                <div className="slide-canvas">
-                  <img
-                    src={slide.imageDataUrl}
-                    alt={`スライド ${index + 1}`}
-                    className="slide-image"
-                  />
-                  <SlideMarkers exclamations={slide.exclamations} />
-                </div>
+        <div className="layout">
+          <aside className="band" aria-label="スライドの一覧">
+            <div className="band-header">
+              <h1 className="band-name">{input.presentationName}</h1>
+              <p className="band-presenter">{input.presenterName}</p>
+            </div>
+            <SlideList slides={input.slides} />
+          </aside>
+          <main className="page" style={iconVariables(input.kindIconDataUrls)}>
+            <header className="header">
+              {/* 帯は印刷しないので、印刷したときだけ発表名と発表者名をここに出す */}
+              <div className="print-title" aria-hidden>
+                <p className="presentation-name">{input.presentationName}</p>
+                <p className="presenter-name">{input.presenterName}</p>
               </div>
-              <ExclamationRows exclamations={slide.exclamations} />
-            </section>
-          ))}
-        </main>
+              <p className="presentation-time">{input.presentationTime}</p>
+            </header>
+            <div className="summary">
+              <ExclamationCounts input={input} />
+              <WordCloud words={input.words} />
+            </div>
+            {input.slides.map((slide, index) => (
+              <section
+                key={slideId(index)}
+                id={slideId(index)}
+                className="slide"
+                aria-label={`スライド ${index + 1}`}
+              >
+                <div className="slide-side">
+                  <SlideHeading
+                    slideNumber={index + 1}
+                    slideCount={input.slides.length}
+                    textlessCounts={slide.textlessCounts}
+                  />
+                  <div className="slide-frame">
+                    <div className="slide-canvas">
+                      <img
+                        src={slide.imageDataUrl}
+                        alt={`スライド ${index + 1}`}
+                        className="slide-image"
+                      />
+                      <SlideMarkers exclamations={slide.exclamations} />
+                    </div>
+                  </div>
+                </div>
+                <ExclamationRows exclamations={slide.exclamations} />
+              </section>
+            ))}
+          </main>
+        </div>
         <script dangerouslySetInnerHTML={{ __html: HTML_EXPORT_SCRIPT }} />
       </body>
     </html>
