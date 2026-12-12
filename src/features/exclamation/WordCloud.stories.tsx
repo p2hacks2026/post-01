@@ -143,6 +143,32 @@ export const ReviewAllSameCount: Story = {
 
 export const ReviewMany: Story = { args: { ...Many.args, variant: "review" } };
 
+export const ReviewLongText: Story = {
+  args: {
+    words: countSample(
+      sampleExclamations([
+        [LONG_TEXT, 8],
+        ["すごい", 6],
+        [EXTRA_TEXTS[12] ?? "", 3],
+        ["なるほど", 2],
+        ["草", 1],
+      ]),
+    ),
+    variant: "review",
+  },
+};
+
+export const ReviewNarrow: Story = {
+  args: { ...Many.args, variant: "review" },
+  decorators: [
+    (Story) => (
+      <div className="h-full w-120">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 // 件数が1件ずつ違う30語を2つの画面のカードに並べ、どちらも件数の多い言葉ほど大きく出ることを確かめる
 function SizeOrderByVariant({ words }: { words: readonly CloudWord[] }) {
   return (

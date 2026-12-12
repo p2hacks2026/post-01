@@ -1,6 +1,6 @@
 import "@fontsource/noto-sans-jp/700.css";
 import { useEffect, useId, useRef, useState } from "react";
-import { loadCloudFont, type PlacedWord, placeWords } from "./cloud-layout";
+import { type CloudLayoutStyle, loadCloudFont, type PlacedWord, placeWords } from "./cloud-layout";
 import { createThrottle, type Throttle } from "./throttle";
 import type { CloudWord } from "./word-cloud";
 
@@ -14,7 +14,11 @@ function placedKey({ word, label, x, y, fontSize }: PlacedWord): string {
 
 type Layout = { placed: PlacedWord[]; leaving: PlacedWord[] };
 
-type LayoutInput = { words: readonly CloudWord[]; area: [number, number]; minFontSize: number };
+type LayoutInput = {
+  words: readonly CloudWord[];
+  area: [number, number];
+  variant: WordCloudVariant;
+};
 
 export const WORD_CLOUD_VARIANTS = ["presenterTool", "review"] as const;
 export type WordCloudVariant = (typeof WORD_CLOUD_VARIANTS)[number];
@@ -24,15 +28,19 @@ export const VARIANT_STYLES = {
     cardClassName: "gap-3 p-4",
     headingClassName: "text-xs leading-[1.18]",
     minFontSize: 20,
+    maxFontSize: 64,
+    wordPadding: 6,
   },
   review: {
-    cardClassName: "gap-8 p-12",
-    headingClassName: "text-base leading-[1.18]",
-    minFontSize: 16,
+    cardClassName: "gap-4 p-6",
+    headingClassName: "text-xl leading-[1.18]",
+    minFontSize: 20,
+    maxFontSize: 112,
+    wordPadding: 10,
   },
 } as const satisfies Record<
   WordCloudVariant,
-  { cardClassName: string; headingClassName: string; minFontSize: number }
+  CloudLayoutStyle & { cardClassName: string; headingClassName: string }
 >;
 
 function WordCloudSkeleton() {
@@ -72,7 +80,7 @@ export function WordCloud({
   emptyText?: string;
   loading?: boolean;
 }) {
-  const { cardClassName, headingClassName, minFontSize } = VARIANT_STYLES[variant];
+  const { cardClassName, headingClassName } = VARIANT_STYLES[variant];
   const headingId = useId();
   const areaRef = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState<[number, number] | null>(null);
@@ -85,7 +93,7 @@ export function WordCloud({
   useEffect(() => {
     const created = createThrottle<LayoutInput>(UPDATE_INTERVAL_MS, (input) => {
       const previous = new Map(shown.current.map((p) => [p.word.text, p]));
-      const placed = placeWords(input.words, input.area, input.minFontSize, previous);
+      const placed = placeWords(input.words, input.area, VARIANT_STYLES[input.variant], previous);
       const keys = new Set(placed.map(placedKey));
       const leaving = shown.current.filter((p) => !keys.has(placedKey(p)));
       shown.current = placed;
@@ -115,14 +123,14 @@ export function WordCloud({
     if (!area) return;
     let cancelled = false;
     const run = () => {
-      if (!cancelled) throttle.current?.push({ words, area, minFontSize });
+      if (!cancelled) throttle.current?.push({ words, area, variant });
     };
     // 書体を読み込んでから形を測る。読み込めなくても代わりの書体で並べる
     void loadCloudFont(words).then(run, run);
     return () => {
       cancelled = true;
     };
-  }, [words, area, minFontSize]);
+  }, [words, area, variant]);
 
   return (
     <section

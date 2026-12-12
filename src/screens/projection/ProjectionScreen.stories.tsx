@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fn } from "storybook/test";
+import { useState } from "react";
+import { expect, fn } from "storybook/test";
 import { ProjectionScreen } from "./ProjectionScreen";
 import landscapeSlide from "./landscape-slide.webp";
 import portraitSlide from "./portrait-slide.webp";
@@ -57,5 +58,40 @@ export const ExclamationsNearEdges: Story = {
 };
 
 export const Ended: Story = {
-  args: { state: "ended", imageUrl: portraitSlide },
+  args: { state: "ended" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("heading", { name: "発表は終了しました" })).toBeVisible();
+    await expect(canvas.queryByRole("img", { name: "発表スライド" })).not.toBeInTheDocument();
+  },
+};
+
+function ResumeHarness({ onSlideKey }: { onSlideKey: () => void }) {
+  const [resumed, setResumed] = useState(false);
+  return (
+    <>
+      <ProjectionScreen
+        {...(resumed
+          ? { state: "presenting", imageUrl: landscapeSlide, exclamations: [] }
+          : { state: "ended" })}
+        onSlideKey={onSlideKey}
+      />
+      <button type="button" className="fixed top-0 left-0 z-10" onClick={() => setResumed(true)}>
+        発表を再開する
+      </button>
+    </>
+  );
+}
+
+// 終了後に発表が再開されると、「発表は終了しました」から発表中のスライドに切り替わる
+export const EndedThenResumed: Story = {
+  args: { state: "ended" },
+  render: ({ onSlideKey }) => <ResumeHarness onSlideKey={onSlideKey} />,
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getByRole("heading", { name: "発表は終了しました" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "発表を再開する" }));
+    await expect(await canvas.findByRole("img", { name: "発表スライド" })).toBeVisible();
+    await expect(
+      canvas.queryByRole("heading", { name: "発表は終了しました" }),
+    ).not.toBeInTheDocument();
+  },
 };
