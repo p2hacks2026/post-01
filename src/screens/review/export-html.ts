@@ -27,7 +27,11 @@ export type HtmlExportSource = Pick<
 };
 
 // 振り返り画面が取ってある発表と「！」から HTML ファイルを作り、ダウンロードさせる
-export async function exportHtml(source: HtmlExportSource): Promise<void> {
+// onProgress には、スライドの画像を1枚入れ終えるたびに入れ終えた枚数を渡す
+export async function exportHtml(
+  source: HtmlExportSource,
+  onProgress: (done: number) => void,
+): Promise<void> {
   // TODO: 画像を1枚でも取れなければ全体を失敗にする。md に書かれていないので決まるまでの実装
   const slides: HtmlExportSlide[] = [];
   // 縮める途中の画像を同時に何枚もメモリに持たないよう、1枚ずつ処理する
@@ -43,6 +47,7 @@ export async function exportHtml(source: HtmlExportSource): Promise<void> {
         count,
       })),
     });
+    onProgress(slides.length);
   }
   const words = countWords(
     source.slides.flatMap((slide) => slide.exclamations),
