@@ -1,5 +1,5 @@
 import "@fontsource/noto-sans-jp/700.css";
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ReactionCounts } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
@@ -15,8 +15,11 @@ import { reviewButtonClass } from "./review-button";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
 
+// reactionCounts はコメントに付いたリアクションの件数。0件の種類はキーがない
+export type ReviewExclamation = Exclamation & { reactionCounts: ReactionCounts };
+
 // exclamations はそのスライドの「！」で、送信時刻の古い順に並ぶ
-export type ReviewSlide = Slide & { exclamations: readonly Exclamation[] };
+export type ReviewSlide = Slide & { exclamations: readonly ReviewExclamation[] };
 
 // 発表者用と聴取者用の表示で共通の props
 export type ReviewContent = {

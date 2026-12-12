@@ -19,6 +19,7 @@ function exclamation(overrides: Partial<HtmlExportExclamation> = {}): HtmlExport
     username: "びっくりくん",
     sentAt: 0,
     time: "00:12",
+    reactionCounts: [],
     ...overrides,
   };
 }
@@ -147,6 +148,37 @@ test("ユーザーネームのない「！」は、匿名と出す", () => {
     }),
   );
   expect(rowsOf(html)[0]).toContain("匿名");
+});
+
+test("コメントの行に、付いたリアクションの件数を受け取った順に出し、付いていない行には出さない", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
+          exclamations: [
+            exclamation({
+              id: "a",
+              reactionCounts: [
+                { kindId: "wa", count: 5 },
+                { kindId: "omoshiroi", count: 2 },
+              ],
+            }),
+            exclamation({ id: "b" }),
+          ],
+        },
+      ],
+    }),
+  );
+  const [withReactions, without] = rowsOf(html);
+  const reactions = withReactions?.match(/<li class="reaction">[\s\S]*?<\/li>/g) ?? [];
+  expect(reactions.map((reaction) => reaction.match(/aria-label="([^"]+)"/)?.[1])).toEqual([
+    "ワァ！",
+    "オモシロイ！",
+  ]);
+  expect(reactions.map((reaction) => reaction.replace(/<[^>]*>/g, ""))).toEqual(["5", "2"]);
+  expect(without).not.toContain("reactions");
 });
 
 test("「！の個数」は、すべてのスライドの「！」を種類ごとに数え、0件の種類も出す", () => {

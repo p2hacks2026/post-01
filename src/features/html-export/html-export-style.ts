@@ -115,6 +115,10 @@ img { display: block; }
 .row-name { font-size: 11px; letter-spacing: 0.05em; }
 .row-time { font-size: 8px; letter-spacing: 0.05em; }
 .row-body { font-size: 18px; font-weight: 700; line-height: 1.5; letter-spacing: 0.1em; overflow-wrap: anywhere; }
+/* 文章との間はフレームの 10px。row-text の gap の 4px に足す */
+.reactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.reaction { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 3px; border-radius: 6px; background: #3e3d45; font-size: 12px; }
+.reaction-icon { width: 20px; height: 20px; }
 
 /* 印刷はブラウザーの「PDF に保存」で PDF にするためのもの。HTML 出力の md の「印刷」にしたがう */
 @page { size: A4 landscape; margin: 10mm; }

@@ -1,7 +1,8 @@
 import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import type { ReviewSlide } from "./ReviewScreen";
+import { ReactionCounts } from "../../features/exclamation/ReactionCounts";
+import type { ReviewExclamation, ReviewSlide } from "./ReviewScreen";
 import { kindOf } from "./kinds";
 import { exclamationsWithText, textlessCountsByKind } from "./review-exclamations";
 
@@ -181,23 +182,26 @@ function RowContent({
   exclamation,
   timeOrigin,
 }: {
-  exclamation: Exclamation & { text: string };
+  exclamation: ReviewExclamation & { text: string };
   timeOrigin: number;
 }) {
   const kind = kindOf(exclamation.kind);
   return (
     <>
       <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt={kind.name} className="size-9 shrink-0" />
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="flex items-baseline gap-1.5" style={{ color: kind.commentTextColor }}>
-          <span className="text-[11px] tracking-[0.05em]">{exclamation.username ?? "匿名"}</span>
-          <span className="text-[8px] tracking-[0.05em]">
-            {formatExclamationTime(exclamation.sentAt, timeOrigin)}
-          </span>
-        </p>
-        <p className="text-lg leading-normal font-bold tracking-[0.1em] wrap-anywhere">
-          {exclamation.text}
-        </p>
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex flex-col gap-1">
+          <p className="flex items-baseline gap-1.5" style={{ color: kind.commentTextColor }}>
+            <span className="text-[11px] tracking-[0.05em]">{exclamation.username ?? "匿名"}</span>
+            <span className="text-[8px] tracking-[0.05em]">
+              {formatExclamationTime(exclamation.sentAt, timeOrigin)}
+            </span>
+          </p>
+          <p className="text-lg leading-normal font-bold tracking-[0.1em] wrap-anywhere">
+            {exclamation.text}
+          </p>
+        </div>
+        <ReactionCounts counts={exclamation.reactionCounts} />
       </div>
     </>
   );
@@ -211,7 +215,7 @@ function ExclamationList({
   selectedId,
   onSelectExclamation,
 }: {
-  exclamations: readonly (Exclamation & { text: string })[];
+  exclamations: readonly (ReviewExclamation & { text: string })[];
   timeOrigin: number;
   selectedId: string | null;
   onSelectExclamation: (id: string) => void;
