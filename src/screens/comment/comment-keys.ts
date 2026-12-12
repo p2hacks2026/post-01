@@ -77,8 +77,8 @@ export function commentKeyAction(
     }
   }
 
-  // スペースはボタンの起動と重なり、空コメントのきっかけにもなるため除外する
-  if (event.key.length === 1 && event.key !== " ") {
+  // スペースはボタンの起動と重なり、空コメントのきっかけにもなるため除外する。数字キーは種類を選ぶキーなので、1〜6 以外の数字でも入力を始めない
+  if (event.key.length === 1 && event.key !== " " && !/^[0-9]$/.test(event.key)) {
     return { type: "focusInputAndType" };
   }
 

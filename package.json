@@ -28,6 +28,7 @@
     "d3-scale": "^4.0.2",
     "drizzle-orm": "1.0.0-rc.6",
     "hono": "^5.0.0",
+    "lottie-web": "5.13.0",
     "pdfjs-dist": "^6.5.438",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
