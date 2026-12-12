@@ -1,4 +1,9 @@
-import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
+import {
+  hasPosition,
+  usernameOrGuest,
+  type Exclamation,
+  type ExclamationPosition,
+} from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import type { ReviewSlide } from "./ReviewScreen";
@@ -210,7 +215,7 @@ function ExclamationList({
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="flex items-baseline gap-1.5" style={{ color: kind.commentTextColor }}>
                   <span className="text-[11px] tracking-[0.05em]">
-                    {exclamation.username ?? "匿名"}
+                    {usernameOrGuest(exclamation.username)}
                   </span>
                   <span className="text-[8px] tracking-[0.05em]">
                     {formatExclamationTime(exclamation.sentAt, timeOrigin)}
