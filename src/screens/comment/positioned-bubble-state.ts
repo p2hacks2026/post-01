@@ -1,6 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 
-const AUTO_BUBBLE_DURATION_MS = 3000;
+export const AUTO_BUBBLE_DURATION_MS = 3000;
 const HOVER_DWELL_DURATION_MS = 500;
 
 type DotHover =

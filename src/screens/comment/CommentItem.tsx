@@ -5,6 +5,8 @@ import { formatClockTime } from "./comment-feed";
 
 type CommentItemProps = {
   exclamation: Exclamation & { text: string };
+  // 前のスライドに置いた位置つきコメントにだけ出すタグ（例:「スライド 2」）
+  slideTag: number | null;
   // 文章の下に出す、コメントに付いたリアクションの行
   reactions?: ReactNode;
   highlighted?: boolean;
@@ -14,6 +16,7 @@ type CommentItemProps = {
 // コメント欄のコメント1件。自分のコメントも同じ見た目で出す
 export function CommentItem({
   exclamation,
+  slideTag,
   reactions,
   highlighted = false,
   onHoverChange,
@@ -39,6 +42,11 @@ export function CommentItem({
             >
               {formatClockTime(exclamation.sentAt)}
             </time>
+            {slideTag !== null && (
+              <span className="shrink-0 rounded-[4px] bg-base-bg px-[3px] text-[7px] leading-[9px] font-bold text-light-text-placeholder">
+                スライド {slideTag}
+              </span>
+            )}
           </p>
           <p className="text-sm leading-5 wrap-anywhere whitespace-pre-wrap text-dark-text">
             {exclamation.text}

@@ -1,6 +1,7 @@
 import type { Exclamation } from "@shared/exclamation";
 import { useCallback, useEffect, useState } from "react";
 import {
+  AUTO_BUBBLE_DURATION_MS,
   createPositionedBubbleState,
   getNextTimerAt,
   hoverDot,
@@ -9,9 +10,12 @@ import {
   tickPositionedBubbles,
 } from "./positioned-bubble-state";
 
+import { useSlideAnimations } from "./useSlideAnimations";
+
 export type ExclamationBubbles = ReturnType<typeof useExclamationBubbles>;
 
 export function useExclamationBubbles(viewingSlide: number | null) {
+  const { animations, notifyAnimation } = useSlideAnimations(viewingSlide, AUTO_BUBBLE_DURATION_MS);
   const [state, setState] = useState(() => createPositionedBubbleState(viewingSlide));
   if (state.viewingSlide !== viewingSlide) {
     // コメント欄はページを切り替えても残る。点のホバー・固定・新着は引き継がない
@@ -34,13 +38,18 @@ export function useExclamationBubbles(viewingSlide: number | null) {
     return () => window.clearTimeout(timer);
   }, [nextTimerAt]);
 
-  const notifyArrived = useCallback((exclamation: Exclamation) => {
-    const now = performance.now();
-    setState((current) => onExclamationArrived(current, exclamation, now));
-  }, []);
+  const notifyArrived = useCallback(
+    (exclamation: Exclamation) => {
+      const now = performance.now();
+      setState((current) => onExclamationArrived(current, exclamation, now));
+      notifyAnimation(exclamation, now);
+    },
+    [notifyAnimation],
+  );
 
   return {
     state,
+    animations,
     notifyArrived,
     setDotHovered(id: string, hovered: boolean, hasText: boolean) {
       const now = performance.now();

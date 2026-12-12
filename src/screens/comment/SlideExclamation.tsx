@@ -7,14 +7,21 @@ import type { ExclamationBubbles } from "./useExclamationBubbles";
 type SlideExclamationProps = {
   exclamation: Exclamation & { position: ExclamationPosition };
   bubbles: ExclamationBubbles;
+  animating: boolean;
   onPressReaction: (point: { x: number; y: number }) => void;
 };
 
-export function SlideExclamation({ exclamation, bubbles, onPressReaction }: SlideExclamationProps) {
+export function SlideExclamation({
+  exclamation,
+  bubbles,
+  animating,
+  onPressReaction,
+}: SlideExclamationProps) {
   const { id, position, kind, text } = exclamation;
   const { name, color } = getExclamationKind(kind);
   const hasText = Boolean(text?.trim());
-  const highlighted = isHighlighted(bubbles.state, id);
+  const highlighted =
+    bubbles.state.viewingSlide === exclamation.slideNumber && isHighlighted(bubbles.state, id);
   const justPlaced = bubbles.state.autoShown.has(id);
   const hover = () => bubbles.setDotHovered(id, true, hasText);
 
@@ -38,7 +45,7 @@ export function SlideExclamation({ exclamation, bubbles, onPressReaction }: Slid
           onPressReaction({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
         }}
         className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${
-          highlighted ? "z-10 size-6 ring-[3px] ring-white" : "size-4"
+          highlighted ? "z-10 size-6 ring-[3px] ring-white" : animating ? "z-2 size-4" : "size-4"
         }`}
         style={{
           left: `${position.x * 100}%`,
@@ -47,7 +54,12 @@ export function SlideExclamation({ exclamation, bubbles, onPressReaction }: Slid
         }}
       />
       {(justPlaced || highlighted) && text && (
-        <AnchoredBubble position={position} text={text} character={justPlaced ? kind : undefined} />
+        <AnchoredBubble
+          position={position}
+          text={text}
+          character={justPlaced ? kind : undefined}
+          characterAnimated={animating}
+        />
       )}
     </>
   );

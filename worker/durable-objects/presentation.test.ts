@@ -620,3 +620,18 @@ test.each([
     }
   },
 );
+
+test("admitAudience は時間枠に10回受け付けたあとは断り、時間枠が過ぎればまた受け付け、ほかの相手は数えない", async () => {
+  const { id } = await createTestPresentation(createDb(env.DB));
+  await saveTestProgress(id, { state: "presenting", currentSlide: 1, maxShownSlide: 1 });
+  const stub = env.PRESENTATION.getByName(id);
+  const start = 1_000_000;
+  for (let i = 0; i < 10; i++) {
+    expect((await stub.admitAudience("me", start + i)).limited).toBe(false);
+  }
+
+  expect((await stub.admitAudience("me", start + 9_999)).limited).toBe(true);
+  expect((await stub.admitAudience("other", start + 9_999)).limited).toBe(false);
+  expect((await stub.admitAudience("me", start + 10_000)).limited).toBe(false);
+  expect((await stub.admitAudience("me", start + 10_000)).limited).toBe(true);
+});

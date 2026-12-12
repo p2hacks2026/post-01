@@ -34,8 +34,6 @@
   --color-dark-text-muted: #7f7f7f;
   /* Figma での名前は「text/error」 */
   --color-error: #f4222d;
-  /* コメント画面で、スライドの上に覗く前のスライドの色 */
-  --color-dark-peek: #626269;
   /* Figma の変数にない。振り返り画面のスライドの画像の枠に使う */
   --color-dark-slide-border: #777777;
   /* Figma の変数にない。発表者ツール画面のメニューと、開いているときのメニューボタンに使う */
@@ -48,6 +46,11 @@
   .bg-dark-bg {
     color-scheme: dark;
   }
+}
+
+/* 通知は別の Portal にあるので、小さい画面の案内を出している間はこちらも隠す */
+body:has([data-small-screen-notice]) [data-notice-viewport] {
+  display: none;
 }
 
 /* Base UI の Quick start にある設定（https://base-ui.com/react/overview/quick-start） */

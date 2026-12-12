@@ -6,7 +6,8 @@ import { clearHandover, handoverFor } from "../presentation-setup/handover";
 import { PresentationSetupScreenContainer } from "../presentation-setup/PresentationSetupScreenContainer";
 import { PresenterToolScreenContainer } from "../presenter-tool/PresenterToolScreenContainer";
 import { ReviewScreenContainer } from "../review/ReviewScreenContainer";
-import { LookupFallback } from "./LookupFallback";
+import { RouteLookupFallback } from "./LookupFallback";
+import { ScreenSizeGuard } from "./ScreenSizeGuard";
 import { presenterSwitchView, sameProgressStamp } from "./presenter-switch-view";
 import { presenterScreenFor } from "./screen-for-state";
 import { usePresenterPresentation } from "./usePresenterPresentation";
@@ -18,7 +19,7 @@ export function PresenterSwitch({ presenterToken }: { presenterToken: string }) 
     handoverFor(presenterToken)?.presentation,
   );
   useEffect(clearHandover, [presenterToken]);
-  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
+  if (lookup.status !== "found") return <RouteLookupFallback status={lookup.status} />;
   return (
     <ByState
       presenterToken={presenterToken}
@@ -55,7 +56,7 @@ function ByState({
     if (!sameProgressStamp(loaded, { state, startedAt })) reload();
   }, [loadedState, loadedStartedAt, state, startedAt, reload]);
   const view = presenterSwitchView(presentation, received, reloadFailed);
-  if (view !== "screen") return <LookupFallback status={view} />;
+  if (view !== "screen") return <RouteLookupFallback status={view} />;
 
   // 発表者ツール画面は自分で WebSocket につないで切れたことを出すので、それ以外の画面のときだけここで出す
   switch (presenterScreenFor(state)) {
@@ -73,16 +74,18 @@ function ByState({
       );
     case "presenter-tool":
       return (
-        <PresenterToolScreenContainer
-          presenterToken={presenterToken}
-          presentation={presentation}
-          displayOpenFailed={displayOpenFailed}
-          onDisplayOpen={onDisplayOpen}
-        />
+        <ScreenSizeGuard screen="presenter-tool">
+          <PresenterToolScreenContainer
+            presenterToken={presenterToken}
+            presentation={presentation}
+            displayOpenFailed={displayOpenFailed}
+            onDisplayOpen={onDisplayOpen}
+          />
+        </ScreenSizeGuard>
       );
     case "review":
       return (
-        <>
+        <ScreenSizeGuard screen="presenter-review">
           <ConnectionLostNotice status={status} />
           <ReviewScreenContainer
             view="presenter"
@@ -90,7 +93,7 @@ function ByState({
             presentation={presentation}
             onDisplayOpen={onDisplayOpen}
           />
-        </>
+        </ScreenSizeGuard>
       );
   }
 }

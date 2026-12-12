@@ -2,9 +2,11 @@ import { useEffect } from "react";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { useSharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { CommentScreenContainer } from "../comment/CommentScreenContainer";
+import { visibleSlideCount } from "../comment/slide-follow";
 import { ReviewScreenContainer } from "../review/ReviewScreenContainer";
 import { StartScreenContainer } from "../start/StartScreenContainer";
-import { LookupFallback } from "./LookupFallback";
+import { RouteLookupFallback } from "./LookupFallback";
+import { ScreenSizeGuard } from "./ScreenSizeGuard";
 import { joinScreenFor } from "./screen-for-state";
 import { reloadOnOpenAndSlidesChanged } from "./slides-reload";
 import { useAudiencePresentation } from "./useAudiencePresentation";
@@ -13,7 +15,7 @@ import { useReceivedProgress } from "./useReceivedProgress";
 export function JoinSwitch({ joinCode }: { joinCode: string }) {
   const lookup = useAudiencePresentation(joinCode);
   if (lookup.status === "not_found" || lookup.status === "failed") {
-    return <LookupFallback status={lookup.status} />;
+    return <RouteLookupFallback status={lookup.status} />;
   }
   return <Connected joinCode={joinCode} lookup={lookup} />;
 }
@@ -28,11 +30,13 @@ function Connected({
   const connection = useSharedPresentationConnection({ kind: "join", joinCode });
   const received = useReceivedProgress(connection);
   const { listen, status } = connection;
-  const { reload } = lookup;
+  const { reload, observeSlide, maxShownSlide } = lookup;
+  useEffect(
+    () => listen(reloadOnOpenAndSlidesChanged(reload, observeSlide)),
+    [listen, reload, observeSlide],
+  );
 
-  useEffect(() => listen(reloadOnOpenAndSlidesChanged(reload)), [listen, reload]);
-
-  if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
+  if (lookup.status !== "found") return <RouteLookupFallback status={lookup.status} />;
   const { presentation } = lookup;
   const { state, currentSlide, startedAt } = received ?? presentation;
   const screen = joinScreenFor(state);
@@ -52,6 +56,11 @@ function Connected({
                 username={username}
                 presentation={presentation}
                 currentSlide={currentSlide}
+                visibleSlideCount={visibleSlideCount(
+                  maxShownSlide,
+                  currentSlide,
+                  presentation.slides.length,
+                )}
                 connection={connection}
               />
             )}
@@ -60,11 +69,11 @@ function Connected({
       );
     case "review":
       return (
-        <>
+        <ScreenSizeGuard screen="audience-review">
           <ConnectionLostNotice status={status} />
           {/* 発表中のコメント画面とは描く位置が違うので、終了すると入力の枠ごと外れ、振り返り画面を新しく出す */}
           <ReviewScreenContainer view="audience" joinCode={joinCode} />
-        </>
+        </ScreenSizeGuard>
       );
   }
 }
