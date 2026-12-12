@@ -2,6 +2,11 @@ import { Dialog } from "@base-ui/react/dialog";
 import { IconPencil } from "@tabler/icons-react";
 import { useState } from "react";
 import { cardClass, cardInputClass } from "../../components/card";
+import {
+  dialogBackdropClass,
+  dialogPopupMotionClass,
+  hoverMotionClass,
+} from "../../components/motion";
 import { setupButtonClass } from "./setup-button";
 
 export type PresentationNames = { presentationName: string; presenterName: string };
@@ -60,10 +65,10 @@ export function SettingsCard({
         <IconPencil aria-hidden="true" className="size-5.5" />
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/50" />
+        <Dialog.Backdrop className={dialogBackdropClass} />
         <Dialog.Popup
           aria-label="設定"
-          className={`${cardClass} fixed top-1/2 left-1/2 max-w-[calc(100%-2rem)] -translate-1/2`}
+          className={`${cardClass} ${dialogPopupMotionClass} fixed top-1/2 left-1/2 max-w-[calc(100%-2rem)] -translate-1/2`}
         >
           <form
             className="flex flex-col items-center gap-12 leading-[normal]"
@@ -94,7 +99,7 @@ export function SettingsCard({
               <button
                 type="submit"
                 disabled={saving}
-                className="h-12 w-40 cursor-pointer rounded-lg bg-primary text-xl font-bold text-dark-text hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary disabled:cursor-default disabled:opacity-50"
+                className={`h-12 w-40 cursor-pointer rounded-lg bg-primary text-xl font-bold text-dark-text hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary disabled:cursor-default disabled:opacity-50 ${hoverMotionClass}`}
               >
                 設定
               </button>
