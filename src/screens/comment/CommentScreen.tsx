@@ -22,9 +22,10 @@ import {
 } from "./useExclamationBubbles";
 import { useSlideAnimations } from "./useSlideAnimations";
 
-// 種類のバーの高さと、スライドとの間の高さ
-const KIND_BAR_GAP = 12;
-const KIND_BAR_HEIGHT = 82;
+// 種類のバーの高さと、スライドとの間の高さ。
+// 間には、バーの上に出る種類の名前（バーの上端から 17.5px）が、スライドを囲む枠（外側に 4px）から 4px ほど離れて収まる
+const KIND_BAR_GAP = 26;
+const KIND_BAR_HEIGHT = 86;
 
 type Position = { x: number; y: number };
 
