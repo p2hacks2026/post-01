@@ -518,7 +518,7 @@ export const Onboarding: Story = {
   args: { slideNumber: 2, exclamations: CONVERSATION, onboardingOpen: true },
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement.ownerDocument.body);
-    await page.findByRole("dialog", { name: /スライドをクリックすると/ });
+    await page.findByRole("dialog", { name: /その場所にリアクションできます/ });
 
     await userEvent.keyboard("2");
     await expect(canvasElement.querySelector('[aria-keyshortcuts="1"]')).toHaveAttribute(
@@ -527,7 +527,7 @@ export const Onboarding: Story = {
     );
 
     await userEvent.click(page.getByRole("button", { name: "次へ" }));
-    await page.findByRole("dialog", { name: /種類はここで選べます/ });
+    await page.findByRole("dialog", { name: /種類はここで選択できます/ });
     await expect(args.onSubmit).not.toHaveBeenCalled();
 
     await userEvent.keyboard("{Escape}");
@@ -535,14 +535,15 @@ export const Onboarding: Story = {
   },
 };
 
-// コメントがまだないときは、コメントへのリアクションの説明を飛ばし、3つ目で終わる
+// コメントがまだないときは、コメントへのリアクションの説明を飛ばし、4つ目で終わる
 export const OnboardingWithoutComments: Story = {
   args: { onboardingOpen: true },
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await page.findByRole("button", { name: "次へ" }));
-    await userEvent.click(await page.findByRole("button", { name: "次へ" }));
-    await page.findByRole("dialog", { name: /Enter で送信できます/ });
+    for (let step = 0; step < 3; step += 1) {
+      await userEvent.click(await page.findByRole("button", { name: "次へ" }));
+    }
+    await page.findByRole("dialog", { name: /コメント付きのリアクション/ });
     await userEvent.click(page.getByRole("button", { name: "はじめる" }));
     await waitFor(() => expect(args.onOnboardingClose).toHaveBeenCalledTimes(1));
   },

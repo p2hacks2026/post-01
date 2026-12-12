@@ -39,6 +39,20 @@
   /* Figma の変数にない。発表者ツール画面のメニューと、開いているときのメニューボタンに使う */
   --color-dark-menu-surface: #363636;
   --color-dark-menu-border: #5c5c5c;
+
+  /* コメント画面の操作の説明で、ポインターを --onboarding-drag-x / -y だけ離れた場所から元の場所へ動かす */
+  --animate-onboarding-drag: onboarding-drag 2.4s ease-in-out infinite;
+
+  @keyframes onboarding-drag {
+    0%,
+    20% {
+      translate: var(--onboarding-drag-x) var(--onboarding-drag-y);
+    }
+    70%,
+    100% {
+      translate: 0 0;
+    }
+  }
 }
 
 /* 暗い背景の中のスクロールバーを、ブラウザーの暗い既定の色にする */
