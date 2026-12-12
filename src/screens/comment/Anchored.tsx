@@ -10,7 +10,7 @@ type AnchoredProps = {
 };
 
 // 子が出す「アイコンと入力の枠（または吹き出し）」のうち、アイコンの点を position の位置に合わせて置く。
-// 右に出すと画面からはみ出すときは、左に出す
+// 右に出すとスライドの部分（CommentSlideStage の main）からはみ出すときは、左に出す
 export function Anchored({ position, className, children }: AnchoredProps) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
@@ -22,7 +22,8 @@ export function Anchored({ position, className, children }: AnchoredProps) {
     const update = () => {
       const dotX = anchor.getBoundingClientRect().left;
       const rightEdge = dotX - COMMENT_MARKER_WIDTH / 2 + group.offsetWidth;
-      setSide(rightEdge > document.documentElement.clientWidth ? "left" : "right");
+      const bound = anchor.closest("main")?.getBoundingClientRect().right ?? window.innerWidth;
+      setSide(rightEdge > bound ? "left" : "right");
     };
     update();
     // 子の幅は右でも左でも変わらないので、向きを変えても測り直しは続かない
