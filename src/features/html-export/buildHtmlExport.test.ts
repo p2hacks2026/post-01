@@ -29,7 +29,7 @@ function input(overrides: Partial<HtmlExportInput> = {}): HtmlExportInput {
     title: "発表",
     presentationName: "P2HACKS2026",
     presenterName: "FUtureNova",
-    presentationTime: "12月13日 6分30秒",
+    presentationTime: "12月13日　発表時間：6分30秒",
     slides: [{ imageDataUrl: SLIDE_IMAGE, textlessCounts: [], exclamations: [exclamation()] }],
     words: [{ label: "おもしろい", x: 0, y: 0, fontSize: 64, color: "#ff2d42" }],
     kindIconDataUrls: Object.fromEntries(
@@ -212,7 +212,7 @@ test("「！の個数」は、すべてのスライドの「！」を種類ご�
 });
 
 test("日付と発表した長さは、受け取った文字列をそのまま出す", () => {
-  expect(buildHtmlExport(input())).toContain("12月13日 6分30秒");
+  expect(buildHtmlExport(input())).toContain("12月13日　発表時間：6分30秒");
 });
 
 test("スライドの一覧の1枚ごとに、同じ番号のまとまりへのリンクを出す", () => {
