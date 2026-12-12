@@ -8,7 +8,7 @@
 
 聴取者は参加リンクの画面から `POST /api/join/:joinCode/exclamations` で「！」を送る。「！」のスライド番号の確かめ方は [060](060-check-exclamation-slide-against-max-shown-slide.md) で決めていた。060 は、画面が送ったスライド番号を、発表者が出した中で最大のスライド番号（`maxShownSlide`）以下で確かめるとしていた。
 
-仕様書の「[コメント画面の改善｜仕様](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=1370-6751)」で、文章のある「！」（コメント）は位置を付けずに送れるようになった（[136](136-allow-positionless-exclamations-with-paired-position-columns.md)）。同じ仕様書の「コメントを送る」には、位置なしのコメントは発表者がいま出しているスライドへのコメントとして扱い、前のスライドに戻って見ているときに送っても同じ、とある。060 の決定のうち、スライド番号の決め方が変わるので、060 を全体で置き換える。
+仕様書の「[コメント画面の改善｜仕様](https://www.figma.com/design/Q1bNqDEKg0U8Md28SMzcVb/?node-id=1370-6751)」で、文章のある「！」（コメント）は位置を付けずに送れるようになった（[138](138-allow-positionless-exclamations-with-paired-position-columns.md)）。同じ仕様書の「コメントを送る」には、位置なしのコメントは発表者がいま出しているスライドへのコメントとして扱い、前のスライドに戻って見ているときに送っても同じ、とある。060 の決定のうち、スライド番号の決め方が変わるので、060 を全体で置き換える。
 
 次のことを決める必要があった。
 

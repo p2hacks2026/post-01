@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[136-allow-positionless-exclamations-with-paired-position-columns.md](136-allow-positionless-exclamations-with-paired-position-columns.md) を参照）
+置き換え済み（[138-allow-positionless-exclamations-with-paired-position-columns.md](138-allow-positionless-exclamations-with-paired-position-columns.md) を参照）
 
 ## 背景
 

@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[140-return-api-errors-as-status-and-error-code-including-comment-not-found.md](140-return-api-errors-as-status-and-error-code-including-comment-not-found.md) を参照）
+置き換え済み（[142-return-api-errors-as-status-and-error-code-including-comment-not-found.md](142-return-api-errors-as-status-and-error-code-including-comment-not-found.md) を参照）
 
 ## 背景
 
