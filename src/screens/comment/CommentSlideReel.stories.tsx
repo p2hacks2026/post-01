@@ -64,16 +64,21 @@ function InteractiveReel({
   const showReturn = viewingSlide !== presenterSlide;
 
   return (
-    <div className="h-dvh w-full">
+    <div
+      role="presentation"
+      onClick={bubbles.state.pinnedId === null ? undefined : () => bubbles.pin(null)}
+      className="h-dvh w-full"
+    >
       <CommentSlideReel
         slides={SAMPLE_SLIDES}
         viewingSlide={viewingSlide}
         presenterSlide={presenterSlide}
         exclamations={SAMPLE_EXCLAMATIONS}
         bubbles={bubbles}
-        animations={[]}
         onViewingSlideChange={(next) => setFollow((prev) => selectViewingSlide(prev, next))}
-        onBackgroundPress={onBackgroundPress}
+        onBackgroundPress={(point, slide) => {
+          if (bubbles.state.pinnedId === null) onBackgroundPress(point, slide);
+        }}
         footerGap={12}
         footerHeight={82}
         footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}

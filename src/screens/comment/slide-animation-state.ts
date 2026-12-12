@@ -5,7 +5,6 @@ import {
 } from "../../features/exclamation/animation-limits";
 import { heldAnimationDurationMs } from "../../features/exclamation/held-playback";
 import { animationDurationMs } from "../../features/exclamation/kind-animations";
-import { isPositionedComment } from "./positioned-bubble-state";
 
 export type SlideAnimation = Pick<Exclamation, "id" | "kind"> & {
   position: ExclamationPosition;
@@ -15,20 +14,20 @@ export type SlideAnimation = Pick<Exclamation, "id" | "kind"> & {
 };
 
 export type SlideAnimationState = {
-  viewingSlide: number;
+  viewingSlide: number | null;
   animations: readonly SlideAnimation[];
   // スライドが替わっても、直近1秒に始めた件数を数える
   recentStarts: readonly number[];
 };
 
-export function createSlideAnimationState(viewingSlide: number): SlideAnimationState {
+export function createSlideAnimationState(viewingSlide: number | null): SlideAnimationState {
   return { viewingSlide, animations: [], recentStarts: [] };
 }
 
 // 見ているスライドが替わったら、前のスライドのアニメーションを消す。戻っても点だけにする
 export function onSlideChange(
   state: SlideAnimationState,
-  viewingSlide: number,
+  viewingSlide: number | null,
 ): SlideAnimationState {
   if (state.viewingSlide === viewingSlide) return state;
   return { ...state, viewingSlide, animations: [] };
@@ -43,10 +42,10 @@ export function onExclamationArrived(
   commentHoldMs: number,
 ): SlideAnimationState {
   if (slideNumber !== state.viewingSlide || position === null) return state;
+  if (state.animations.some((item) => item.id === id)) return state;
   const starts = state.recentStarts.filter((time) => time > now - 1000);
   if (starts.length >= MAX_ANIMATION_STARTS_PER_SECOND) return state;
-  const holdMs =
-    commentHoldMs > 0 && isPositionedComment({ position, text }) ? commentHoldMs : undefined;
+  const holdMs = commentHoldMs > 0 && text?.trim() ? commentHoldMs : undefined;
   const duration =
     holdMs === undefined ? animationDurationMs(kind) : heldAnimationDurationMs(kind, holdMs);
   return {

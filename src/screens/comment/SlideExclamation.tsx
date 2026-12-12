@@ -1,40 +1,49 @@
 import type { Exclamation, ExclamationPosition } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { AnchoredBubble } from "./AnchoredBubble";
+import { isHighlighted } from "./positioned-bubble-state";
+import type { ExclamationBubbles } from "./useExclamationBubbles";
 
 type SlideExclamationProps = {
-  exclamation: Pick<Exclamation, "kind" | "text"> & { position: ExclamationPosition };
-  bubbleVisible: boolean;
-  // 置かれた直後の3秒自動表示中はキャラクターを出し、ホバー表示では点に向ける
-  showCharacter?: boolean;
-  // 置かれた直後のアニメーションを出している。JSON にも点が描いてあるので、点をキャラクターより上に出して隠す
-  animating?: boolean;
-  highlighted?: boolean;
-  onHoverChange: (hovered: boolean) => void;
-  // 点の上を押してもスライド上のクリックとして扱う（吹き出し固定は行わない）
-  onPress?: (point: { x: number; y: number }) => void;
+  exclamation: Exclamation & { position: ExclamationPosition };
+  bubbles: ExclamationBubbles;
+  animating: boolean;
+  onPressReaction: (point: { x: number; y: number }) => void;
 };
 
 export function SlideExclamation({
-  exclamation: { position, kind, text },
-  bubbleVisible,
-  showCharacter = false,
-  animating = false,
-  highlighted = false,
-  onHoverChange,
-  onPress,
+  exclamation,
+  bubbles,
+  animating,
+  onPressReaction,
 }: SlideExclamationProps) {
+  const { id, position, kind, text } = exclamation;
   const { name, color } = getExclamationKind(kind);
+  const hasText = Boolean(text?.trim());
+  const highlighted =
+    bubbles.state.viewingSlide === exclamation.slideNumber && isHighlighted(bubbles.state, id);
+  const justPlaced = bubbles.state.autoShown.has(id);
+  const hover = () => bubbles.setDotHovered(id, true, hasText);
 
   return (
     <>
       <button
         type="button"
         aria-label={name}
-        data-highlighted={highlighted ? "true" : undefined}
-        onPointerEnter={() => onHoverChange(true)}
-        onPointerLeave={() => onHoverChange(false)}
-        onClick={onPress ? (event) => onPress({ x: event.clientX, y: event.clientY }) : undefined}
+        data-highlighted={highlighted || undefined}
+        onPointerEnter={hover}
+        onPointerMove={hover}
+        onPointerLeave={() => bubbles.setDotHovered(id, false, hasText)}
+        onClick={(event) => {
+          if (hasText) {
+            event.stopPropagation();
+            bubbles.pin(id);
+            return;
+          }
+          if (event.detail > 0) return onPressReaction({ x: event.clientX, y: event.clientY });
+          const rect = event.currentTarget.getBoundingClientRect();
+          onPressReaction({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+        }}
         className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${
           highlighted ? "z-10 size-6 ring-[3px] ring-white" : animating ? "z-2 size-4" : "size-4"
         }`}
@@ -44,11 +53,11 @@ export function SlideExclamation({
           backgroundColor: color,
         }}
       />
-      {bubbleVisible && text !== null && text.trim() !== "" && (
+      {(justPlaced || highlighted) && text && (
         <AnchoredBubble
           position={position}
           text={text}
-          character={showCharacter ? kind : undefined}
+          character={justPlaced ? kind : undefined}
           characterAnimated={animating}
         />
       )}
