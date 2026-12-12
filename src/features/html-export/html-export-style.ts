@@ -65,9 +65,9 @@ img { display: block; }
 .count-number { font-size: 40px; line-height: 1; }
 .count-name { font-size: 12px; letter-spacing: 0.01em; }
 
-/* Figma のフレームは、見出しも言葉と同じ Noto Sans JP の太字にしている */
-.cloud { display: flex; flex-direction: column; gap: 32px; padding: 48px; font-family: "Noto Sans JP", system-ui, sans-serif; }
-.box-heading { font-size: 16px; font-weight: 700; line-height: 1.18; }
+/* 振り返り画面の見出し・余白と同じ値にする */
+.cloud { display: flex; flex-direction: column; gap: 16px; padding: 24px; font-family: "Noto Sans JP", system-ui, sans-serif; }
+.box-heading { font-size: 20px; font-weight: 700; line-height: 1.18; }
 /* 言葉は Noto Sans JP の太字で形を測って置いたので、同じ書体で描く */
 .cloud-words { display: block; width: 100%; max-width: ${CLOUD_AREA[0]}px; height: auto; margin: 0 auto; font-family: "Noto Sans JP", system-ui, sans-serif; font-weight: 700; }
 
@@ -115,7 +115,7 @@ img { display: block; }
   .page { padding: 0; gap: 24px; }
   /* A4 横の1ページ目に、発表名からワードクラウドまでが収まるよう、余白を詰める */
   .summary { gap: 16px; break-inside: avoid; }
-  .cloud { gap: 16px; padding: 24px 48px; }
+  .cloud { gap: 12px; padding: 20px 24px; }
   .slide { break-before: page; }
   .slide:last-of-type { min-height: 0; }
   .slide-frame { position: static; }

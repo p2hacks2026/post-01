@@ -212,7 +212,7 @@ test("ワードクラウドの言葉は、決めた位置と大きさと色で S
   const html = buildHtmlExport(
     input({ words: [{ label: "おもしろい", x: -120.5, y: 30, fontSize: 40, color: "#ff2d42" }] }),
   );
-  expect(html).toContain('<svg class="cloud-words" viewBox="-495 -124.5 990 249">');
+  expect(html).toContain('<svg class="cloud-words" viewBox="-519 -154 1038 308">');
   expect(html).toContain(
     '<text x="-120.5" y="30" text-anchor="middle" font-size="40" fill="#ff2d42">おもしろい</text>',
   );
