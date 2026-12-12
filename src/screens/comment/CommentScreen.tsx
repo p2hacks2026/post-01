@@ -132,7 +132,13 @@ export function CommentScreen({
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
-        {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
+        {ownBubble !== null && ownBubble.text.trim() !== "" && (
+          <AnchoredBubble
+            position={ownBubble.position}
+            text={ownBubble.text}
+            character={ownBubble.kind}
+          />
+        )}
         {draft !== null && (
           <Anchored position={draft.position} className="pointer-events-auto z-20">
             {(side) => (
