@@ -1,7 +1,7 @@
 import type { Exclamation } from "@shared/exclamation";
-import type { ExclamationKindId } from "@shared/exclamation-kinds";
+import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { fireEvent, fn, userEvent, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
 
@@ -14,6 +14,7 @@ const meta = {
     exclamations: [],
     onSubmit: fn(async () => {}),
     onInputOpenChange: fn(),
+    onOwnCommentSent: fn(),
   },
 } satisfies Meta<typeof CommentScreen>;
 
@@ -31,26 +32,45 @@ function exclamation(
   return { id, slideNumber: 1, position: { x, y }, kind, text, username: null, sentAt: 0 };
 }
 
-const KINDS: ExclamationKindId[] = ["wa", "naichau", "naruhodo", "omoshiroi", "kininaru", "atsui"];
+const SAMPLE_DOTS: Exclamation[] = [
+  exclamation("d1", 0.22, 0.42, "wa"),
+  exclamation("d2", 0.25, 0.5, "atsui"),
+  exclamation("d3", 0.72, 0.36, "naruhodo"),
+  exclamation("d4", 0.76, 0.4, "wa"),
+  exclamation("d5", 0.7, 0.66, "naichau"),
+];
 
-// 入力欄への入力は fireEvent.change で送る。textarea に userEvent.type で打つと、DOM の値だけ変わって onChange が呼ばれない
+const KINDS: ExclamationKindId[] = EXCLAMATION_KINDS.map((kind) => kind.id);
 
-// スライドの割合で指定した位置を押して、入力の枠を出す
-async function openInputAt(canvasElement: HTMLElement, x: number, y: number) {
+function slidePoint(canvasElement: HTMLElement, x: number, y: number) {
   const canvas = within(canvasElement);
   const slide = canvas.getByRole("img", { name: /スライド/ }).getBoundingClientRect();
-  await fireEvent.click(canvas.getByRole("button", { name: "スライド" }), {
+  return {
+    button: canvas.getByRole("button", { name: "スライド" }),
     clientX: slide.left + slide.width * x,
     clientY: slide.top + slide.height * y,
-  });
-  return canvas.findByRole("textbox", { name: "コメント" });
+  };
 }
 
-export const Empty: Story = {};
+export const Basic: Story = {
+  args: {
+    exclamations: SAMPLE_DOTS,
+  },
+};
 
-export const Composing: Story = {
+export const ComposingWithCursorPreview: Story = {
+  args: {
+    exclamations: SAMPLE_DOTS,
+  },
   play: async ({ canvasElement }) => {
-    await openInputAt(canvasElement, 0.827, 0.305);
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "コメントコメント" } });
+    const point = slidePoint(canvasElement, 0.5, 0.5);
+    await fireEvent.pointerMove(point.button, {
+      clientX: point.clientX,
+      clientY: point.clientY,
+    });
   },
 };
 
@@ -98,31 +118,95 @@ export const Overlapping: Story = {
   },
 };
 
-async function sendText(canvasElement: HTMLElement) {
-  const input = await openInputAt(canvasElement, 0.5, 0.4);
-  await fireEvent.change(input, { target: { value: "この視点はなかった！" } });
-  await fireEvent.keyDown(input, { key: "Enter" });
-}
-
 export const Sending: Story = {
   args: { onSubmit: fn(() => new Promise<void>(() => {})) },
   play: async ({ canvasElement }) => {
-    await sendText(canvasElement);
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "この視点はなかった！" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
   },
 };
 
 export const Failed: Story = {
   args: { onSubmit: fn(() => Promise.reject(new Error("送信に失敗した"))) },
   play: async ({ canvasElement }) => {
-    await sendText(canvasElement);
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "この視点はなかった！" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
   },
 };
 
-export const OverLimit: Story = {
-  play: async ({ canvasElement }) => {
-    const input = await openInputAt(canvasElement, 0.5, 0.4);
-    await fireEvent.change(input, {
-      target: { value: "すごい長文お気持ちすごすご".repeat(8).slice(0, 103) },
+export const KeyboardAndSlideActions: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+
+    // 空の状態でスライドを押すとリアクションを置く
+    const firstPoint = slidePoint(canvasElement, 0.3, 0.4);
+    await fireEvent.click(firstPoint.button, {
+      clientX: firstPoint.clientX,
+      clientY: firstPoint.clientY,
     });
+    await expect(args.onSubmit).toHaveBeenLastCalledWith({
+      slideNumber: 1,
+      position: { x: expect.closeTo(0.3, 1), y: expect.closeTo(0.4, 1) },
+      kind: "wa",
+    });
+
+    // カーソルがスライド上にある状態で数字キー 2 を押すと、アツイを選んでその位置に置く
+    const secondPoint = slidePoint(canvasElement, 0.6, 0.5);
+    await fireEvent.pointerMove(secondPoint.button, {
+      clientX: secondPoint.clientX,
+      clientY: secondPoint.clientY,
+    });
+    await fireEvent.keyDown(window, { key: "2" });
+    await expect(args.onSubmit).toHaveBeenLastCalledWith({
+      slideNumber: 1,
+      position: { x: expect.closeTo(0.6, 1), y: expect.closeTo(0.5, 1) },
+      kind: "atsui",
+    });
+
+    // ← でワァに戻り、さらに ← で端から反対のキニナルへ移る
+    await fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await expect(canvas.getByRole("button", { name: "キニナル！" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // 入力欄外で文字キーを押すと入力欄へフォーカスが移る
+    await fireEvent.keyDown(window, { key: "a" });
+    await expect(input).toHaveFocus();
+
+    // 入力欄に文字がある状態で Enter を押すと、slideNumber なしの位置なしコメントを送り、フォーカスが残る
+    await fireEvent.change(input, { target: { value: "位置なしコメント" } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() =>
+      expect(args.onSubmit).toHaveBeenLastCalledWith({
+        kind: "kininaru",
+        text: "位置なしコメント",
+      }),
+    );
+    await waitFor(() => expect(args.onOwnCommentSent).toHaveBeenCalledTimes(1));
+    await expect(input).toHaveFocus();
+
+    // 入力欄に文字がある状態でスライドを押すと位置つきコメントを置く
+    await fireEvent.change(input, { target: { value: "位置つきコメント" } });
+    await fireEvent.click(secondPoint.button, {
+      clientX: secondPoint.clientX,
+      clientY: secondPoint.clientY,
+    });
+    await waitFor(() =>
+      expect(args.onSubmit).toHaveBeenLastCalledWith({
+        slideNumber: 1,
+        position: { x: expect.closeTo(0.6, 1), y: expect.closeTo(0.5, 1) },
+        kind: "kininaru",
+        text: "位置つきコメント",
+      }),
+    );
+    await waitFor(() => expect(args.onOwnCommentSent).toHaveBeenCalledTimes(2));
+    await expect(input).not.toHaveFocus();
   },
 };

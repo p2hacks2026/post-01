@@ -1,25 +1,28 @@
 import { hasPosition, type Exclamation } from "@shared/exclamation";
 import { useRef, type ReactNode } from "react";
-import type { ExclamationBubbles } from "./useExclamationBubbles";
+import { isInSlide, toSlideRatio } from "./position";
 import { SlideExclamation } from "./SlideExclamation";
+import type { ExclamationBubbles } from "./useExclamationBubbles";
 
-// main の上と下の余白（pt-[117px] と pb-24）
-const VERTICAL_PADDING = 117 + 96;
+// 種類のバーの下に、画面の端まで最低限あける高さ
+const BOTTOM_MARGIN = 24;
 
 type CommentSlideStageProps = {
   slideNumber: number;
   slideImageUrl: string;
   // slideNumber 以外のスライドの「！」は出さない
-  exclamations: Exclamation[];
+  exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
   onExclamationPress: (id: string) => void;
+  // スライド上のカーソル位置（割合）。スライド外に出たときは null
+  onCursorPositionChange?: (position: { x: number; y: number } | null) => void;
   // スライドの下に置く部品と、スライドとの間の高さ
   footer: ReactNode;
   footerGap: number;
   footerHeight: number;
-  // スライドの上に重ねる、自分が送った「！」の吹き出しや入力の枠
+  // スライドの上に重ねる、自分が送った「！」の吹き出しやカーソル追従プレビュー
   children?: ReactNode;
 };
 
@@ -31,17 +34,33 @@ export function CommentSlideStage({
   bubbles,
   onBackgroundPress,
   onExclamationPress,
+  onCursorPositionChange,
   footer,
   footerGap,
   footerHeight,
   children,
 }: CommentSlideStageProps) {
   const slideRef = useRef<HTMLDivElement>(null);
-  const reservedHeight = VERTICAL_PADDING + footerGap + footerHeight;
+  // スライドを上下中央に置くため、下の部品と同じ高さを上にもあける
+  const footerSpace = footerGap + footerHeight;
 
   return (
-    <main className="relative flex min-h-dvh flex-col items-center overflow-hidden bg-dark-bg px-12 pt-[117px] pb-24">
-      {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」と入力の枠は、この上に重ねる */}
+    <main
+      onPointerMove={
+        onCursorPositionChange
+          ? (event) => {
+              const slide = slideRef.current?.getBoundingClientRect();
+              if (!slide || slide.width === 0 || slide.height === 0) return;
+              const point = { x: event.clientX, y: event.clientY };
+              onCursorPositionChange(isInSlide(point, slide) ? toSlideRatio(point, slide) : null);
+            }
+          : undefined
+      }
+      onPointerLeave={onCursorPositionChange ? () => onCursorPositionChange(null) : undefined}
+      className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-center overflow-hidden bg-dark-bg px-6"
+      style={{ paddingTop: footerSpace }}
+    >
+      {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」とプレビューは、この上に重ねる */}
       <button
         type="button"
         tabIndex={-1}
@@ -58,11 +77,13 @@ export function CommentSlideStage({
       <div
         ref={slideRef}
         className="pointer-events-none relative aspect-video w-full"
-        style={{ maxWidth: `min(1000px, calc((100dvh - ${reservedHeight}px) * 16 / 9))` }}
+        style={{
+          maxWidth: `min(1000px, calc((100dvh - ${2 * (footerSpace + BOTTOM_MARGIN)}px) * 16 / 9))`,
+        }}
       >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-full left-0 mb-20 h-[562px] w-full bg-linear-to-b from-dark-peek/0 from-[80.769%] to-dark-peek"
+          className="pointer-events-none absolute bottom-full left-0 mb-12 h-[562px] w-full bg-linear-to-b from-dark-peek/0 from-[80.769%] to-dark-peek"
         />
         {/* 現在のスライドを示す印。動きは付けない */}
         <div
