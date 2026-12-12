@@ -284,7 +284,8 @@ type PresenterTimer = { timerStartedAt: number | null };
 - 発表が見つからないときは、Durable Object を呼ばずに404と `presentation_not_found` を返す
 - `Upgrade: websocket` のヘッダーがないときは、426と `upgrade_required` を返す
 - ルートは接続の種類（`presenter`、`screen`、`join`）を `X-Connection-Kind` ヘッダーに入れて、Durable Object に渡す。画面が送った同じ名前のヘッダーは上書きする（[049](adr/049-pass-connection-kind-in-header-and-keep-it-in-websocket-tags.md)）
-- 画面からサーバーへはメッセージを送らない。操作は HTTP のルートで送る（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）。接続が切れていないかを確かめるメッセージも送らない（[048](adr/048-do-not-send-heartbeat-messages-over-websocket.md)）
+- 画面からサーバーへは操作のメッセージを送らない。操作は HTTP のルートで送る（[021](adr/021-send-operations-over-http-and-deliver-over-websocket.md)）
+- 画面は、接続が開いている間、5秒ごとに文字列の `"ping"` を送る。Durable Object は起きずに、文字列の `"pong"` を返す。`"pong"` は JSON ではなく、`ServerMessage` に入らない。画面は、次の `"ping"` を送るときまでに何も届いていなければ、接続を閉じてつなぎ直す（[141](adr/141-send-ping-every-5-seconds-and-answer-pong-with-durable-object-auto-response.md)）
 
 ### サーバーが送るメッセージ
 
@@ -321,7 +322,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 ### 画面からつなぐ
 
-画面は `src/features/sync/` の `usePresentationConnection` でつなぐ（[052](adr/052-connect-websocket-with-hook-and-reconnect-with-backoff.md)）。hook は接続の状態を返す。接続が切れていることを画面に出すには、その状態を `ConnectionLostNotice` に渡す。
+画面は `src/features/sync/` の `usePresentationConnection` でつなぐ（[142](adr/142-connect-websocket-with-hook-and-reconnect-on-close-or-missing-ping-reply.md)）。hook は接続の状態を返す。接続が切れていることを画面に出すには、その状態を `ConnectionLostNotice` に渡す。
 
 ```tsx
 const status = usePresentationConnection(

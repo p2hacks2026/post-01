@@ -30,5 +30,16 @@ export function connectPresentation(
   target: PresentationTarget,
   handlers: ConnectionHandlers,
 ): () => void {
-  return openConnection(socketUrl(target), handlers);
+  const connection = openConnection(socketUrl(target), handlers);
+  // 回線が戻ったときと見えるようになったときは、次の ping を待たずに確かめる
+  const checkIfVisible = () => {
+    if (document.visibilityState === "visible") connection.check();
+  };
+  window.addEventListener("online", connection.check);
+  document.addEventListener("visibilitychange", checkIfVisible);
+  return () => {
+    window.removeEventListener("online", connection.check);
+    document.removeEventListener("visibilitychange", checkIfVisible);
+    connection.close();
+  };
 }
