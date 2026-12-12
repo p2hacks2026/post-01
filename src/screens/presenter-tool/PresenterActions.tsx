@@ -108,7 +108,7 @@ export function PresenterActions({
         <Menu.Root open={menuOpen} onOpenChange={changeMenuOpen}>
           <Menu.Trigger
             aria-label="発表メニュー"
-            className={`${presenterButton()} group transition-colors duration-[160ms] data-popup-open:border-dark-menu-border data-popup-open:bg-dark-menu-surface data-popup-open:hover:border-dark-text`}
+            className={`${presenterButton()} group data-popup-open:border-dark-menu-border data-popup-open:bg-dark-menu-surface data-popup-open:hover:border-dark-text`}
           >
             <span aria-hidden="true" className="relative size-5.5">
               <IconMenu2
