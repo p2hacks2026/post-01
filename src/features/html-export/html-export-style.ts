@@ -104,7 +104,8 @@ img { display: block; }
 .callout-dot { width: 16px; height: 16px; border-radius: 50%; }
 .callout-text { display: flex; align-items: center; min-height: 60px; max-width: 320px; padding: 12px 16px 12px 24px; border-radius: 5px; background: #2c2c2c; font-size: 16px; overflow-wrap: anywhere; }
 
-.rows { display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; width: 424px; padding: 16px 56px; border: 1px solid #3e3d45; border-radius: 12px; background: #2c2c2c; }
+/* 上の余白は見出しの行（min-height 32px）と画像との間（12px）の分で、一覧の上端を画像の上端にそろえる */
+.rows { display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; width: 424px; margin-top: 44px; padding: 16px; border: 1px solid #3e3d45; border-radius: 12px; background: #2c2c2c; }
 /* 出す「！」がないスライドは、枠を出さず幅だけ空けて、スライドの画像の大きさをほかのまとまりとそろえる */
 .rows-space { flex-shrink: 0; width: 424px; }
 .row { display: flex; align-items: flex-start; gap: 12px; width: calc(100% + 8px); padding: 4px; margin: -4px; border-radius: 8px; }
