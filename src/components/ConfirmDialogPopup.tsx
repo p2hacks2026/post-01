@@ -1,5 +1,6 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { cardClass } from "./card";
+import { dialogBackdropClass, dialogPopupMotionClass, hoverMotionClass } from "./motion";
 
 type ConfirmDialogPopupProps = {
   title: string;
@@ -16,13 +17,12 @@ export function ConfirmDialogPopup({
   confirmLabel,
   onConfirm,
 }: ConfirmDialogPopupProps) {
-  const buttonClass =
-    "flex h-12 w-40 cursor-pointer items-center justify-center rounded-lg text-xl text-dark-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary";
+  const buttonClass = `flex h-12 w-40 cursor-pointer items-center justify-center rounded-lg text-xl text-dark-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${hoverMotionClass}`;
   return (
     <AlertDialog.Portal>
-      <AlertDialog.Backdrop className="fixed inset-0 bg-black/50" />
+      <AlertDialog.Backdrop className={dialogBackdropClass} />
       <AlertDialog.Popup
-        className={`${cardClass} fixed top-1/2 left-1/2 flex max-w-[calc(100%-2rem)] -translate-1/2 flex-col items-center gap-12 text-center font-bold`}
+        className={`${cardClass} ${dialogPopupMotionClass} fixed top-1/2 left-1/2 flex max-w-[calc(100%-2rem)] -translate-1/2 flex-col items-center gap-12 text-center font-bold`}
       >
         <div className="flex w-full flex-col gap-4">
           <AlertDialog.Title className="text-[28px]">{title}</AlertDialog.Title>

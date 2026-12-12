@@ -22,6 +22,8 @@ export const EXCLAMATION_KIND_ANIMATIONS: Record<ExclamationKindId, LottieAnimat
 // どの JSON も同じ座標で描いてある。止まった点の中心と、四角の幅は JSON の画面の座標
 export const ANIMATION_DOT_CENTER = { x: 200, y: 392.5 };
 export const ANIMATION_SQUARE_WIDTH = 131;
+// スライドの上の JSON で、完全に出現したキャラクターの体の中心の高さ（JSON の画面の座標）
+export const ANIMATION_BODY_CENTER_Y = 225;
 
 // キャラクターが飾りも含めて完全に出現するコマ。スライドの上の JSON をコマごとに描いて、種類ごとに決めた
 export const ANIMATION_HOLD_FRAME: Record<ExclamationKindId, number> = {
