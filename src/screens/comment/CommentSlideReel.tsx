@@ -8,7 +8,6 @@ import {
 import { HeldKindAnimation } from "../../features/exclamation/HeldKindAnimation";
 import { KindAnimation } from "../../features/exclamation/KindAnimation";
 import { CHARACTER_SIZE } from "./AnchoredBubble";
-import { isPositionedComment } from "./positioned-bubble-state";
 import type { SlideAnimation } from "./slide-animation-state";
 import { isInSlide, toSlideRatio } from "./position";
 import { useSlideReelScroll } from "./useSlideReelScroll";
@@ -57,10 +56,6 @@ export type CommentSlideReelProps = {
   // 各スライド上の「！」（slideNumber ごとに振り分けて表示する）
   exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
-  // 閲覧中のスライドに届いたアニメーション
-  animations: readonly SlideAnimation[];
-  // 置いた直後の文章を出している位置。同じ文章が2つ並ばないよう、この位置の点には文章を出さない
-  bubbleHiddenAt?: { x: number; y: number } | null;
   // スクロールや ↑ ↓ で見ているスライドが切り替わったときに呼ぶ
   onViewingSlideChange: (slideNumber: number) => void;
   // スライドまたは背景を押したときに呼ぶ。point と slide は画面の座標で渡す
@@ -81,8 +76,6 @@ export function CommentSlideReel({
   presenterSlide,
   exclamations,
   bubbles,
-  animations,
-  bubbleHiddenAt = null,
   onViewingSlideChange,
   onBackgroundPress,
   onCursorPositionChange,
@@ -104,7 +97,7 @@ export function CommentSlideReel({
     }
     return bySlide;
   }, [exclamations]);
-  const animatingIds = new Set(animations.map((animation) => animation.id));
+  const animatingIds = new Set(bubbles.animations.map((animation) => animation.id));
   const reservedVertical = 2 * (footerGap + footerHeight + BOTTOM_BREATHING_SPACE);
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
@@ -115,10 +108,9 @@ export function CommentSlideReel({
     onCursorPositionChange(isInSlide(point, slideRect) ? toSlideRatio(point, slideRect) : null);
   }
 
-  function pressSlide(point: { x: number; y: number }) {
-    const activeSlideElement = slideElement(viewingSlide);
-    if (!activeSlideElement) return;
-    onBackgroundPress(point, activeSlideElement.getBoundingClientRect());
+  function pressViewingSlide(point: { x: number; y: number }) {
+    const element = slideElement(viewingSlide);
+    if (element) onBackgroundPress(point, element.getBoundingClientRect());
   }
 
   const stageVariables = {
@@ -162,7 +154,7 @@ export function CommentSlideReel({
             type="button"
             tabIndex={-1}
             aria-label="スライド"
-            onClick={(event) => pressSlide({ x: event.clientX, y: event.clientY })}
+            onClick={(event) => pressViewingSlide({ x: event.clientX, y: event.clientY })}
             className="absolute inset-0 cursor-default"
           />
 
@@ -204,7 +196,7 @@ export function CommentSlideReel({
                 />
 
                 {isViewing &&
-                  animations.map((animation) =>
+                  bubbles.animations.map((animation) =>
                     animation.holdMs === undefined ? (
                       <KindAnimation
                         key={animation.id}
@@ -226,26 +218,9 @@ export function CommentSlideReel({
                     <SlideExclamation
                       key={exclamation.id}
                       exclamation={exclamation}
-                      bubbleVisible={
-                        isViewing &&
-                        bubbles.isBubbleVisible(exclamation.id) &&
-                        !(
-                          bubbleHiddenAt !== null &&
-                          bubbleHiddenAt.x === exclamation.position.x &&
-                          bubbleHiddenAt.y === exclamation.position.y
-                        )
-                      }
-                      showCharacter={isViewing && bubbles.isAutoShown(exclamation.id)}
-                      animating={isViewing && animatingIds.has(exclamation.id)}
-                      highlighted={isViewing && bubbles.isDotHighlighted(exclamation.id)}
-                      onHoverChange={(hovered) =>
-                        bubbles.setDotHovered(
-                          exclamation.id,
-                          hovered,
-                          isPositionedComment(exclamation),
-                        )
-                      }
-                      onPress={pressSlide}
+                      bubbles={bubbles}
+                      animating={animatingIds.has(exclamation.id)}
+                      onPressReaction={pressViewingSlide}
                     />
                   ))}
                 </div>
