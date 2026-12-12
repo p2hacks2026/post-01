@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[143-check-correctness-rules-and-adr-rules-with-lint.md](143-check-correctness-rules-and-adr-rules-with-lint.md) を参照）
 
 ## 背景
 
