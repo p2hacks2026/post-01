@@ -1,11 +1,10 @@
 import { IconArrowBack, IconExternalLink } from "@tabler/icons-react";
-import { type ReactNode, type Ref, useId } from "react";
+import { type ReactNode, type Ref } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import type { PdfFileRejection } from "../../features/pdf/validatePdfFile";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import type { ImportProgress } from "./import-progress";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
-import { PdfProgress } from "./PdfProgress";
 import { PdfReplaceButton } from "./PdfReplaceButton";
 import { shownSlideIndex } from "./preload-slides";
 import { type PresentationNames, SettingsCard } from "./SettingsCard";
@@ -88,7 +87,6 @@ function SlideStage({
 }
 
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
-  const replaceNoticeId = useId();
   const header = (
     // 下の線の 2px を上にも空け、線を含めた帯の上下中央にそろえる
     <div className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 pt-0.5">
@@ -111,11 +109,13 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
 
   if (props.view === "before-import") {
     const page = props.pages[props.selectedIndex];
-    const controls = (
+    const variant = page ? "below-slide" : "drop-area";
+    const controls = props.importing ? (
+      <PdfDropZone variant={variant} operation="importing" progress={props.importProgress} />
+    ) : (
       <PdfDropZone
-        variant={page ? "below-slide" : "drop-area"}
-        importing={props.importing}
-        importProgress={props.importProgress}
+        variant={variant}
+        operation="selecting"
         importError={props.importError}
         onFileSelect={props.onFileSelect}
         onRetryUpload={props.onRetryUpload}
@@ -206,23 +206,22 @@ export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
       <SlideStage imageUrl={selectedSlide?.imageUrl} slideNumber={selectedIndex + 1}>
         <div className="flex items-start gap-8">
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            {selectedSlide && (
-              <textarea
-                aria-label={`スライド ${selectedIndex + 1} の台本`}
-                aria-describedby={props.replacing ? replaceNoticeId : undefined}
-                value={selectedSlide.script}
-                readOnly={busy}
-                onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
-                className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em] read-only:cursor-not-allowed read-only:opacity-60"
-              />
-            )}
-            {props.replacing && (
-              <PdfProgress
-                variant="inline"
-                label="PDFを差し替えています（差し替え中は台本を編集できません）"
-                labelId={replaceNoticeId}
+            {props.replacing ? (
+              <PdfDropZone
+                variant="below-slide"
+                operation="replacing"
                 progress={props.replaceProgress}
               />
+            ) : (
+              selectedSlide && (
+                <textarea
+                  aria-label={`スライド ${selectedIndex + 1} の台本`}
+                  value={selectedSlide.script}
+                  readOnly={busy}
+                  onChange={(event) => onScriptChange(selectedIndex, event.target.value)}
+                  className="h-34 w-full resize-none rounded-xl border border-dark-border bg-dark-surface p-6 text-xl/[1.4] font-bold tracking-[0.08em] read-only:cursor-not-allowed read-only:opacity-60"
+                />
+              )
             )}
             {props.scriptSaveFailed && (
               <p role="alert" className="text-sm font-bold text-primary">

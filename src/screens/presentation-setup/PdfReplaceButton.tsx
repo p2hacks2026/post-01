@@ -25,9 +25,7 @@ export function PdfReplaceButton({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const replacingLabel = progress
-    ? `差し替え中 ${importProgressPercent(progress)}%`
-    : "PDFを差し替えています";
+  const replacingLabel = progress ? `差し替え中 ${importProgressPercent(progress)}%` : "差し替え中";
 
   return (
     <>

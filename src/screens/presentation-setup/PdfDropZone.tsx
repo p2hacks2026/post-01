@@ -1,8 +1,7 @@
 import { PDF_MAX_BYTES } from "@shared/limits";
 import { IconFileUpload } from "@tabler/icons-react";
 import { useRef } from "react";
-import type { ImportProgress } from "./import-progress";
-import { PdfProgress } from "./PdfProgress";
+import { PdfProgress, type PdfProgressProps } from "./PdfProgress";
 
 export type ImportError =
   | "not-pdf"
@@ -31,27 +30,22 @@ export const RETRY_LABELS: Partial<Record<ImportError, string>> = {
   "open-failed": "読み込みを再試行",
 };
 
-export function PdfDropZone({
-  importing,
-  importProgress,
-  importError,
-  onFileSelect,
-  onRetryUpload,
-  variant = "drop-area",
-}: {
-  variant?: "drop-area" | "below-slide";
-  importing: boolean;
-  importProgress?: ImportProgress;
+type SelectPdfProps = {
+  operation: "selecting";
   importError?: ImportError;
   onFileSelect: (file: File) => void;
   onRetryUpload?: () => void;
-}) {
-  const belowSlide = variant === "below-slide";
+};
+
+export function PdfDropZone(
+  props: { variant: "drop-area" | "below-slide" } & (SelectPdfProps | PdfProgressProps),
+) {
+  const belowSlide = props.variant === "below-slide";
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <div
-      aria-busy={importing}
+      aria-busy={props.operation !== "selecting"}
       className={
         belowSlide
           ? "flex min-h-34 flex-col items-center justify-center gap-2 rounded-xl border border-dark-border bg-dark-surface p-4"
@@ -62,11 +56,11 @@ export function PdfDropZone({
         // 既定の動きのままだと、ブラウザが置かれたファイルを開いて画面から離れる
         event.preventDefault();
         const file = event.dataTransfer.files[0];
-        if (!importing && file) onFileSelect(file);
+        if (props.operation === "selecting" && file) props.onFileSelect(file);
       }}
     >
-      {importing ? (
-        <PdfProgress variant={variant} label="PDF を取り込んでいます" progress={importProgress} />
+      {props.operation !== "selecting" ? (
+        <PdfProgress {...props} />
       ) : (
         <>
           {!belowSlide && (
@@ -95,18 +89,18 @@ export function PdfDropZone({
                 <span>1ファイル {PDF_MAX_MEGABYTES}MBまで</span>
               </p>
             )}
-            {importError && (
+            {props.importError && (
               <p role="alert" className="text-sm font-bold text-primary">
-                {IMPORT_ERROR_MESSAGES[importError]}
+                {IMPORT_ERROR_MESSAGES[props.importError]}
               </p>
             )}
-            {onRetryUpload && (
+            {props.onRetryUpload && (
               <button
                 type="button"
                 className="font-bold text-primary underline"
-                onClick={onRetryUpload}
+                onClick={props.onRetryUpload}
               >
-                {importError && RETRY_LABELS[importError]}
+                {props.importError && RETRY_LABELS[props.importError]}
               </button>
             )}
           </div>
@@ -119,7 +113,7 @@ export function PdfDropZone({
               const file = event.currentTarget.files?.[0];
               // 値を空にしないと、取り込めなかったあとに同じファイルを選び直したとき change が起きない
               event.currentTarget.value = "";
-              if (file) onFileSelect(file);
+              if (file) props.onFileSelect(file);
             }}
           />
         </>
