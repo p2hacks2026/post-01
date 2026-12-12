@@ -1,16 +1,24 @@
-import type { PresentationProgress } from "@shared/presentation";
+import type { DeliveredProgress } from "@shared/messages";
 import { expect, test } from "vitest";
 import { progressAfter } from "./presentation-progress";
 
-const presenting = (currentSlide: number): PresentationProgress => ({
+const STARTED_AT = 1_000;
+
+const presenting = (currentSlide: number): DeliveredProgress => ({
   state: "presenting",
   currentSlide,
+  startedAt: STARTED_AT,
 });
 
-test("つないだ直後の snapshot で、状態と現在のスライドを受け取る", () => {
-  expect(progressAfter(null, { type: "snapshot", state: "presenting", currentSlide: 3 })).toEqual(
-    presenting(3),
-  );
+test("つないだ直後の snapshot で、状態と現在のスライドと開始の時刻を受け取る", () => {
+  expect(
+    progressAfter(null, {
+      type: "snapshot",
+      state: "presenting",
+      currentSlide: 3,
+      startedAt: STARTED_AT,
+    }),
+  ).toEqual(presenting(3));
 });
 
 test("準備中から発表中に変わると、1枚目のスライドの発表中になる", () => {
@@ -18,17 +26,39 @@ test("準備中から発表中に変わると、1枚目のスライドの発表�
     type: "snapshot",
     state: "preparing",
     currentSlide: null,
+    startedAt: null,
   });
-  expect(preparing).toEqual({ state: "preparing", currentSlide: null });
+  expect(preparing).toEqual({ state: "preparing", currentSlide: null, startedAt: null });
   expect(
-    progressAfter(preparing, { type: "state_changed", state: "presenting", currentSlide: 1 }),
+    progressAfter(preparing, {
+      type: "state_changed",
+      state: "presenting",
+      currentSlide: 1,
+      startedAt: STARTED_AT,
+    }),
   ).toEqual(presenting(1));
 });
 
 test("発表中から終了に変わると、最後に出していたスライドのまま終了になる", () => {
   expect(
-    progressAfter(presenting(4), { type: "state_changed", state: "ended", currentSlide: 4 }),
-  ).toEqual({ state: "ended", currentSlide: 4 });
+    progressAfter(presenting(4), {
+      type: "state_changed",
+      state: "ended",
+      currentSlide: 4,
+      startedAt: STARTED_AT,
+    }),
+  ).toEqual({ state: "ended", currentSlide: 4, startedAt: STARTED_AT });
+});
+
+test("準備に戻ると、開始の時刻を持ったまま準備中になる", () => {
+  expect(
+    progressAfter(presenting(4), {
+      type: "state_changed",
+      state: "preparing",
+      currentSlide: 4,
+      startedAt: STARTED_AT,
+    }),
+  ).toEqual({ state: "preparing", currentSlide: 4, startedAt: STARTED_AT });
 });
 
 test("スライドを切り替えたメッセージでは、状態はそのままで現在のスライドだけが変わる", () => {
@@ -43,8 +73,13 @@ test("snapshot が届く前のスライドの切り替えは使わず、発表�
 
 test("現在のスライドが null のメッセージでは、状態だけが変わり前のスライドのままになる", () => {
   expect(
-    progressAfter(presenting(2), { type: "state_changed", state: "ended", currentSlide: null }),
-  ).toEqual({ state: "ended", currentSlide: 2 });
+    progressAfter(presenting(2), {
+      type: "state_changed",
+      state: "ended",
+      currentSlide: null,
+      startedAt: STARTED_AT,
+    }),
+  ).toEqual({ state: "ended", currentSlide: 2, startedAt: STARTED_AT });
 });
 
 test("状態もスライドも持たないメッセージでは変わらない", () => {
