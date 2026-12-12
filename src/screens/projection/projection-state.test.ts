@@ -53,7 +53,7 @@ test("同じスライド番号の再通知では「！」を保ち、別のス�
   expect(back.exclamations).toEqual([]);
 });
 
-test("準備中は「！」を出さず、開始後に出し、終了時は最後のスライドだけを残す", () => {
+test("準備中は「！」を出さず、開始後に出す", () => {
   const preparing: ProjectionState = { ...presenting, state: "preparing", currentSlide: null };
   expect(updateProjection(preparing, reaction("a", 1), 0)).toEqual(preparing);
   const started = updateProjection(
@@ -63,13 +63,58 @@ test("準備中は「！」を出さず、開始後に出し、終了時は最�
   );
   const showing = updateProjection(started, reaction("b", 1), 2);
   expect(showing.exclamations.map((item) => item.id)).toEqual(["b"]);
+});
+
+test("終了すると「！」を消し、新規の「！」とスライド切り替えを受け付けない", () => {
+  const showing = updateProjection(presenting, reaction("a", 1), 0);
   const ended = updateProjection(
     showing,
     { type: "state_changed", state: "ended", currentSlide: 1, startedAt: 1 },
-    3,
+    1,
   );
   expect(ended).toMatchObject({ state: "ended", currentSlide: 1, exclamations: [] });
-  expect(updateProjection(ended, reaction("c", 1), 4)).toEqual(ended);
+  expect(updateProjection(ended, reaction("b", 1), 2)).toEqual(ended);
+  expect(updateProjection(ended, { type: "current_slide_changed", currentSlide: 2 }, 3)).toEqual(
+    ended,
+  );
+});
+
+test("終了した発表が state_changed で発表中に戻ると、「！」とスライド切り替えを再び受け付ける", () => {
+  const ended: ProjectionState = {
+    state: "ended",
+    currentSlide: 3,
+    exclamations: [],
+    recentStarts: [],
+  };
+  const resumed = updateProjection(
+    ended,
+    { type: "state_changed", state: "presenting", currentSlide: 3, startedAt: 1 },
+    1000,
+  );
+  expect(resumed).toMatchObject({ state: "presenting", currentSlide: 3, exclamations: [] });
+  const showing = updateProjection(resumed, reaction("a", 3), 1001);
+  expect(showing.exclamations.map((item) => item.id)).toEqual(["a"]);
+  const switched = updateProjection(
+    showing,
+    { type: "current_slide_changed", currentSlide: 4 },
+    1002,
+  );
+  expect(switched).toMatchObject({ state: "presenting", currentSlide: 4, exclamations: [] });
+});
+
+test("終了中に再接続して発表中に戻っていた場合は、snapshot で発表中に戻る", () => {
+  const ended: ProjectionState = {
+    state: "ended",
+    currentSlide: 2,
+    exclamations: [],
+    recentStarts: [],
+  };
+  const reconnected = updateProjection(
+    ended,
+    { type: "snapshot", state: "presenting", currentSlide: 2, startedAt: 1 },
+    1000,
+  );
+  expect(reconnected).toMatchObject({ state: "presenting", currentSlide: 2, exclamations: [] });
 });
 
 test("再接続時の snapshot で現在のスライドに追いつき、前のスライドの「！」を消す", () => {

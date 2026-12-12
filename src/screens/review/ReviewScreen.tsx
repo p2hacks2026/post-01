@@ -7,6 +7,7 @@ import { IconFileExport, IconPlayerPlay } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { SidebarLayout } from "../../components/SidebarLayout";
+import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { currentSlideIndex } from "./current-slide";
 import { ExclamationCounts } from "./ExclamationCounts";
 import { formatPresentationTime } from "./presentation-time";
@@ -32,8 +33,11 @@ export type ReviewContent = {
 };
 
 // 発表者用 URL では発表者用の表示、参加リンクでは「発表に戻る」と HTML 出力ボタンのない聴取者用の表示にする
-export type ReviewScreenProps = ReviewContent &
-  (
+// 参加リンクのコピーボタンはどちらの表示にも置く
+export type ReviewScreenProps = ReviewContent & {
+  joinUrl: string;
+  onCopyJoinLinkFailed: () => void;
+} & (
     | {
         view: "presenter";
         exportHtmlStatus: ExportHtmlStatus;
@@ -59,6 +63,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     exclamationCounts,
     wordCloud,
   } = props;
+  const time = formatPresentationTime(startedAt, timeOrigin, endedAt);
   const sectionIdPrefix = useId();
   const [selectedExclamationId, setSelectedExclamationId] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
@@ -116,17 +121,24 @@ export function ReviewScreen(props: ReviewScreenProps) {
       contentClassName="px-8 pt-3 pb-10"
     >
       <div ref={contentRef} className="flex flex-col gap-8">
-        {/* ボタンのない表示でも下の位置を変えないよう、行の高さはボタンと同じ 40px に固める */}
+        {/* 下の位置を変えないよう、行の高さはボタンと同じ 40px に固め、入りきらない日付は「…」で切る */}
         <div className="flex h-10 items-center gap-4">
-          <p className="flex-1 text-xl font-bold tracking-[0.04em]">
-            {formatPresentationTime(startedAt, timeOrigin, endedAt)}
+          <p className="min-w-0 flex-1 truncate text-xl font-bold tracking-[0.04em]" title={time}>
+            {time}
           </p>
-          {props.view === "presenter" && (
-            <div className="flex items-center gap-2">
-              <ResumeButton onResume={props.onResume} />
-              <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {props.view === "presenter" && (
+              <>
+                <ResumeButton onResume={props.onResume} />
+                <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
+              </>
+            )}
+            <CopyJoinLinkButton
+              joinUrl={props.joinUrl}
+              className={reviewButtonClass}
+              onCopyFailed={props.onCopyJoinLinkFailed}
+            />
+          </div>
         </div>
         <ExclamationCounts counts={exclamationCounts} />
         <div className="h-99.5">{wordCloud}</div>
