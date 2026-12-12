@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { blankToNull, newExclamationSchema } from "./exclamation";
+import { blankToNull, GUEST_NAME, newExclamationSchema, usernameOrGuest } from "./exclamation";
 import { EXCLAMATION_TEXT_MAX_LENGTH, USERNAME_MAX_LENGTH } from "./limits";
 
 const base = { slideNumber: 1, position: { x: 0, y: 1 }, kind: "wa" };
@@ -59,4 +59,12 @@ test("半角と全角の空白だけのとき null にする", () => {
 
 test("前後に空白のある文章のとき空白を削らずに返す", () => {
   expect(blankToNull(" あ ")).toBe(" あ ");
+});
+
+test("ユーザーネームがないときゲストと返す", () => {
+  expect(usernameOrGuest(null)).toBe(GUEST_NAME);
+});
+
+test("ユーザーネームがあるときそのまま返す", () => {
+  expect(usernameOrGuest("たろう")).toBe("たろう");
 });

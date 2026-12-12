@@ -135,7 +135,7 @@ test("文章のない「！」は、一覧の行に出さず、「○」とア�
   expect(html).toContain('class="count-number">2</span><span class="count-name">ワァ！');
 });
 
-test("ユーザーネームのない「！」は、匿名と出す", () => {
+test("ユーザーネームのない「！」は、ゲストと出す", () => {
   const html = buildHtmlExport(
     input({
       slides: [
@@ -147,7 +147,7 @@ test("ユーザーネームのない「！」は、匿名と出す", () => {
       ],
     }),
   );
-  expect(rowsOf(html)[0]).toContain("匿名");
+  expect(rowsOf(html)[0]).toContain("ゲスト");
 });
 
 test("コメントの行に、付いたリアクションの件数を受け取った順に出し、付いていない行には出さない", () => {
