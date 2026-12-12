@@ -7,10 +7,13 @@ import { StartScreen } from "./StartScreen";
 export function StartScreenContainer({
   joinCode,
   state,
+  started,
   renderComment,
 }: {
   joinCode: string;
   state: "preparing" | "presenting";
+  // 一度始まった発表か。準備に戻っている間の待機の表示を変える
+  started: boolean;
   renderComment: (username: string) => ReactNode;
 }) {
   const [record, setRecord] = useState(() => readJoinRecord(joinCode));
@@ -27,6 +30,6 @@ export function StartScreenContainer({
       />
     );
   }
-  if (state === "preparing") return <StartScreen view="waiting" />;
+  if (state === "preparing") return <StartScreen view="waiting" resuming={started} />;
   return renderComment(record.username);
 }
