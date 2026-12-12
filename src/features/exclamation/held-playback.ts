@@ -62,6 +62,12 @@ export function heldFrameAt(kind: ExclamationKindId, holdMs: number, elapsedMs: 
   return Math.min(t.lastFrame, t.holdFrame + (elapsedMs - t.resumedAt) / t.msPerFrame);
 }
 
+// 止めるコマに落ち着いてから、続きの再生に戻り始めるまで。この間はキャラクターを揺らす
+export function heldSwayWindowMs(kind: ExclamationKindId, holdMs: number) {
+  const t = timeline(kind, holdMs);
+  return { startsAt: t.reachedAt + OVERSHOOT_MS + SETTLE_MS, endsAt: t.releasedAt };
+}
+
 // 止める時間を入れた、始めてから最後のコマまでの時間
 export function heldAnimationDurationMs(kind: ExclamationKindId, holdMs: number) {
   return timeline(kind, holdMs).endsAt;
