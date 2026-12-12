@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[141-send-ping-every-5-seconds-and-answer-pong-with-durable-object-auto-response.md](141-send-ping-every-5-seconds-and-answer-pong-with-durable-object-auto-response.md) を参照）
 
 ## 背景
 

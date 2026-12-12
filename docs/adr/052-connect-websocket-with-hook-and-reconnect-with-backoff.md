@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[142-connect-websocket-with-hook-and-reconnect-on-close-or-missing-ping-reply.md](142-connect-websocket-with-hook-and-reconnect-on-close-or-missing-ping-reply.md) を参照）
 
 ## 背景
 

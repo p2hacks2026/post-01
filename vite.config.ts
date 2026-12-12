@@ -28,6 +28,7 @@ export default defineConfig(({ command, mode }) => {
       }),
     ],
     resolve: { tsconfigPaths: true },
+    build: { license: { fileName: "licenses.md" } },
     server: { port, strictPort: true },
   };
 });
