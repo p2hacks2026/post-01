@@ -6,7 +6,7 @@ import { formatClockTime } from "./comment-feed";
 type CommentItemProps = {
   exclamation: Exclamation & { text: string };
   // 前のスライドに置いた位置つきコメントにだけ出すタグ（例:「スライド 2」）
-  slideTag?: string | null;
+  slideTag: number | null;
   // 文章の下に出す、コメントに付いたリアクションの行
   reactions?: ReactNode;
 };
@@ -28,9 +28,9 @@ export function CommentItem({ exclamation, slideTag, reactions }: CommentItemPro
             >
               {formatClockTime(exclamation.sentAt)}
             </time>
-            {slideTag !== undefined && slideTag !== null && (
+            {slideTag !== null && (
               <span className="shrink-0 rounded-[4px] bg-base-bg px-[3px] text-[7px] leading-[9px] font-bold text-light-text-placeholder">
-                {slideTag}
+                スライド {slideTag}
               </span>
             )}
           </p>

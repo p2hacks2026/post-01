@@ -14,21 +14,16 @@ const baseExclamation: Exclamation & { text: string } = {
 };
 
 test("slideTag があるとき「スライド N」のタグを時刻の横に出す", () => {
-  const html = renderToStaticMarkup(
-    <CommentItem exclamation={baseExclamation} slideTag="スライド 2" />,
-  );
+  const html = renderToStaticMarkup(<CommentItem exclamation={baseExclamation} slideTag={2} />);
   expect(html).toContain("test1");
   expect(html).toContain("10:23");
   expect(html).toContain("スライド 2");
   expect(html).toContain("コメントコメント");
 });
 
-test("slideTag が null または未指定のときスライドタグを出さない", () => {
+test("slideTag が null のときスライドタグを出さない", () => {
   const htmlNull = renderToStaticMarkup(
     <CommentItem exclamation={baseExclamation} slideTag={null} />,
   );
   expect(htmlNull).not.toContain("スライド ");
-
-  const htmlOmitted = renderToStaticMarkup(<CommentItem exclamation={baseExclamation} />);
-  expect(htmlOmitted).not.toContain("スライド ");
 });

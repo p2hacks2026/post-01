@@ -112,7 +112,7 @@ test("前のスライドに置いた位置つきコメントにだけ「スラ�
   ).toEqual([
     { id: "c1", dividerBefore: 1, slideTag: null },
     { id: "c2", dividerBefore: 2, slideTag: null },
-    { id: "past-positioned", dividerBefore: 3, slideTag: "スライド 2" },
+    { id: "past-positioned", dividerBefore: 3, slideTag: 2 },
     { id: "current-positioned", dividerBefore: null, slideTag: null },
     { id: "positionless-on-back", dividerBefore: 2, slideTag: null },
   ]);

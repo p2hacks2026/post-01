@@ -3,14 +3,14 @@ import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-k
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnchoredBubble } from "./AnchoredBubble";
-import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
+import { commentKeyAction, kindIdAt, stepKindId } from "./comment-keys";
 import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
 import { cursorDraftPosition } from "./comment-state";
 import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
 import { CommentReactionRow } from "./CommentReactionRow";
-import type { CommentSlideReelSlide } from "./CommentSlideReel";
-import { CommentSlideStage } from "./CommentSlideStage";
+import { CommentSlideReel, type CommentSlideReelSlide } from "./CommentSlideReel";
+import { clampSlideNumber } from "./slide-follow";
 import { CursorDraftPreview } from "./CursorDraftPreview";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
@@ -28,11 +28,10 @@ type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 type CommentScreenProps = {
   // いま見ているスライド番号（1 始まり）
   slideNumber: number;
-  slideImageUrl: string;
   // 発表者が出した分のスライド一覧（縦に並べてさかのぼれる）
-  slides?: readonly CommentSlideReelSlide[];
+  slides: readonly CommentSlideReelSlide[];
   // 発表者がいま出しているスライド番号（赤枠と「現在のスライド」ラベル、戻るボタンの表示に使う）
-  presenterSlide?: number | null;
+  presenterSlide: number | null;
   // 自動追従していない間に発表者がスライドを切り替えたか
   hasSlideUpdate?: boolean;
   // 発表のすべての「！」。各スライドの上に振り分けて出す
@@ -47,16 +46,13 @@ type CommentScreenProps = {
   // 自分がコメントを送ったあとに呼ぶ
   onOwnCommentSent?: () => void;
   // スクロールや ↑ / ↓ で見ているスライドが変わったときに呼ぶ
-  onViewingSlideChange?: (slideNumber: number) => void;
+  onViewingSlideChange: (slideNumber: number) => void;
   // 「最新のスライドに戻る」を押したときに呼ぶ
-  onReturnToLatest?: () => void;
-  // ↑ / ↓ で前後のスライドへ動く追加コールバック
-  onStepSlide?: (direction: CommentSlideDirection) => void;
+  onReturnToLatest: () => void;
 };
 
 export function CommentScreen({
   slideNumber,
-  slideImageUrl,
   slides,
   presenterSlide,
   hasSlideUpdate = false,
@@ -68,7 +64,6 @@ export function CommentScreen({
   onOwnCommentSent,
   onViewingSlideChange,
   onReturnToLatest,
-  onStepSlide,
 }: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draftText, setDraftText] = useState("");
@@ -107,8 +102,8 @@ export function CommentScreen({
     setOwnBubble(null);
   }
 
-  function placeReaction(targetSlideNumber: number, position: Position, kind: ExclamationKindId) {
-    void onSubmit({ slideNumber: targetSlideNumber, position, kind }).catch(() => {});
+  function placeReaction(position: Position, kind: ExclamationKindId) {
+    void onSubmit({ slideNumber, position, kind }).catch(() => {});
   }
 
   function notifyOwnCommentSent() {
@@ -116,17 +111,13 @@ export function CommentScreen({
     onOwnCommentSent?.();
   }
 
-  async function submitPositionedComment(
-    targetSlideNumber: number,
-    position: Position,
-    kind: ExclamationKindId,
-  ) {
+  async function submitPositionedComment(position: Position, kind: ExclamationKindId) {
     if (sending || draftText.length > EXCLAMATION_TEXT_MAX_LENGTH) return;
     const text = draftText;
     if (blankToNull(text) === null) return;
     setSubmission("sending");
     try {
-      await onSubmit({ slideNumber: targetSlideNumber, position, kind, text });
+      await onSubmit({ slideNumber, position, kind, text });
     } catch {
       setSubmission("failed");
       return;
@@ -156,19 +147,19 @@ export function CommentScreen({
     inputRef.current?.focus();
   }
 
-  function placeAtSlide(targetSlideNumber: number, position: Position, kind: ExclamationKindId) {
+  function placeAtSlide(position: Position, kind: ExclamationKindId) {
     if (hasDraft) {
-      void submitPositionedComment(targetSlideNumber, position, kind);
+      void submitPositionedComment(position, kind);
     } else {
-      placeReaction(targetSlideNumber, position, kind);
+      placeReaction(position, kind);
     }
   }
 
-  function handleBackgroundPress(point: Position, slide: DOMRect, targetSlideNumber: number) {
+  function handleBackgroundPress(point: Position, slide: DOMRect) {
     inputRef.current?.blur();
     if (bubbles.pinnedId !== null) return bubbles.unpin();
     if (isInSlide(point, slide)) {
-      placeAtSlide(targetSlideNumber, toSlideRatio(point, slide), selectedKindId);
+      placeAtSlide(toSlideRatio(point, slide), selectedKindId);
     }
   }
 
@@ -219,17 +210,12 @@ export function CommentScreen({
         return;
       }
       case "stepSlide": {
-        if (onViewingSlideChange && slides && slides.length > 1) {
+        if (slides.length > 1) {
           event.preventDefault();
           event.stopPropagation();
           const delta = action.direction === "previous" ? -1 : 1;
-          const nextSlide = Math.min(slides.length, Math.max(1, slideNumber + delta));
+          const nextSlide = clampSlideNumber(slideNumber + delta, slides.length);
           if (nextSlide !== slideNumber) onViewingSlideChange(nextSlide);
-        }
-        if (onStepSlide) {
-          event.preventDefault();
-          event.stopPropagation();
-          onStepSlide(action.direction);
         }
         return;
       }
@@ -268,18 +254,13 @@ export function CommentScreen({
     };
   }, []);
 
-  const showReturnToLatest =
-    presenterSlide !== undefined &&
-    presenterSlide !== null &&
-    slideNumber !== presenterSlide &&
-    onReturnToLatest !== undefined;
+  const showReturnToLatest = presenterSlide !== null && slideNumber !== presenterSlide;
   const shownOwnBubble = ownBubble !== null && ownBubble.text.trim() !== "" ? ownBubble : null;
 
   return (
     <div className="flex h-dvh overflow-hidden bg-dark-bg">
-      <CommentSlideStage
-        slideNumber={slideNumber}
-        slideImageUrl={slideImageUrl}
+      <CommentSlideReel
+        viewingSlide={slideNumber}
         slides={slides}
         presenterSlide={presenterSlide}
         exclamations={exclamations}
@@ -289,7 +270,6 @@ export function CommentScreen({
         onBackgroundPress={handleBackgroundPress}
         onExclamationPress={pressExclamation}
         onCursorPositionChange={setCursorPosition}
-        keyboardNavigationDisabled
         footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
         footerAction={
           showReturnToLatest ? (
@@ -309,7 +289,7 @@ export function CommentScreen({
         {previewPosition !== null && (
           <CursorDraftPreview position={previewPosition} kindId={selectedKindId} text={draftText} />
         )}
-      </CommentSlideStage>
+      </CommentSlideReel>
       <div className="flex h-full shrink-0 py-6 pr-6">
         <CommentPanel
           exclamations={exclamations}

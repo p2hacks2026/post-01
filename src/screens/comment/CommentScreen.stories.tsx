@@ -1,20 +1,52 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { NO_REACTIONS, reactionsFromList } from "./comment-reactions";
 import { CommentScreen } from "./CommentScreen";
-import currentSlideImageUrl from "../presenter-tool/stories/current-slide.webp";
-import nextSlideImageUrl from "../presenter-tool/stories/next-slide.webp";
-import slideImageUrl from "./slide-sample.svg";
+
+import { SAMPLE_SLIDES } from "./story-slides";
+import { returnToLatest, selectViewingSlide, type SlideFollowState } from "./slide-follow";
+
+function InteractiveScreen(args: ComponentProps<typeof CommentScreen>) {
+  const [state, setState] = useState<SlideFollowState>({
+    presenterSlide: args.presenterSlide,
+    viewingSlide: args.slideNumber,
+    hasUpdate: args.hasSlideUpdate ?? false,
+  });
+  return (
+    <CommentScreen
+      {...args}
+      slideNumber={state.viewingSlide ?? args.slideNumber}
+      hasSlideUpdate={state.hasUpdate}
+      onViewingSlideChange={(next) => {
+        setState((prev) => selectViewingSlide(prev, next));
+        args.onViewingSlideChange(next);
+      }}
+      onReturnToLatest={() => {
+        setState(returnToLatest);
+        args.onReturnToLatest();
+      }}
+    />
+  );
+}
 
 const meta = {
   component: CommentScreen,
+  render: (args) => (
+    <InteractiveScreen
+      key={`${args.slideNumber}-${args.presenterSlide}-${args.hasSlideUpdate}`}
+      {...args}
+    />
+  ),
   parameters: { layout: "fullscreen" },
   args: {
     slideNumber: 1,
-    slideImageUrl,
+    slides: SAMPLE_SLIDES.slice(0, 1),
+    presenterSlide: 1,
+    onViewingSlideChange: fn(),
+    onReturnToLatest: fn(),
     exclamations: [],
     reactions: NO_REACTIONS,
     onReact: fn(),
@@ -79,7 +111,10 @@ const CONVERSATION: Exclamation[] = [
 
 function slidePoint(canvasElement: HTMLElement, x: number, y: number) {
   const canvas = within(canvasElement);
-  const slide = canvas.getByRole("img", { name: /スライド/ }).getBoundingClientRect();
+  const number = canvas.getByRole("main").dataset.viewingSlide;
+  const slide = canvas
+    .getByRole("img", { name: `${number} 枚目のスライド` })
+    .getBoundingClientRect();
   return {
     button: canvas.getByRole("button", { name: "スライド" }),
     clientX: slide.left + slide.width * x,
@@ -90,6 +125,8 @@ function slidePoint(canvasElement: HTMLElement, x: number, y: number) {
 export const Basic: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
 };
@@ -97,6 +134,8 @@ export const Basic: Story = {
 export const GhostOnSlide: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -111,6 +150,8 @@ export const GhostOnSlide: Story = {
 export const ComposingWithCursorPreview: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -128,6 +169,8 @@ export const ComposingWithCursorPreview: Story = {
 export const ComposingAtsui: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -146,6 +189,8 @@ export const ComposingAtsui: Story = {
 export const ComposingNaruhodo: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -181,6 +226,8 @@ export const WithBubbles: Story = {
 export const HoverExclamationHidesGhost: Story = {
   args: {
     slideNumber: 1,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 1,
     exclamations: [
       comment("h1", 0, 1, "wa", "この視点はなかった！", {
         username: "test1",
@@ -197,24 +244,11 @@ export const HoverExclamationHidesGhost: Story = {
       }),
     ],
   },
-  render: function Render(args) {
-    const [slideNumber, setSlideNumber] = useState(args.slideNumber);
-    return (
-      <CommentScreen
-        {...args}
-        slideNumber={slideNumber}
-        onStepSlide={(direction) =>
-          setSlideNumber((current) =>
-            direction === "next" ? current + 1 : Math.max(1, current - 1),
-          )
-        }
-      />
-    );
-  },
   play: async ({ canvasElement, args }) => {
     const user = userEvent.setup();
     const canvas = within(canvasElement);
-    const slideStage = () => within(canvas.getByRole("img", { name: /スライド/ }).parentElement!);
+    const slideStage = () =>
+      within(canvas.getByRole("img", { name: "1 枚目のスライド" }).parentElement!);
     const preview = () => canvasElement.querySelector('[style*="translate3d"]');
     const centerOf = (element: HTMLElement) => {
       const rect = element.getBoundingClientRect();
@@ -250,14 +284,14 @@ export const HoverExclamationHidesGhost: Story = {
     // 点にホバーしたままスライドを切り替えるとホバー状態が解除されプレビューが再表示される
     await fireEvent.keyDown(window, { key: "ArrowDown" });
     await waitFor(() =>
-      expect(canvas.getByRole("img", { name: "2 枚目のスライド" })).toBeVisible(),
+      expect(canvas.getByRole("main")).toHaveAttribute("data-viewing-slide", "2"),
     );
     await waitFor(() => expect(preview()).not.toBeNull());
 
     // 1枚目へ戻って空きスペースをクリックしても既存の設置挙動は変わらない
     await fireEvent.keyDown(window, { key: "ArrowUp" });
     await waitFor(() =>
-      expect(canvas.getByRole("img", { name: "1 枚目のスライド" })).toBeVisible(),
+      expect(canvas.getByRole("main")).toHaveAttribute("data-viewing-slide", "1"),
     );
     await fireEvent.click(emptyPoint.button, {
       clientX: emptyPoint.clientX,
@@ -308,7 +342,12 @@ export const Overlapping: Story = {
 };
 
 export const WithComments: Story = {
-  args: { slideNumber: 2, exclamations: CONVERSATION },
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
+    exclamations: CONVERSATION,
+  },
 };
 
 const MANY_COMMENTS = Array.from({ length: 40 }, (_, index) =>
@@ -325,6 +364,8 @@ const MANY_COMMENTS = Array.from({ length: 40 }, (_, index) =>
 export const ManyComments: Story = {
   args: {
     slideNumber: 3,
+    slides: SAMPLE_SLIDES,
+    presenterSlide: 3,
     exclamations: MANY_COMMENTS,
   },
 };
@@ -472,12 +513,6 @@ export const KeyboardAndSlideActions: Story = {
   },
 };
 
-const THREE_SLIDES = [
-  { slideNumber: 1, imageUrl: nextSlideImageUrl },
-  { slideNumber: 2, imageUrl: slideImageUrl },
-  { slideNumber: 3, imageUrl: currentSlideImageUrl },
-];
-
 const PAST_SLIDE_CONVERSATION: Exclamation[] = [
   ...CONVERSATION,
   comment("r6", 6, 3, "atsui", null, { position: { x: 0.4, y: 0.5 } }),
@@ -490,63 +525,54 @@ const PAST_SLIDE_CONVERSATION: Exclamation[] = [
 export const CurrentSlideWithPrevious: Story = {
   args: {
     slideNumber: 2,
-    slideImageUrl,
-    slides: THREE_SLIDES.slice(0, 2),
+    slides: SAMPLE_SLIDES.slice(0, 2),
     presenterSlide: 2,
     hasSlideUpdate: false,
     exclamations: CONVERSATION,
     onViewingSlideChange: fn(),
     onReturnToLatest: fn(),
   },
+  play: async ({ canvasElement }) => {
+    const main = within(canvasElement).getByRole("main");
+    const scroller = main.querySelector<HTMLElement>(".overflow-y-auto")!;
+    const first = main.querySelector<HTMLElement>('[data-slide-number="1"]')!;
+    const second = main.querySelector<HTMLElement>('[data-slide-number="2"]')!;
+    const centered = (slide: HTMLElement) => {
+      const { top, height } = slide.getBoundingClientRect();
+      return (
+        Math.abs(
+          top + height / 2 - scroller.getBoundingClientRect().top - scroller.clientHeight / 2,
+        ) <= 1
+      );
+    };
+    await waitFor(() => expect(centered(second)).toBe(true));
+    // コンポジターが先に位置を変え、その後に wheel と scrollend が届く場合も 1 枚進む。
+    scroller.scrollTop -= 100;
+    await fireEvent.wheel(scroller, { deltaY: -100 });
+    await fireEvent.scroll(scroller);
+    scroller.dispatchEvent(new Event("scrollend"));
+    await waitFor(() => expect(centered(first)).toBe(true));
+    await userEvent.click(within(main).getByRole("button", { name: "最新のスライドに戻る" }));
+    await waitFor(() => expect(centered(second)).toBe(true));
+  },
 };
 
 export const PastSlideWithUpdate: Story = {
   args: {
     slideNumber: 2,
-    slideImageUrl,
-    slides: THREE_SLIDES,
+    slides: SAMPLE_SLIDES,
     presenterSlide: 3,
     hasSlideUpdate: true,
     exclamations: PAST_SLIDE_CONVERSATION,
     onViewingSlideChange: fn(),
     onReturnToLatest: fn(),
   },
-  render: (args) => {
-    function StatefulPastSlide() {
-      const [viewingSlide, setViewingSlide] = useState(args.slideNumber);
-      const [hasUpdate, setHasUpdate] = useState(args.hasSlideUpdate ?? true);
-      const activeSlide =
-        THREE_SLIDES.find((slide) => slide.slideNumber === viewingSlide) ?? THREE_SLIDES[1]!;
-      return (
-        <CommentScreen
-          {...args}
-          slideNumber={viewingSlide}
-          slideImageUrl={activeSlide.imageUrl}
-          hasSlideUpdate={hasUpdate}
-          onViewingSlideChange={(next) => {
-            setViewingSlide(next);
-            if (next === args.presenterSlide) setHasUpdate(false);
-            args.onViewingSlideChange?.(next);
-          }}
-          onReturnToLatest={() => {
-            if (args.presenterSlide !== undefined && args.presenterSlide !== null) {
-              setViewingSlide(args.presenterSlide);
-            }
-            setHasUpdate(false);
-            args.onReturnToLatest?.();
-          }}
-        />
-      );
-    }
-    return <StatefulPastSlide />;
-  },
 };
 
 export const PastSlideWithoutUpdate: Story = {
   args: {
     slideNumber: 2,
-    slideImageUrl,
-    slides: THREE_SLIDES,
+    slides: SAMPLE_SLIDES,
     presenterSlide: 3,
     hasSlideUpdate: false,
     exclamations: PAST_SLIDE_CONVERSATION,
@@ -558,8 +584,7 @@ export const PastSlideWithoutUpdate: Story = {
 export const MidScroll: Story = {
   args: {
     slideNumber: 2,
-    slideImageUrl,
-    slides: THREE_SLIDES,
+    slides: SAMPLE_SLIDES,
     presenterSlide: 3,
     hasSlideUpdate: true,
     exclamations: PAST_SLIDE_CONVERSATION,
@@ -571,9 +596,10 @@ export const MidScroll: Story = {
     const scroller = canvasElement.querySelector<HTMLDivElement>("main .overflow-y-auto");
     const firstSlide = canvasElement.querySelector<HTMLDivElement>('[data-slide-number="1"]');
     if (!scroller || !firstSlide) return;
-    const step = firstSlide.offsetHeight + 48;
+    const secondSlide = canvasElement.querySelector<HTMLElement>('[data-slide-number="2"]');
+    if (!secondSlide) return;
+    const step = secondSlide.offsetTop - firstSlide.offsetTop;
     // 2 枚目と 3 枚目のちょうど中間位置で止め、スライドに暗幕が付いてこないことを確かめる
-    scroller.style.scrollSnapType = "none";
     scroller.scrollTop = Math.round(step * 1.45);
   },
 };
@@ -612,7 +638,9 @@ export const WithReactions: Story = {
     const picker = await page.findByRole("dialog", { name: "リアクションの種類" });
     await userEvent.click(within(picker).getByRole("button", { name: "オモシロイ！" }));
     await expect(args.onReact).toHaveBeenCalledTimes(2);
-    await expect(page.queryByRole("dialog", { name: "リアクションの種類" })).toBeNull();
+    await waitFor(() =>
+      expect(page.queryByRole("dialog", { name: "リアクションの種類" })).toBeNull(),
+    );
 
     await userEvent.click(triggers[1]!);
     await page.findByRole("dialog", { name: "リアクションの種類" });

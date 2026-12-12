@@ -10,11 +10,10 @@ import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
 import {
   createSlideFollowState,
-  maxShownSlideAfterMessage,
+  clampSlideNumber,
   onPresenterSlideChanged,
   returnToLatest,
   selectViewingSlide,
-  syncSlideRange,
 } from "./slide-follow";
 
 const join = client.api.join[":joinCode"];
@@ -31,31 +30,25 @@ export function CommentScreenContainer({
   username,
   presentation,
   currentSlide,
+  visibleSlideCount,
   connection: { listen, status },
 }: {
   joinCode: string;
   username: string;
   presentation: AudiencePresentation;
   currentSlide: number | null;
+  visibleSlideCount: number;
   connection: SharedPresentationConnection;
 }) {
-  const totalSlides = presentation.slides.length;
+  const presenterSlide =
+    currentSlide === null || visibleSlideCount === 0
+      ? null
+      : clampSlideNumber(currentSlide, visibleSlideCount);
   const [hasDraftText, setHasDraftText] = useState(false);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   const [reactions, setReactions] = useState<CommentReactions>(NO_REACTIONS);
-  const [wsMaxShownSlide, setWsMaxShownSlide] = useState(presentation.maxShownSlide);
-  const [slideFollow, setSlideFollow] = useState(() =>
-    createSlideFollowState({
-      presenterSlide: currentSlide,
-      maxShownSlide: presentation.maxShownSlide,
-      totalSlides,
-    }),
-  );
-  const [syncedInputs, setSyncedInputs] = useState({
-    currentSlide,
-    maxShownSlide: Math.max(presentation.maxShownSlide, wsMaxShownSlide),
-    totalSlides,
-  });
+  const [slideFollow, setSlideFollow] = useState(() => createSlideFollowState(presenterSlide));
+  const { viewingSlide } = slideFollow;
 
   useEffect(
     () =>
@@ -63,35 +56,13 @@ export function CommentScreenContainer({
     [listen, joinCode],
   );
 
-  // WebSocket の current_slide_changed 等で発表者が出した最大スライド番号を追跡する（ADR 047）
-  useEffect(
-    () =>
-      listen({
-        onOpen: () => {},
-        onMessage: (message) => {
-          setWsMaxShownSlide((previous) => maxShownSlideAfterMessage(previous, message));
-        },
-      }),
-    [listen],
-  );
-
-  const effectiveMaxShownSlide = Math.max(presentation.maxShownSlide, wsMaxShownSlide);
   if (
-    syncedInputs.currentSlide !== currentSlide ||
-    syncedInputs.maxShownSlide !== effectiveMaxShownSlide ||
-    syncedInputs.totalSlides !== totalSlides
+    slideFollow.presenterSlide !== presenterSlide ||
+    (viewingSlide !== null && viewingSlide > visibleSlideCount)
   ) {
-    setSyncedInputs({
-      currentSlide,
-      maxShownSlide: effectiveMaxShownSlide,
-      totalSlides,
-    });
-    setSlideFollow((previous) => {
-      const ranged = syncSlideRange(previous, effectiveMaxShownSlide, totalSlides);
-      return syncedInputs.currentSlide !== currentSlide
-        ? onPresenterSlideChanged(ranged, currentSlide, totalSlides, { hasDraftText })
-        : ranged;
-    });
+    setSlideFollow(
+      onPresenterSlideChanged(slideFollow, presenterSlide, visibleSlideCount, hasDraftText),
+    );
   }
 
   // 返事を待たずに件数と枠を変え、2xx 以外なら逆の操作で戻す。件数はあとから届くメッセージで置き換わる
@@ -117,22 +88,15 @@ export function CommentScreenContainer({
     if (res.status !== 201) throw new Error(`POST exclamations failed: ${res.status}`);
   }
 
-  const visibleSlides = presentation.slides
-    .slice(0, slideFollow.maxShownSlide)
-    .map((slide, index) => ({
-      slideNumber: index + 1,
-      imageUrl: slide.imageUrl,
-    }));
-  const viewingSlide = slideFollow.viewingSlide;
-  const imageUrl =
-    viewingSlide === null ? undefined : presentation.slides[viewingSlide - 1]?.imageUrl;
-
+  const visibleSlides = presentation.slides.slice(0, visibleSlideCount).map((slide, index) => ({
+    slideNumber: index + 1,
+    imageUrl: slide.imageUrl,
+  }));
   return (
     <>
-      {viewingSlide !== null && imageUrl !== undefined && (
+      {viewingSlide !== null && (
         <CommentScreen
           slideNumber={viewingSlide}
-          slideImageUrl={imageUrl}
           slides={visibleSlides}
           presenterSlide={slideFollow.presenterSlide}
           hasSlideUpdate={slideFollow.hasUpdate}
@@ -142,9 +106,9 @@ export function CommentScreenContainer({
           onSubmit={submit}
           onInputOpenChange={setHasDraftText}
           onViewingSlideChange={(nextSlide) =>
-            setSlideFollow((previous) => selectViewingSlide(previous, nextSlide, totalSlides))
+            setSlideFollow((previous) => selectViewingSlide(previous, nextSlide))
           }
-          onReturnToLatest={() => setSlideFollow((previous) => returnToLatest(previous))}
+          onReturnToLatest={() => setSlideFollow(returnToLatest)}
         />
       )}
       <ConnectionLostNotice status={status} />

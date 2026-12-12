@@ -1,20 +1,14 @@
+import type { ExclamationKindId } from "@shared/exclamation-kinds";
+import { SAMPLE_SLIDES } from "./story-slides";
+import { selectViewingSlide, returnToLatest, type SlideFollowState } from "./slide-follow";
 import type { Exclamation } from "@shared/exclamation";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { fn } from "storybook/test";
-import currentSlideImageUrl from "../presenter-tool/stories/current-slide.webp";
-import nextSlideImageUrl from "../presenter-tool/stories/next-slide.webp";
 import { CommentSlideReel, type CommentSlideReelProps } from "./CommentSlideReel";
 import { KindBar } from "./KindBar";
 import { ReturnToLatestButton } from "./ReturnToLatestButton";
-import slideImageUrl from "./slide-sample.svg";
 import { useExclamationBubbles } from "./useExclamationBubbles";
-
-const SAMPLE_SLIDES = [
-  { slideNumber: 1, imageUrl: nextSlideImageUrl },
-  { slideNumber: 2, imageUrl: slideImageUrl },
-  { slideNumber: 3, imageUrl: currentSlideImageUrl },
-];
 
 const SAMPLE_EXCLAMATIONS: Exclamation[] = [
   {
@@ -61,11 +55,13 @@ function InteractiveReel({
   onBackgroundPress,
   onExclamationPress,
 }: ReelStoryProps) {
-  const [viewingSlide, setViewingSlide] = useState(initialViewingSlide);
-  const [hasUpdate, setHasUpdate] = useState(initialHasUpdate);
-  const [selectedKindId, setSelectedKindId] = useState<
-    "wa" | "atsui" | "omoshiroi" | "naruhodo" | "naichau" | "kininaru"
-  >("wa");
+  const [follow, setFollow] = useState<SlideFollowState>({
+    viewingSlide: initialViewingSlide,
+    presenterSlide,
+    hasUpdate: initialHasUpdate,
+  });
+  const viewingSlide = follow.viewingSlide ?? initialViewingSlide;
+  const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>("wa");
   const bubbles = useExclamationBubbles(viewingSlide);
   const showReturn = viewingSlide !== presenterSlide;
 
@@ -77,23 +73,17 @@ function InteractiveReel({
         presenterSlide={presenterSlide}
         exclamations={SAMPLE_EXCLAMATIONS}
         bubbles={bubbles}
-        onViewingSlideChange={(next) => {
-          setViewingSlide(next);
-          if (next === presenterSlide) setHasUpdate(false);
-        }}
+        onViewingSlideChange={(next) => setFollow((prev) => selectViewingSlide(prev, next))}
         onBackgroundPress={onBackgroundPress}
         onExclamationPress={onExclamationPress}
-        footer={
-          <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={false} />
-        }
+        footerGap={12}
+        footerHeight={82}
+        footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
         footerAction={
           showReturn ? (
             <ReturnToLatestButton
-              hasUpdate={hasUpdate}
-              onClick={() => {
-                setViewingSlide(presenterSlide);
-                setHasUpdate(false);
-              }}
+              hasUpdate={follow.hasUpdate}
+              onClick={() => setFollow(returnToLatest)}
             />
           ) : undefined
         }

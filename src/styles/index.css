@@ -32,8 +32,6 @@
   --color-dark-text-muted: #7f7f7f;
   /* Figma での名前は「text/error」 */
   --color-error: #f4222d;
-  /* コメント画面で、スライドの上に覗く前のスライドの色 */
-  --color-dark-peek: #626269;
   /* Figma の変数にない。振り返り画面のスライドの画像の枠に使う */
   --color-dark-slide-border: #777777;
   /* Figma の変数にない。発表者ツール画面のメニューと、開いているときのメニューボタンに使う */
