@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[128-use-noto-sans-jp-in-presenter-tool-word-clouds-html-export-and-slide-switcher.md](128-use-noto-sans-jp-in-presenter-tool-word-clouds-html-export-and-slide-switcher.md) を参照）
+置き換え済み（[131-use-noto-sans-jp-in-presenter-tool-word-clouds-html-export-and-slide-switcher.md](131-use-noto-sans-jp-in-presenter-tool-word-clouds-html-export-and-slide-switcher.md) を参照）
 
 ## 背景
 
