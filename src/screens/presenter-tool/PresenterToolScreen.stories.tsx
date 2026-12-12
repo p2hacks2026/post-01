@@ -255,34 +255,40 @@ export const LongScript: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const scriptSection = within(canvas.getByRole("region", { name: "現在のスライドの台本" }));
-    const small = scriptSection.getByRole("button", { name: "小" });
-    const medium = scriptSection.getByRole("button", { name: "標準" });
-    const large = scriptSection.getByRole("button", { name: "大" });
+    const decrease = scriptSection.getByRole("button", { name: "文字を小さくする" });
+    const increase = scriptSection.getByRole("button", { name: "文字を大きくする" });
     const textElement = scriptSection.getByText(/まず最初に/);
 
-    await expect(medium).toHaveAttribute("aria-pressed", "true");
+    await expect(decrease).toBeEnabled();
+    await expect(increase).toBeEnabled();
+    await expect(scriptSection.getByText("22")).toBeVisible();
     await expect(getComputedStyle(textElement).fontWeight).toBe("700");
     await expect(getComputedStyle(textElement).fontSize).toBe("22px");
     await expect(textElement.scrollHeight).toBeGreaterThan(textElement.clientHeight);
 
-    await userEvent.click(large);
-    await expect(large).toHaveAttribute("aria-pressed", "true");
-    await expect(getComputedStyle(textElement).fontSize).toBe("26px");
+    for (let i = 0; i < 5; i++) await userEvent.click(increase);
+    await expect(scriptSection.getByText("32")).toBeVisible();
+    await expect(getComputedStyle(textElement).fontSize).toBe("32px");
+    await expect(increase).toBeDisabled();
+    await expect(decrease).toBeEnabled();
 
-    await userEvent.click(small);
-    await expect(small).toHaveAttribute("aria-pressed", "true");
-    await expect(getComputedStyle(textElement).fontSize).toBe("18px");
+    for (let i = 0; i < 8; i++) await userEvent.click(decrease);
+    await expect(scriptSection.getByText("16")).toBeVisible();
+    await expect(getComputedStyle(textElement).fontSize).toBe("16px");
+    await expect(decrease).toBeDisabled();
+    await expect(increase).toBeEnabled();
 
     await userEvent.click(canvas.getByRole("button", { name: "次のスライド" }));
-    await expect(small).toHaveAttribute("aria-pressed", "true");
+    await expect(scriptSection.getByText("16")).toBeVisible();
+    await expect(decrease).toBeDisabled();
     await expect(
       getComputedStyle(scriptSection.getByText("次のスライドの台本です。")).fontSize,
-    ).toBe("18px");
+    ).toBe("16px");
 
     await userEvent.click(canvas.getByRole("button", { name: "前のスライド" }));
-    await userEvent.click(medium);
-    medium.blur();
-    await expect(medium).toHaveAttribute("aria-pressed", "true");
+    for (let i = 0; i < 3; i++) await userEvent.click(increase);
+    increase.blur();
+    await expect(scriptSection.getByText("22")).toBeVisible();
   },
 };
 
