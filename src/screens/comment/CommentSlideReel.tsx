@@ -10,10 +10,8 @@ import {
 import {
   SLIDE_GAP,
   closestSlideForScrollTop,
-  directionalSnapSlide,
   scrollTopForSlide,
   slideScrollKeyDelta,
-  type ScrollDirection,
 } from "./slide-reel-scroll";
 import { SlideExclamation } from "./SlideExclamation";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
@@ -23,8 +21,9 @@ const DEFAULT_FOOTER_GAP = 12;
 const DEFAULT_FOOTER_HEIGHT = 78;
 // 画面下端に最低限残す余白
 const BOTTOM_BREATHING_SPACE = 20;
-// スクロールが止まったと判断するまでの待ち時間
-const SCROLL_SETTLE_MS = 95;
+// プログラムによるスムーズスクロール完了を待つフォールバック時間（scrollend 非対応環境向け）
+const PROGRAMMATIC_SCROLL_IDLE_MS = 160;
+const PROGRAMMATIC_SCROLL_TOLERANCE_PX = 2;
 
 // Figma 1366:6731 / 1366:7219 の前後スライドの暗グラデーション（実スライド画像上で上下対称に溶かす）
 const ABOVE_SLIDE_FADE =
@@ -64,11 +63,8 @@ export type CommentSlideReelProps = {
   children?: ReactNode;
 };
 
-function easeOutCubic(t: number): number {
-  return 1 - (1 - t) ** 3;
-}
-
-// 発表者が出した分のスライドを縦に並べ、前後のスライドをのぞかせながらスクロールと ↑ ↓ で行き来できるリール
+// 発表者が出した分のスライドを縦に並べ、ネイティブ慣性スクロール（scroll-snap-type: y proximity）と
+// ↑ ↓ キーで任意のスライドへ行けるリール
 export function CommentSlideReel({
   slides,
   viewingSlide,
@@ -88,19 +84,12 @@ export function CommentSlideReel({
 }: CommentSlideReelProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const animationFrameRef = useRef<number | null>(null);
-  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isProgrammaticScrollRef = useRef(false);
-  const isUserScrollingRef = useRef(false);
-  const lastScrollTopRef = useRef(0);
-  const lastDirectionRef = useRef<ScrollDirection>(0);
-  const scrollStartSlideRef = useRef(viewingSlide);
-  const hasMountedRef = useRef(false);
-  const latestRef = useRef({ slideCount: slides.length, viewingSlide, onViewingSlideChange });
-
-  useLayoutEffect(() => {
-    latestRef.current = { slideCount: slides.length, viewingSlide, onViewingSlideChange };
-  });
+  const programmaticTargetTopRef = useRef<number | null>(null);
+  const programmaticIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // ユーザー自身のスクロールで通知したスライド番号（親からの反映で再スクロールしないために保持）
+  const lastUserReportedSlideRef = useRef<number | null>(null);
+  const previousViewingSlideRef = useRef<number | null>(null);
+  const hasInitialAlignedRef = useRef(false);
 
   const reservedVertical = 2 * (footerGap + footerHeight + BOTTOM_BREATHING_SPACE);
 
@@ -112,86 +101,66 @@ export function CommentSlideReel({
     return element.offsetHeight + SLIDE_GAP;
   };
 
-  const cancelSnapAnimation = () => {
-    if (animationFrameRef.current !== null) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-    isProgrammaticScrollRef.current = false;
-  };
-
-  const clearSettleTimer = () => {
-    if (settleTimerRef.current !== null) {
-      clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = null;
+  const clearProgrammaticScroll = () => {
+    programmaticTargetTopRef.current = null;
+    if (programmaticIdleTimerRef.current !== null) {
+      clearTimeout(programmaticIdleTimerRef.current);
+      programmaticIdleTimerRef.current = null;
     }
   };
 
-  const jumpScrollTop = (targetTop: number) => {
-    const container = scrollContainerRef.current;
-    if (container === null) return;
-    cancelSnapAnimation();
-    isProgrammaticScrollRef.current = true;
-    container.scrollTop = targetTop;
-    lastScrollTopRef.current = targetTop;
-    isProgrammaticScrollRef.current = false;
+  const scheduleProgrammaticIdleClear = () => {
+    if (programmaticIdleTimerRef.current !== null) {
+      clearTimeout(programmaticIdleTimerRef.current);
+    }
+    programmaticIdleTimerRef.current = setTimeout(() => {
+      programmaticTargetTopRef.current = null;
+      programmaticIdleTimerRef.current = null;
+    }, PROGRAMMATIC_SCROLL_IDLE_MS);
   };
 
-  const animateScrollTo = (targetTop: number) => {
+  const scrollToSlide = useEffectEvent((targetSlide: number, smooth: boolean) => {
     const container = scrollContainerRef.current;
     if (container === null) return;
-    cancelSnapAnimation();
-    clearSettleTimer();
+    const step = measureStep();
+    if (step <= 0) return;
+    const targetTop = scrollTopForSlide(targetSlide, step);
 
-    const startTop = container.scrollTop;
-    const distance = targetTop - startTop;
-    if (Math.abs(distance) < 1) {
-      jumpScrollTop(targetTop);
+    if (!smooth || Math.abs(container.scrollTop - targetTop) < 1) {
+      clearProgrammaticScroll();
+      container.scrollTop = targetTop;
       return;
     }
 
-    const duration = Math.min(280, Math.max(140, Math.abs(distance) * 0.25));
-    const startTime = performance.now();
-    isProgrammaticScrollRef.current = true;
-
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - startTime) / duration);
-      const nextTop = startTop + distance * easeOutCubic(progress);
-      container.scrollTop = nextTop;
-      lastScrollTopRef.current = nextTop;
-      if (progress < 1) {
-        animationFrameRef.current = requestAnimationFrame(tick);
-      } else {
-        animationFrameRef.current = null;
-        container.scrollTop = targetTop;
-        lastScrollTopRef.current = targetTop;
-        isProgrammaticScrollRef.current = false;
-      }
-    };
-
-    animationFrameRef.current = requestAnimationFrame(tick);
-  };
-
-  const syncScrollToViewingSlide = useEffectEvent((animate: boolean) => {
-    const step = measureStep();
-    if (step <= 0) return;
-    const targetTop = scrollTopForSlide(viewingSlide, step);
-    if (animate) {
-      animateScrollTo(targetTop);
+    programmaticTargetTopRef.current = targetTop;
+    scheduleProgrammaticIdleClear();
+    if (typeof container.scrollTo === "function") {
+      container.scrollTo({ top: targetTop, behavior: "smooth" });
     } else {
-      jumpScrollTop(targetTop);
+      container.scrollTop = targetTop;
+      clearProgrammaticScroll();
     }
   });
 
-  // 初期描画時は即座に合わせ、外部からのスライド変更（自動追従・戻るボタン・↑ ↓）はなめらかに移動する
+  // 初期描画時は即座に合わせ、外部からのスライド変更（自動追従・戻るボタン・↑ ↓）はスムーズスクロールで動かす
   useLayoutEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      syncScrollToViewingSlide(false);
+    if (!hasInitialAlignedRef.current) {
+      if (slides.length === 0) return;
+      hasInitialAlignedRef.current = true;
+      previousViewingSlideRef.current = viewingSlide;
+      scrollToSlide(viewingSlide, false);
       return;
     }
-    if (isUserScrollingRef.current) return;
-    syncScrollToViewingSlide(true);
+
+    if (previousViewingSlideRef.current === viewingSlide) return;
+    previousViewingSlideRef.current = viewingSlide;
+
+    if (lastUserReportedSlideRef.current === viewingSlide) {
+      lastUserReportedSlideRef.current = null;
+      return;
+    }
+    lastUserReportedSlideRef.current = null;
+    scrollToSlide(viewingSlide, true);
   }, [viewingSlide, slides.length]);
 
   // 画面リサイズ時に見ているスライドが中央からずれないよう即座に追従させる
@@ -199,23 +168,30 @@ export function CommentSlideReel({
     const container = scrollContainerRef.current;
     if (container === null || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
-      if (isUserScrollingRef.current) return;
-      syncScrollToViewingSlide(false);
+      if (programmaticTargetTopRef.current !== null) return;
+      scrollToSlide(viewingSlide, false);
     });
     observer.observe(container);
     return () => observer.disconnect();
+  }, [viewingSlide]);
+
+  // scrollend 対応環境ではプログラムによるスムーズスクロール終了を即座に検知する
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (container === null) return;
+    const handleScrollEnd = () => {
+      if (programmaticTargetTopRef.current !== null) {
+        clearProgrammaticScroll();
+      }
+    };
+    container.addEventListener("scrollend", handleScrollEnd);
+    return () => container.removeEventListener("scrollend", handleScrollEnd);
   }, []);
 
-  // アンマウント時のタイマーとアニメーションの後片付け
-  useEffect(
-    () => () => {
-      cancelSnapAnimation();
-      clearSettleTimer();
-    },
-    [],
-  );
+  // アンマウント時のタイマー後片付け
+  useEffect(() => clearProgrammaticScroll, []);
 
-  // ↑ ↓ キーで前後のスライドへ移動する
+  // ↑ ↓ キーで前後のスライドへスムーズに移動する
   const handleWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (keyboardNavigationDisabled || slides.length <= 1) return;
     const delta = slideScrollKeyDelta(event);
@@ -223,7 +199,7 @@ export function CommentSlideReel({
     event.preventDefault();
     const nextSlide = Math.min(slides.length, Math.max(1, viewingSlide + delta));
     if (nextSlide === viewingSlide) return;
-    isUserScrollingRef.current = false;
+    lastUserReportedSlideRef.current = null;
     onViewingSlideChange(nextSlide);
   });
 
@@ -232,66 +208,35 @@ export function CommentSlideReel({
     return () => window.removeEventListener("keydown", handleWindowKeyDown);
   }, []);
 
-  function settleUserScroll() {
+  // スクロール中は画面中央にいちばん近いスライドを現在閲覧スライドとして追跡する
+  function handleScroll() {
     const container = scrollContainerRef.current;
     if (container === null) return;
-    const {
-      slideCount,
-      viewingSlide: currentViewing,
-      onViewingSlideChange: notifyChange,
-    } = latestRef.current;
-    const step = measureStep();
-    if (step <= 0 || slideCount <= 1) {
-      isUserScrollingRef.current = false;
+
+    const programmaticTarget = programmaticTargetTopRef.current;
+    if (programmaticTarget !== null) {
+      if (Math.abs(container.scrollTop - programmaticTarget) <= PROGRAMMATIC_SCROLL_TOLERANCE_PX) {
+        clearProgrammaticScroll();
+      } else {
+        scheduleProgrammaticIdleClear();
+      }
       return;
     }
-    const targetSlide = directionalSnapSlide({
-      scrollTop: container.scrollTop,
-      step,
-      slideCount,
-      direction: lastDirectionRef.current,
-      startSlide: scrollStartSlideRef.current,
-    });
-    isUserScrollingRef.current = false;
-    lastDirectionRef.current = 0;
-    if (targetSlide !== currentViewing) {
-      notifyChange(targetSlide);
-    }
-    animateScrollTo(scrollTopForSlide(targetSlide, step));
-  }
 
-  function handleScroll() {
-    if (isProgrammaticScrollRef.current) return;
-    const container = scrollContainerRef.current;
-    if (container === null) return;
     const step = measureStep();
     if (step <= 0 || slides.length <= 1) return;
 
-    const currentTop = container.scrollTop;
-    if (!isUserScrollingRef.current) {
-      isUserScrollingRef.current = true;
-      scrollStartSlideRef.current = viewingSlide;
-      lastDirectionRef.current = 0;
-    }
-
-    const delta = currentTop - lastScrollTopRef.current;
-    if (Math.abs(delta) >= 1) {
-      lastDirectionRef.current = delta > 0 ? 1 : -1;
-    }
-    lastScrollTopRef.current = currentTop;
-
-    const closest = closestSlideForScrollTop(currentTop, step, slides.length);
+    const closest = closestSlideForScrollTop(container.scrollTop, step, slides.length);
     if (closest !== viewingSlide) {
+      lastUserReportedSlideRef.current = closest;
       onViewingSlideChange(closest);
     }
-
-    clearSettleTimer();
-    settleTimerRef.current = setTimeout(settleUserScroll, SCROLL_SETTLE_MS);
   }
 
-  function handleUserScrollInterrupt() {
-    if (isProgrammaticScrollRef.current) {
-      cancelSnapAnimation();
+  // ユーザーがホイールやタッチで操作を始めたら、進行中のプログラムスクロール監視を即解除してネイティブ慣性に任せる
+  function handleUserScrollStart() {
+    if (programmaticTargetTopRef.current !== null) {
+      clearProgrammaticScroll();
     }
   }
 
@@ -318,13 +263,13 @@ export function CommentSlideReel({
       data-viewing-slide={viewingSlide}
       data-presenter-slide={presenterSlide ?? undefined}
     >
-      {/* スクロール可能なスライドの縦列（スクロールバーは隠し、見ているスライドを上下中央に合わせる） */}
+      {/* ネイティブ慣性スクロール＋停止時に中央付近で自然に整列する縦並びスライド列 */}
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        onWheel={handleUserScrollInterrupt}
-        onTouchStart={handleUserScrollInterrupt}
-        className="relative h-full w-full [scrollbar-width:none] overflow-y-auto overscroll-y-contain [&::-webkit-scrollbar]:hidden"
+        onWheel={handleUserScrollStart}
+        onTouchStart={handleUserScrollStart}
+        className="relative h-full w-full snap-y snap-proximity [scrollbar-width:none] overflow-y-auto overscroll-y-contain [&::-webkit-scrollbar]:hidden"
       >
         <div
           className="relative flex min-h-full flex-col items-center gap-12 px-6"
@@ -365,7 +310,7 @@ export function CommentSlideReel({
                 }}
                 data-slide-number={slide.slideNumber}
                 data-current-slide={isPresenterCurrent ? "true" : undefined}
-                className="pointer-events-none relative aspect-video shrink-0"
+                className="pointer-events-none relative aspect-video shrink-0 snap-center"
                 style={{ width: "var(--comment-slide-width)" }}
               >
                 {/* 発表者がいま出しているスライドの赤枠と左上ラベル */}

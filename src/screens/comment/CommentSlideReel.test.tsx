@@ -97,3 +97,22 @@ test("前のスライドに戻っているとき、下の現在スライドに�
   expect(html).toContain("最新のスライドに戻る");
   expect(html).toContain("更新があります");
 });
+
+test("縦スクロール領域に snap-y snap-proximity、各スライドに snap-center が付く", () => {
+  const html = renderToStaticMarkup(
+    <CommentSlideReel
+      slides={slides}
+      viewingSlide={2}
+      presenterSlide={3}
+      exclamations={exclamations}
+      bubbles={dummyBubbles}
+      onViewingSlideChange={() => {}}
+      onBackgroundPress={() => {}}
+      onExclamationPress={() => {}}
+      footer={<div>種類のバー</div>}
+    />,
+  );
+
+  expect(html).toContain("snap-y snap-proximity");
+  expect(html).toContain("snap-center");
+});
