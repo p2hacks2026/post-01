@@ -1,6 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import { expect, test } from "vitest";
-import { addExclamations, slideToShow } from "./comment-state";
+import { addExclamations, cursorDraftPosition, slideToShow } from "./comment-state";
 
 function exclamation(id: string, slideNumber = 1): Exclamation {
   return {
@@ -55,4 +55,17 @@ test("入力の枠が出ていないときは、現在のスライドを出す",
 test("入力の枠が出ている間は、現在のスライドが変わっても枠を出したスライドを出す", () => {
   expect(slideToShow(4, 3)).toBe(3);
   expect(slideToShow(null, 3)).toBe(3);
+});
+
+test("スライド上にカーソルがあり既存の「！」にホバーしていないときはプレビュー位置を返す", () => {
+  expect(cursorDraftPosition({ x: 0.4, y: 0.6 }, null)).toEqual({ x: 0.4, y: 0.6 });
+});
+
+test("既存の「！」にホバーしている間はカーソル位置があってもプレビュー位置を null にする", () => {
+  expect(cursorDraftPosition({ x: 0.4, y: 0.6 }, "e1")).toBeNull();
+});
+
+test("スライド外にカーソルがあるときはホバーしていなくてもプレビュー位置を null にする", () => {
+  expect(cursorDraftPosition(null, null)).toBeNull();
+  expect(cursorDraftPosition(null, "e1")).toBeNull();
 });

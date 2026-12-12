@@ -27,20 +27,21 @@ function animationStyle(kind: ExclamationKindId) {
 type KindBarProps = {
   selectedId: ExclamationKindId;
   onSelect: (id: ExclamationKindId) => void;
-  disabled: boolean;
+  disabled?: boolean;
 };
 
-export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
+export function KindBar({ selectedId, onSelect, disabled = false }: KindBarProps) {
   // 最後にアニメーションを始めた種類と、始めた回数。回数が 0 の間は、どの種類も再生していない
   const [played, setPlayed] = useState({ id: selectedId, count: 0 });
   // キー操作などで選んでいる種類が替わったときも、選んだ種類で再生する
   if (played.id !== selectedId) setPlayed({ id: selectedId, count: played.count + 1 });
 
   return (
-    <div className="flex w-85 items-center justify-center gap-1.5 rounded-3xl bg-dark-surface p-2">
+    <div className="flex w-max items-center justify-center gap-1 rounded-3xl bg-dark-surface px-2 pt-2 pb-1 drop-shadow-[0_8px_8px_rgb(0_0_0/0.36)]">
       {EXCLAMATION_KINDS.map((kind, index) => {
         const selected = kind.id === selectedId;
         const playing = selected && played.count > 0;
+        const shortcut = String(index + 1);
         // 選択中の板は、両端ではバーの角の丸みに合わせる
         const corners =
           index === 0
@@ -54,6 +55,7 @@ export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
             type="button"
             aria-label={kind.name}
             aria-pressed={selected}
+            aria-keyshortcuts={shortcut}
             disabled={disabled}
             onClick={() => {
               // 選んでいる種類を押したときは selectedId が替わらないので、ここで始め直す
@@ -61,14 +63,15 @@ export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
               onSelect(kind.id);
             }}
             // 選択が変わってもアイコンが動かないよう、どのボタンも同じ大きさにし、点の場所も取っておく
-            className={`flex min-w-px flex-1 flex-col items-center gap-[7px] px-1 pt-[7px] pb-0.5 ${corners} ${selected ? "bg-base-bg" : ""}`}
+            className={`flex w-14 shrink-0 flex-col items-center gap-[7px] px-2 pt-2 pb-1 ${corners} ${selected ? "bg-base-bg" : ""}`}
           >
-            <span className="relative size-10">
+            <span className="relative block size-10">
               {/* JSON の最初と最後のコマはアイコンと同じ絵なので、Lottie を出している間はアイコンを描かない */}
               <img
                 src={EXCLAMATION_KIND_ICONS[kind.id]}
                 alt=""
-                className={`size-10 ${playing ? "invisible" : ""}`}
+                draggable={false}
+                className={`size-10 select-none ${playing ? "invisible" : ""}`}
               />
               {playing && (
                 <KindAnimation
@@ -78,10 +81,16 @@ export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
                   style={animationStyle(kind.id)}
                 />
               )}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-[5px] -left-[5px] flex size-[14px] items-center justify-center rounded-[4px] bg-dark-bg text-[9px] leading-none font-bold text-dark-text"
+              >
+                {shortcut}
+              </span>
             </span>
             <span
               aria-hidden="true"
-              className="size-1.5 rounded-full"
+              className="size-2.5 rounded-full"
               style={selected ? { backgroundColor: kind.color } : undefined}
             />
           </button>

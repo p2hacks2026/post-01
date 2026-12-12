@@ -6,19 +6,19 @@ import {
   EXCLAMATION_KIND_ANIMATIONS,
 } from "../../features/exclamation/kind-animations";
 import { KindAnimation } from "../../features/exclamation/KindAnimation";
+import { CHARACTER_SIZE } from "./AnchoredBubble";
+import { isInSlide, toSlideRatio } from "./position";
 import { isPositionedComment } from "./positioned-bubble-state";
 import type { SlideAnimation } from "./slide-animation-state";
-import type { ExclamationBubbles } from "./useExclamationBubbles";
 import { SlideExclamation } from "./SlideExclamation";
+import type { ExclamationBubbles } from "./useExclamationBubbles";
 
 // 種類のバーの下に、画面の端まで最低限あける高さ
 const BOTTOM_MARGIN = 24;
-// 置かれた直後に出すキャラクターの、四角の幅（px）
-const CHARACTER_WIDTH = 36;
 
-// JSON に描かれた点の中心を、置かれた位置に合わせる
+// JSON に描かれた点の中心を、置かれた位置に合わせる。四角の幅は、吹き出しが指すキャラクターの幅と同じにする
 function characterStyle({ kind, position }: SlideAnimation) {
-  const scale = CHARACTER_WIDTH / ANIMATION_SQUARE_WIDTH;
+  const scale = CHARACTER_SIZE / ANIMATION_SQUARE_WIDTH;
   const { w, h } = EXCLAMATION_KIND_ANIMATIONS[kind];
   return {
     position: "absolute",
@@ -39,13 +39,17 @@ type CommentSlideStageProps = {
   bubbles: ExclamationBubbles;
   // 置かれた直後のアニメーション。slideNumber のものだけを渡す
   animations: readonly SlideAnimation[];
+  // 置いた直後の文章を出している位置。同じ文章が2つ並ばないよう、この位置の点には文章を出さない
+  bubbleHiddenAt?: { x: number; y: number } | null;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
+  // スライド上のカーソル位置（割合）。スライド外に出たときは null
+  onCursorPositionChange?: (position: { x: number; y: number } | null) => void;
   // スライドの下に置く部品と、スライドとの間の高さ
   footer: ReactNode;
   footerGap: number;
   footerHeight: number;
-  // スライドの上に重ねる、自分が送った「！」の吹き出しや入力の枠
+  // スライドの上に重ねるカーソル追従プレビューなど
   children?: ReactNode;
 };
 
@@ -56,7 +60,9 @@ export function CommentSlideStage({
   exclamations,
   bubbles,
   animations,
+  bubbleHiddenAt = null,
   onBackgroundPress,
+  onCursorPositionChange,
   footer,
   footerGap,
   footerHeight,
@@ -69,10 +75,21 @@ export function CommentSlideStage({
 
   return (
     <main
+      onPointerMove={
+        onCursorPositionChange
+          ? (event) => {
+              const slide = slideRef.current?.getBoundingClientRect();
+              if (!slide || slide.width === 0 || slide.height === 0) return;
+              const point = { x: event.clientX, y: event.clientY };
+              onCursorPositionChange(isInSlide(point, slide) ? toSlideRatio(point, slide) : null);
+            }
+          : undefined
+      }
+      onPointerLeave={onCursorPositionChange ? () => onCursorPositionChange(null) : undefined}
       className="relative flex min-w-0 flex-1 flex-col items-center justify-center overflow-hidden px-6"
       style={{ paddingTop: footerSpace }}
     >
-      {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」と入力の枠は、この上に重ねる */}
+      {/* 画面の背景とスライドの押した位置を受ける。スライドの中の「！」とプレビューは、この上に重ねる */}
       <button
         type="button"
         tabIndex={-1}
@@ -121,20 +138,21 @@ export function CommentSlideStage({
           .filter(hasPosition)
           .map((exclamation) => {
             const hasComment = isPositionedComment(exclamation);
+            const hidden =
+              bubbleHiddenAt !== null &&
+              bubbleHiddenAt.x === exclamation.position.x &&
+              bubbleHiddenAt.y === exclamation.position.y;
             return (
               <SlideExclamation
                 key={exclamation.id}
                 exclamation={exclamation}
-                bubbleVisible={bubbles.isBubbleVisible(exclamation.id)}
+                bubbleVisible={bubbles.isBubbleVisible(exclamation.id) && !hidden}
+                showCharacter={bubbles.isAutoShown(exclamation.id)}
                 animating={animatingIds.has(exclamation.id)}
-                // 文章が消えたあとの残りの再生では、キャラクターは縮んで消えるので、吹き出しにアイコンを出す
-                characterShown={
-                  animatingIds.has(exclamation.id) && bubbles.isAutoShown(exclamation.id)
-                }
                 highlighted={bubbles.isDotHighlighted(exclamation.id)}
-                onHoverChange={(hovered) => {
-                  if (hasComment) bubbles.setDotHovered(exclamation.id, hovered);
-                }}
+                onHoverChange={(hovered) =>
+                  bubbles.setDotHovered(exclamation.id, hovered, hasComment)
+                }
                 onPress={(point) =>
                   onBackgroundPress(point, slideRef.current!.getBoundingClientRect())
                 }
