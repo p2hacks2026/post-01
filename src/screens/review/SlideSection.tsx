@@ -231,7 +231,8 @@ function ExclamationList({
     return <div className="w-89 shrink-0" />;
   }
   return (
-    <ol className="flex w-89 shrink-0 flex-col gap-4 rounded-xl border border-base-bg bg-dark-surface px-6 py-4">
+    // 上の余白は見出しの行（min-h-8）と画像との間（gap-3）の分で、一覧の上端を画像の上端にそろえる
+    <ol className="mt-11 flex w-89 shrink-0 flex-col gap-3 rounded-xl border border-base-bg bg-dark-surface p-4">
       {exclamations.map((exclamation) => (
         <li key={exclamation.id}>
           {hasPosition(exclamation) ? (
