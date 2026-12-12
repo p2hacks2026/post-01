@@ -1,4 +1,5 @@
 import type { SlidePage, SlideUpload } from "./import-pdf";
+import type { ImportProgress } from "./import-progress";
 import type { ImportError } from "./PdfDropZone";
 
 type OpenError = "names-save-failed" | "open-failed";
@@ -7,6 +8,7 @@ type ImportingScreen = {
   addPage: (page: SlidePage) => void;
   discardPages: () => void;
   showImporting: () => void;
+  showProgress: (progress: ImportProgress) => void;
   showError: (error: ImportError) => void;
   open: (upload: SlideUpload, signal: AbortSignal) => Promise<OpenError | undefined>;
 };
@@ -32,16 +34,19 @@ export class SlideImport {
     let upload = this.retry?.upload;
     let completed = this.retry?.completed ?? false;
     let error: ImportError | undefined;
+    const notifyProgress = (progress: ImportProgress) => {
+      if (!signal.aborted) screen.showProgress(progress);
+    };
     try {
       if (!completed) {
         const { preparePresentation, prepareRetry, uploadSlides } = await import("./import-pdf");
         signal.throwIfAborted();
         const prepared = upload
-          ? await prepareRetry(upload, source, signal, screen.addPage)
-          : await preparePresentation(source, signal, screen.addPage);
+          ? await prepareRetry(upload, source, signal, screen.addPage, notifyProgress)
+          : await preparePresentation(source, signal, screen.addPage, notifyProgress);
         if (prepared.ok) {
           upload = prepared.upload;
-          const result = await uploadSlides(upload, signal);
+          const result = await uploadSlides(upload, signal, notifyProgress);
           completed = result.ok;
           if (!result.ok) error = result.reason;
         } else {
