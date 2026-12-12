@@ -6,7 +6,7 @@ const meta = {
   component: CursorDraftPreview,
   decorators: [
     (Story) => (
-      <div className="flex min-h-[640px] items-center justify-center bg-dark-bg p-8">
+      <div className="flex min-h-[640px] items-center justify-center overflow-hidden bg-dark-bg p-8">
         <div className="relative aspect-video w-[1000px]">
           <img src={slideImageUrl} alt="" className="size-full object-cover" />
           <Story />
@@ -26,6 +26,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const EmptyDraftGhost: Story = {
+  args: {
+    position: { x: 0.5, y: 0.5 },
+    kindId: "naruhodo",
+    text: "",
+  },
+};
 
 export const NearRightEdge: Story = {
   args: {

@@ -58,6 +58,19 @@ export const Basic: Story = {
   },
 };
 
+export const GhostOnSlide: Story = {
+  args: {
+    exclamations: SAMPLE_DOTS,
+  },
+  play: async ({ canvasElement }) => {
+    const point = slidePoint(canvasElement, 0.5, 0.5);
+    await fireEvent.pointerMove(point.button, {
+      clientX: point.clientX,
+      clientY: point.clientY,
+    });
+  },
+};
+
 export const ComposingWithCursorPreview: Story = {
   args: {
     exclamations: SAMPLE_DOTS,
@@ -176,11 +189,13 @@ export const KeyboardAndSlideActions: Story = {
       "true",
     );
 
-    // 入力欄外で文字キーを押すと入力欄へフォーカスが移る
+    // 入力欄外で文字キーを押しても自動フォーカスしない
     await fireEvent.keyDown(window, { key: "a" });
-    await expect(input).toHaveFocus();
+    await expect(input).not.toHaveFocus();
 
-    // 入力欄に文字がある状態で Enter を押すと、slideNumber なしの位置なしコメントを送り、フォーカスが残る
+    // 入力欄をクリックして文字を入れ、Enter で slideNumber なしの位置なしコメントを送り、フォーカスが残る
+    await userEvent.click(input);
+    await expect(input).toHaveFocus();
     await fireEvent.change(input, { target: { value: "位置なしコメント" } });
     await fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() =>
@@ -192,7 +207,7 @@ export const KeyboardAndSlideActions: Story = {
     await waitFor(() => expect(args.onOwnCommentSent).toHaveBeenCalledTimes(1));
     await expect(input).toHaveFocus();
 
-    // 入力欄に文字がある状態でスライドを押すと位置つきコメントを置く
+    // 入力欄に文字がある状態でスライドを押すと位置つきコメントを置き、入力が空になってもカーソル上のゴーストは残る
     await fireEvent.change(input, { target: { value: "位置つきコメント" } });
     await fireEvent.click(secondPoint.button, {
       clientX: secondPoint.clientX,
@@ -208,5 +223,6 @@ export const KeyboardAndSlideActions: Story = {
     );
     await waitFor(() => expect(args.onOwnCommentSent).toHaveBeenCalledTimes(2));
     await expect(input).not.toHaveFocus();
+    await expect(canvasElement.querySelector('[style*="translate3d"]')).not.toBeNull();
   },
 };

@@ -203,11 +203,6 @@ export function CommentScreen({
         input?.blur();
         return;
       }
-      case "focusInputAndType": {
-        // preventDefault せずにフォーカスを移し、押した文字キーをそのまま入力欄へ通す
-        input?.focus();
-        return;
-      }
     }
   });
 
@@ -232,7 +227,7 @@ export function CommentScreen({
         footerHeight={KIND_BAR_HEIGHT}
       >
         {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
-        {hasDraft && cursorPosition !== null && (
+        {cursorPosition !== null && (
           <CursorDraftPreview position={cursorPosition} kindId={selectedKindId} text={draftText} />
         )}
       </CommentSlideStage>

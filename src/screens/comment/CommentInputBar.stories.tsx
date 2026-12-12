@@ -28,22 +28,30 @@ type Story = StoryObj<typeof meta>;
 
 export const Empty: Story = {};
 
-export const Composing: Story = {
+export const ComposingWa: Story = {
   args: {
+    kindId: "wa",
     value: "コメントコメント",
   },
 };
 
-export const DifferentKind: Story = {
+export const ComposingNaruhodo: Story = {
   args: {
-    kindId: "atsui",
-    value: "めちゃくちゃ熱い！",
+    kindId: "naruhodo",
+    value: "コメントコメント",
+  },
+};
+
+export const ComposingOmoshiroi: Story = {
+  args: {
+    kindId: "omoshiroi",
+    value: "めちゃくちゃ面白い！",
   },
 };
 
 export const MaxLength: Story = {
   args: {
-    kindId: "naruhodo",
+    kindId: "atsui",
     value: "あ".repeat(100),
   },
 };
