@@ -1,5 +1,5 @@
 import type { Exclamation } from "@shared/exclamation";
-import { Fragment, useMemo, useRef } from "react";
+import { Fragment, useMemo, useRef, type ReactNode } from "react";
 import { buildCommentFeed } from "./comment-feed";
 import { CommentItem } from "./CommentItem";
 import { useFollowBottom } from "./useFollowBottom";
@@ -9,10 +9,16 @@ type CommentPanelProps = {
   exclamations: readonly Exclamation[];
   // true の間は、新しいコメントが来てもいちばん下へ動かさない
   autoScrollPaused: boolean;
+  // コメントの文章の下に出す、リアクションの行
+  renderReactions: (exclamationId: string) => ReactNode;
 };
 
 // コメント画面の右のコメント欄のパネル
-export function CommentPanel({ exclamations, autoScrollPaused }: CommentPanelProps) {
+export function CommentPanel({
+  exclamations,
+  autoScrollPaused,
+  renderReactions,
+}: CommentPanelProps) {
   const feed = useMemo(() => buildCommentFeed(exclamations), [exclamations]);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const { handleScroll, hasUnseen, scrollToBottom } = useFollowBottom(
@@ -42,7 +48,10 @@ export function CommentPanel({ exclamations, autoScrollPaused }: CommentPanelPro
                   </li>
                 )}
                 <li>
-                  <CommentItem exclamation={exclamation} />
+                  <CommentItem
+                    exclamation={exclamation}
+                    reactions={renderReactions(exclamation.id)}
+                  />
                 </li>
               </Fragment>
             ))}

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import { ReactionCounts } from "./ReactionCounts";
 
 const meta = {
@@ -38,5 +38,21 @@ export const Empty: Story = {
   args: { counts: {} },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("list")).toBeNull();
+  },
+};
+
+// 押せる形では、自分が付けた種類を枠で囲み、押すとその種類を知らせる
+export const Toggleable: Story = {
+  args: {
+    counts: { omoshiroi: 4, atsui: 1 },
+    mine: new Set(["omoshiroi"]),
+    onToggle: fn(),
+  },
+  play: async ({ canvas, args }) => {
+    const [atsui, omoshiroi] = canvas.getAllByRole("button");
+    await expect(omoshiroi).toHaveAttribute("aria-pressed", "true");
+    await expect(atsui).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(atsui!);
+    await expect(args.onToggle).toHaveBeenCalledWith("atsui");
   },
 };
