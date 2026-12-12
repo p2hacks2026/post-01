@@ -43,7 +43,7 @@
 - 種類はパスで受け取り、`shared/exclamation-kinds.ts` の種類の ID で確かめる
 - 付いている種類への `PUT` と、付いていない種類への `DELETE` も204を返す
 - 受け付けるのは発表中の発表だけにする。ルートは Durable Object の `getProgress` で状態を読んでから D1 を読み書きする
-- 断るときのステータスとコードは [139](139-return-api-errors-as-status-and-error-code-including-comment-not-found.md) で決める
+- 断るときのステータスとコードは [140](140-return-api-errors-as-status-and-error-code-including-comment-not-found.md) で決める
 - 「自分が付けた種類」の枠は、本人の画面が `PUT` と `DELETE` の2xx の応答を受けて付け外しする
 
 ### 保存
@@ -58,7 +58,7 @@
 - 行が増えたか減ったときだけ、`exclamation_reactions_changed` のメッセージを配る。何も変わらなかったときは配らない
 - メッセージには、「！」の ID と、そのコメントの全種類の件数（`counts`）を入れる。0件の種類はキーを入れない。本人が付けたかどうかは入れない
 - 配る先は `presenter` と `join` の接続にする。`screen` の接続には配らない
-- 一覧の中身は [138](138-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md) で決める
+- 一覧の中身は [139](139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md) で決める
 
 ## 理由
 
