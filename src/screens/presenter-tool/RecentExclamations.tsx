@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import { usernameOrGuest, type Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
 import { useLayoutEffect, useRef } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
@@ -120,7 +120,7 @@ export function RecentExclamations({
                     className="text-[11px] tracking-[0.05em] wrap-anywhere"
                     style={{ color: kind.color }}
                   >
-                    {item.username?.trim() || "匿名"}
+                    {usernameOrGuest(item.username)}
                   </span>
                   <span
                     className="text-[8px] leading-none tracking-[0.05em] whitespace-nowrap tabular-nums"

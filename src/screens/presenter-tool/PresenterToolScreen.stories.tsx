@@ -421,7 +421,7 @@ export const RecentSlideNumbers: Story = {
         kind: "naichau",
         username: null,
         presentationTime: "0:45",
-        text: "匿名の行でも12枚目とプレゼン時間が紛れない",
+        text: "ゲストの行でも12枚目とプレゼン時間が紛れない",
       },
       {
         id: "r4",
