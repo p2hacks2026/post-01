@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[149-return-too-many-requests-when-audience-exceeds-rate-limit.md](149-return-too-many-requests-when-audience-exceeds-rate-limit.md) を参照）
 
 ## 背景
 

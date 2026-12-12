@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[147-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md](147-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md) を参照）
 
 ## 背景
 

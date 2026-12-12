@@ -38,7 +38,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 失敗の応答
 
-失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[140](adr/140-return-api-errors-as-status-and-error-code-including-comment-not-found.md)）。コードの型は `shared/api-error.ts` にある。
+失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[149](adr/149-return-too-many-requests-when-audience-exceeds-rate-limit.md)）。コードの型は `shared/api-error.ts` にある。
 
 | ステータスコード | コード | 場面 |
 | --- | --- | --- |
@@ -52,6 +52,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | 413 | `file_too_large` | ファイルが上限を超えている |
 | 415 | `unsupported_file_type` | ファイルの形式が違う |
 | 426 | `upgrade_required` | WebSocket のルートに `Upgrade` ヘッダーがない |
+| 429 | `too_many_requests` | 聴取者が、時間枠の中で送れる回数を超えた |
 | 500 | `internal_error` | 処理の途中で例外が起きた |
 
 どのルートも500と `internal_error` を返すことがある。下の一覧の「失敗」の欄には書かない。
@@ -123,14 +124,15 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 | メソッドとパス | すること | 入力 | 成功 | そのほかの失敗 |
 | --- | --- | --- | --- | --- |
-| `GET …` | 発表を引く | なし | 200、`AudiencePresentation` | |
+| `GET …` | 発表を引く | 本人の ID の cookie | 200、`AudiencePresentation` | |
 | `GET …/exclamations` | 「！」の一覧を返す | 本人の ID の cookie | 200、`AudienceExclamationList` | |
-| `POST …/exclamations` | 「！」を送る | JSON の `NewExclamation` | 201、`Exclamation` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
-| `PUT …/exclamations/:exclamationId/reactions/:kind` | コメントにリアクションを付ける | 本人の ID の cookie | 204 | 400 `invalid_input`、404 `comment_not_found`、409 `invalid_state` |
-| `DELETE …/exclamations/:exclamationId/reactions/:kind` | コメントからリアクションを外す | 本人の ID の cookie | 204 | 400 `invalid_input`、404 `comment_not_found`、409 `invalid_state` |
+| `POST …/exclamations` | 「！」を送る | JSON の `NewExclamation`、本人の ID の cookie | 201、`Exclamation` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state`、429 `too_many_requests` |
+| `PUT …/exclamations/:exclamationId/reactions/:kind` | コメントにリアクションを付ける | 本人の ID の cookie | 204 | 400 `invalid_input`、404 `comment_not_found`、409 `invalid_state`、429 `too_many_requests` |
+| `DELETE …/exclamations/:exclamationId/reactions/:kind` | コメントからリアクションを外す | 本人の ID の cookie | 204 | 400 `invalid_input`、404 `comment_not_found`、409 `invalid_state`、429 `too_many_requests` |
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
 - 「！」を受け付けるのは、発表中の発表だけである
+- 聴取者1人が送れる回数は、「！」とコメントへのリアクションの付け外しのそれぞれで、10秒に10回までである。超えた分は保存も配信もせず、429で断る。聴取者は cookie の ID で見分ける。数は発表の Durable Object のメモリーで数える（[148](adr/148-limit-audience-exclamations-and-reactions-per-audience-in-durable-object-memory.md)）
 - 位置のある「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
 - 位置のない「！」のスライド番号は、サーバーが受け付けたときに発表者が出しているスライド（`currentSlide`）にする（[137](adr/137-put-current-slide-into-positionless-exclamations.md)）
 - 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートの中身に、本人が付けたリアクションの種類（`myReactions`）を足したものである（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
@@ -139,11 +141,12 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 #### コメントへのリアクション
 
-リアクションの付け外しと本人の見分け方は [138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) で決めている。
+リアクションの付け外しと本人の見分け方は [147](adr/147-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md) で決めている。
 
 - 本人の ID は、サーバーが発行して cookie で持たせる。画面は ID を作らず、送る処理も書かない。同じオリジンへの `fetch` には、ブラウザーが cookie を付ける
 - cookie の名前は `audience_id` で、値は22文字の base64url である。`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/join` を付け、期限は400日である
-- 「！」の一覧、付ける、外すのルートは、cookie がないか形が違うときに、新しい ID を発行して `Set-Cookie` で返す。発行したときの一覧の `myReactions` は空になる
+- 発表を引くルートと「！」の一覧のルートは、cookie がないか形が違うときに、新しい ID を発行して `Set-Cookie` で返す。発行したときの一覧の `myReactions` は空になる
+- 「！」を送る、付ける、外すのルートは、cookie がないか形が違うときに、ID を発行せず400と `invalid_input` を返す。画面は、送る前に必ず発表を引く
 - `:kind` は `shared/exclamation-kinds.ts` の定義にある種類の ID である。定義にないときは400と `invalid_input` を返す
 - 付けられるのは、その発表の文章のある「！」だけである。ない ID、別の発表の「！」、文章のない「！」には、404と `comment_not_found` を返す
 - 付け外しを受け付けるのは、発表中の発表だけである。発表中でないときは409と `invalid_state` を返す
@@ -314,7 +317,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
-`exclamation_reactions_changed` は発表者用 URL と参加リンクの接続に送り、表示用 URL の接続には送らない。`counts` は、そのコメントの全種類の件数である。0件の種類はキーがない。本人が付けたかどうかは入らない（[138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
+`exclamation_reactions_changed` は発表者用 URL と参加リンクの接続に送り、表示用 URL の接続には送らない。`counts` は、そのコメントの全種類の件数である。0件の種類はキーがない。本人が付けたかどうかは入らない（[147](adr/147-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。
 
 `slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す。発表者用 URL の切り替える部分は、引いた発表の状態か開始の時刻がメッセージで届いた値と違う間は引き直し、そろうまで画面を出さない（[129](adr/129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。
 

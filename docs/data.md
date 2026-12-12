@@ -160,7 +160,7 @@ erDiagram
 
 ### `exclamation_reactions`
 
-コメントに付いたリアクション1つが1行になる（[138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
+コメントに付いたリアクション1つが1行になる（[147](adr/147-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)）。
 
 | 列 | 型 | NULL と既定値 | 中身 |
 | --- | --- | --- | --- |
@@ -435,7 +435,7 @@ sequenceDiagram
   W-->>S: 204
 ```
 
-決まりは [138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) にある。
+決まりは [147](adr/147-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md) にある。
 
 - cookie に本人の ID がないか形が違うときは、ルートが新しい ID を作り、応答の `Set-Cookie` で返す
 - 発表中でないときは409を、付けられるコメントがないときは404を返す。どちらのときも書かず、配らない
@@ -490,6 +490,6 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [準備に戻す操作と発表に戻す操作を足し、状態を変える操作は受け付ける状態でないとき409と `invalid_state` で断る](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)
 - [スライドの画像は1枚ずつフォームで受け取り、置くバージョンの全ページがそろってから発表に使う](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)
 - [PDF の入れ直しでは、新しいバージョンに PDF と画像を置き、全ページがそろったときに1文の UPDATE で切り替える](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)
-- [聴取者はサーバーが cookie で発行する乱数で見分け、コメントへのリアクションは D1 に1人1行で保存して、変わったときに件数を配る](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)
+- [聴取者はサーバーが cookie で発行する乱数で見分け、送る操作は cookie がなければ断る。コメントへのリアクションは D1 に1人1行で保存して、変わったときに件数を配る](adr/147-require-audience-cookie-to-send-and-issue-it-when-getting-presentation.md)
 - [「！」が届いた発表では PDF の入れ直しを断り、入れ直しを終えたら現在のスライドと出した範囲を新しい枚数に収める](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)
 - [動いている経過時間を始める操作は409で断り、`timer_changed` は発表者用 URL の接続にだけ配る](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)
