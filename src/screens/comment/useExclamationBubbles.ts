@@ -8,6 +8,14 @@ export type ExclamationBubbles = {
   unpin: () => void;
 };
 
+export function nextHoveredExclamationId(
+  currentId: string | null,
+  targetId: string,
+  hovered: boolean,
+): string | null {
+  return hovered ? targetId : currentId === targetId ? null : currentId;
+}
+
 // スライドが切り替わると、カーソルを載せて出した吹き出しも、押して出した吹き出しも消す
 export function useExclamationBubbles(slideNumber: number): ExclamationBubbles {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -24,7 +32,7 @@ export function useExclamationBubbles(slideNumber: number): ExclamationBubbles {
     hoveredId,
     pinnedId,
     setHovered: (id, hovered) =>
-      setHoveredId((current) => (hovered ? id : current === id ? null : current)),
+      setHoveredId((current) => nextHoveredExclamationId(current, id, hovered)),
     pin: setPinnedId,
     unpin: () => setPinnedId(null),
   };
