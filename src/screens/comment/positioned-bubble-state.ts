@@ -185,9 +185,9 @@ export function isBubbleVisible(state: PositionedBubbleState, id: string): boole
   return state.hoveredDotId === id || isAutoShown(state, id);
 }
 
-// スライド上の点を強調（拡大＋白縁）するかどうか（コメント欄ホバー・点ホバー静止）
+// スライド上の点を強調（拡大＋白縁）するかどうか（コメント欄ホバー時のみ）
 export function isDotHighlighted(state: PositionedBubbleState, id: string): boolean {
-  return state.hoveredCommentId === id || state.hoveredDotId === id;
+  return state.hoveredCommentId === id;
 }
 
 // コメント欄の行に背景を付けるかどうか（コメント欄ホバー・点の上でホバー静止して文章が出たとき）

@@ -127,7 +127,7 @@ describe("onExclamationArrived", () => {
 });
 
 describe("onDotPointerEnter / onDotPointerLeave", () => {
-  test("点にカーソルを乗せた直後と199msでは出さず、200ms止めたときだけ文章と相互強調を出す", () => {
+  test("点にカーソルを乗せた直後と199msでは出さず、200ms止めたときだけ文章とコメント欄の強調を出し点は拡大しない", () => {
     expect(HOVER_DWELL_DURATION_MS).toBe(200);
     const initial = createPositionedBubbleState(1);
     const entered = onDotPointerEnter(initial, "a", 1000);
@@ -142,7 +142,7 @@ describe("onDotPointerEnter / onDotPointerLeave", () => {
 
     const at200 = tickPositionedBubbles(at199, 1000 + HOVER_DWELL_DURATION_MS);
     expect(isBubbleVisible(at200, "a")).toBe(true);
-    expect(isDotHighlighted(at200, "a")).toBe(true);
+    expect(isDotHighlighted(at200, "a")).toBe(false);
     expect(isCommentHighlighted(at200, "a")).toBe(true);
     expect(at200.pendingHover).toBeNull();
   });
