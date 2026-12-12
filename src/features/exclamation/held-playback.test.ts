@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { heldAnimationDurationMs, heldFrameAt } from "./held-playback";
+import { heldAnimationDurationMs, heldFrameAt, heldSwayWindowMs } from "./held-playback";
 import { ANIMATION_HOLD_FRAME, animationDurationMs } from "./kind-animations";
 
 // ワァ！は30コマ毎秒の45コマで、26コマ目で止める。行き過ぎと戻りは 2.25 コマ
@@ -50,4 +50,8 @@ test("長さは、止めない再生より、止めた時間と行き過ぎ・�
   expect(heldAnimationDurationMs("wa", HOLD_MS)).toBeCloseTo(
     animationDurationMs("wa") - frameMs + (HOLD_MS - REACHED_AT) + 350,
   );
+});
+
+test("揺れるのは、止めるコマに落ち着いてから続きの再生に戻り始めるまで", () => {
+  expect(heldSwayWindowMs("wa", HOLD_MS)).toEqual({ startsAt: REACHED_AT + 350, endsAt: HOLD_MS });
 });
