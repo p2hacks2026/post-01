@@ -18,7 +18,11 @@ import { usePresentationConnection } from "../../features/sync/usePresentationCo
 import { elapsedTime } from "./elapsed-time";
 import { EndPresentation } from "./end-presentation";
 import { PresenterToolScreen } from "./PresenterToolScreen";
-import { addExclamations, recentExclamations } from "./recent-exclamations";
+import {
+  addExclamations,
+  recentExclamations,
+  textlessExclamationGroups,
+} from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
 import {
   addLoadedDeadlines,
@@ -149,10 +153,14 @@ export function PresenterToolScreenContainer({
   );
 
   const now = useNow(timer?.timerStartedAt ?? null);
-  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置を決め直させない
+  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置や横レーンを決め直させない
   const cloudWords = useMemo(
     () => countWords(exclamations, exclamationWords),
     [exclamations, exclamationWords],
+  );
+  const textlessExclamations = useMemo(
+    () => textlessExclamationGroups(exclamations),
+    [exclamations],
   );
   const extractionDeadline = useMemo(
     () =>
@@ -218,6 +226,7 @@ export function PresenterToolScreenContainer({
           // 一覧の応答の timeOrigin は使わない。この画面は、経過時間が動いていない間の「！」をすべて「開始前」と出す
           timer?.timerStartedAt ?? null,
         )}
+        textlessExclamations={textlessExclamations}
         exclamationsLoading={exclamationsLoading}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
         wordCloud={
