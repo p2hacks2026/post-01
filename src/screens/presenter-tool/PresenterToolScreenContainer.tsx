@@ -24,6 +24,7 @@ import {
   reactionCountsFromList,
   type ReactionCountsById,
   recentExclamations,
+  textlessExclamationGroups,
 } from "./recent-exclamations";
 import { TimerSync } from "./timer-sync";
 import {
@@ -160,10 +161,14 @@ export function PresenterToolScreenContainer({
   );
 
   const now = useNow(timer?.timerStartedAt ?? null);
-  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置を決め直させない
+  // 経過時間で毎秒描き直すので、「！」か言葉が届いたときだけ数え直し、ワードクラウドの配置や横レーンを決め直させない
   const cloudWords = useMemo(
     () => countWords(exclamations, exclamationWords),
     [exclamations, exclamationWords],
+  );
+  const textlessExclamations = useMemo(
+    () => textlessExclamationGroups(exclamations),
+    [exclamations],
   );
   const extractionDeadline = useMemo(
     () =>
@@ -230,6 +235,7 @@ export function PresenterToolScreenContainer({
           timer?.timerStartedAt ?? null,
           reactionCounts,
         )}
+        textlessExclamations={textlessExclamations}
         exclamationsLoading={exclamationsLoading}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
         wordCloud={

@@ -1,10 +1,12 @@
 import type { Exclamation } from "@shared/exclamation";
+import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import { expect, test } from "vitest";
 import {
   addExclamations,
   changeReactionCounts,
   reactionCountsFromList,
   recentExclamations,
+  textlessExclamationGroups,
 } from "./recent-exclamations";
 
 const ORIGIN = Date.UTC(2026, 11, 10, 10, 0, 0);
@@ -14,12 +16,13 @@ function exclamation(
   slideNumber: number,
   secondsFromOrigin: number,
   text: string | null = id,
+  kind: ExclamationKindId = "naruhodo",
 ): Exclamation {
   return {
     id,
     slideNumber,
     position: { x: 0.5, y: 0.5 },
-    kind: "naruhodo",
+    kind,
     text,
     username: null,
     sentAt: ORIGIN + secondsFromOrigin * 1000,
@@ -122,4 +125,88 @@ test("届いた件数で、そのコメントの件数だけを置き換える",
   expect(added.get("c")).toEqual({ omoshiroi: 1 });
   const cleared = changeReactionCounts(added, { exclamationId: "b", counts: {} });
   expect(cleared.get("b")).toEqual({});
+});
+
+test("文章のない「！」が 0 件のときは空の配列を返す", () => {
+  expect(textlessExclamationGroups([])).toEqual([]);
+  expect(textlessExclamationGroups([exclamation("a", 1, 10, "コメントあり", "wa")])).toEqual([]);
+});
+
+test("文章付き「！」を除外し、null・空文字・空白だけの「！」だけを連続同種で新着順にまとめる", () => {
+  const exclamations = [
+    exclamation("n1", 1, 10, null, "naruhodo"),
+    exclamation("with-text", 1, 15, "文章あり", "atsui"),
+    exclamation("w1", 1, 20, "", "wa"),
+    exclamation("w2", 1, 21, " \u3000 ", "wa"),
+    exclamation("o1", 2, 30, null, "omoshiroi"),
+    exclamation("k1", 2, 40, null, "kininaru"),
+    exclamation("k2", 2, 41, "", "kininaru"),
+    exclamation("k3", 2, 42, "  ", "kininaru"),
+  ];
+
+  expect(textlessExclamationGroups(exclamations)).toEqual([
+    { id: "k1", kind: "kininaru", count: 3 },
+    { id: "o1", kind: "omoshiroi", count: 1 },
+    { id: "w1", kind: "wa", count: 2 },
+    { id: "n1", kind: "naruhodo", count: 1 },
+  ]);
+});
+
+test("同じ種類が連続して届いてもグループ ID は最初に届いた「！」の ID のまま変わらない", () => {
+  const first = [exclamation("k1", 1, 10, null, "kininaru")];
+  const second = [...first, exclamation("k2", 1, 11, null, "kininaru")];
+  const third = [...second, exclamation("w1", 1, 12, null, "wa")];
+
+  expect(textlessExclamationGroups(first)).toEqual([{ id: "k1", kind: "kininaru", count: 1 }]);
+  expect(textlessExclamationGroups(second)).toEqual([{ id: "k1", kind: "kininaru", count: 2 }]);
+  expect(textlessExclamationGroups(third)).toEqual([
+    { id: "w1", kind: "wa", count: 1 },
+    { id: "k1", kind: "kininaru", count: 2 },
+  ]);
+});
+
+test("別種類を挟んで同じ種類が再び届いたときは別のグループに分かれる", () => {
+  const exclamations = [
+    exclamation("w1", 1, 10, null, "wa"),
+    exclamation("a1", 1, 20, null, "atsui"),
+    exclamation("w2", 1, 30, null, "wa"),
+  ];
+
+  expect(textlessExclamationGroups(exclamations)).toEqual([
+    { id: "w2", kind: "wa", count: 1 },
+    { id: "a1", kind: "atsui", count: 1 },
+    { id: "w1", kind: "wa", count: 1 },
+  ]);
+});
+
+test("同じ送信時刻でも到着順を保ってグループ化する", () => {
+  const exclamations = [
+    exclamation("k1", 1, 10, null, "kininaru"),
+    exclamation("k2", 1, 10, null, "kininaru"),
+    exclamation("w1", 1, 10, null, "wa"),
+  ];
+
+  expect(textlessExclamationGroups(exclamations)).toEqual([
+    { id: "w1", kind: "wa", count: 1 },
+    { id: "k1", kind: "kininaru", count: 2 },
+  ]);
+});
+
+test("上限を超える古いグループは切り捨てる", () => {
+  const kinds: ExclamationKindId[] = [
+    "wa",
+    "naichau",
+    "naruhodo",
+    "omoshiroi",
+    "kininaru",
+    "atsui",
+  ];
+  const exclamations = Array.from({ length: 20 }, (_, i) =>
+    exclamation(`e${i}`, 1, i, null, kinds[i % kinds.length]!),
+  );
+
+  const groups = textlessExclamationGroups(exclamations);
+  expect(groups).toHaveLength(16);
+  expect(groups[0]?.id).toBe("e19");
+  expect(groups[15]?.id).toBe("e4");
 });
