@@ -2,9 +2,11 @@ import { blankToNull } from "@shared/exclamation";
 import { getExclamationKind, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { useLayoutEffect, useRef, useState } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import { BUBBLE_GAP, CHARACTER_CENTER_ABOVE_DOT, CHARACTER_SIZE } from "./AnchoredBubble";
+import { PositionedCommentBubble } from "./PositionedCommentBubble";
 
-// 点の中心からテキスト枠の端までの水平距離（Figma 1366:6973: 543 - 524 = 19px）
-const TEXT_OFFSET_X = 19;
+// 点の中心から吹き出しの端までの水平距離
+const TEXT_OFFSET_X = CHARACTER_SIZE / 2 + BUBBLE_GAP;
 
 type CursorDraftPreviewProps = {
   position: { x: number; y: number };
@@ -17,7 +19,7 @@ type CursorDraftPreviewProps = {
 // Firefox / Zen Browser で box-shadow の 1px 残像線が出ないよう、left/top は 0 固定で translate3d + will-change: transform を使う
 export function CursorDraftPreview({ position, kindId, text = "" }: CursorDraftPreviewProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLParagraphElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
   const [side, setSide] = useState<"right" | "left">("right");
   const kind = getExclamationKind(kindId);
   const hasText = blankToNull(text) !== null;
@@ -45,27 +47,34 @@ export function CursorDraftPreview({ position, kindId, text = "" }: CursorDraftP
         willChange: "transform",
       }}
     >
-      <div className="relative size-0">
-        {/* 52px のキャラクターの下端から 15px 下に 16px の点の上端が来る（点の中心から -75px） */}
+      {/* 置く前の見本は、キャラクターも点も文章も同じ濃さで透かす */}
+      <div className="relative size-0 opacity-55">
         <img
           src={EXCLAMATION_KIND_ICONS[kindId]}
           alt=""
           draggable={false}
-          className="absolute -top-[75px] left-0 size-[52px] max-w-none -translate-x-1/2 opacity-50"
+          className="absolute left-0 max-w-none -translate-1/2"
+          style={{
+            width: CHARACTER_SIZE,
+            height: CHARACTER_SIZE,
+            top: -CHARACTER_CENTER_ABOVE_DOT,
+          }}
         />
         <span
-          className="absolute top-0 left-0 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-50"
+          className="absolute top-0 left-0 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full"
           style={{ backgroundColor: kind.color }}
         />
         {hasText && (
-          <p
+          <div
             ref={textRef}
-            className={`absolute -top-[23px] w-max max-w-80 rounded-[4px] bg-dark-surface px-3.5 py-2 text-base leading-normal wrap-anywhere text-dark-text opacity-60 shadow-[0_6px_16px_0_rgb(0_0_0/0.35)] ${
-              side === "right" ? "left-[19px]" : "right-[19px]"
-            }`}
+            className="absolute w-max -translate-y-1/2"
+            style={{
+              top: -CHARACTER_CENTER_ABOVE_DOT,
+              ...(side === "right" ? { left: TEXT_OFFSET_X } : { right: TEXT_OFFSET_X }),
+            }}
           >
-            {text}
-          </p>
+            <PositionedCommentBubble side={side} text={text} />
+          </div>
         )}
       </div>
     </div>

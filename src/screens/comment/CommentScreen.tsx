@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnchoredBubble } from "./AnchoredBubble";
 import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
 import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
+import { cursorDraftPosition } from "./comment-state";
 import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
 import { CommentReactionRow } from "./CommentReactionRow";
@@ -81,6 +82,7 @@ export function CommentScreen({
   // 種類を選ぶ一覧を出しているコメント。出している間はコメント欄を自動で動かさない
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const bubbles = useExclamationBubbles(slideNumber);
+  const previewPosition = cursorDraftPosition(cursorPosition, bubbles.hoveredId);
   const sending = submission === "sending";
   const hasDraft = blankToNull(draftText) !== null;
 
@@ -271,6 +273,7 @@ export function CommentScreen({
     presenterSlide !== null &&
     slideNumber !== presenterSlide &&
     onReturnToLatest !== undefined;
+  const shownOwnBubble = ownBubble !== null && ownBubble.text.trim() !== "" ? ownBubble : null;
 
   return (
     <div className="flex h-dvh overflow-hidden bg-dark-bg">
@@ -282,6 +285,7 @@ export function CommentScreen({
         exclamations={exclamations}
         bubbles={bubbles}
         onViewingSlideChange={onViewingSlideChange}
+        bubbleHiddenAt={shownOwnBubble?.position}
         onBackgroundPress={handleBackgroundPress}
         onExclamationPress={pressExclamation}
         onCursorPositionChange={setCursorPosition}
@@ -295,9 +299,15 @@ export function CommentScreen({
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
-        {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
-        {cursorPosition !== null && (
-          <CursorDraftPreview position={cursorPosition} kindId={selectedKindId} text={draftText} />
+        {shownOwnBubble !== null && (
+          <AnchoredBubble
+            position={shownOwnBubble.position}
+            text={shownOwnBubble.text}
+            character={shownOwnBubble.kind}
+          />
+        )}
+        {previewPosition !== null && (
+          <CursorDraftPreview position={previewPosition} kindId={selectedKindId} text={draftText} />
         )}
       </CommentSlideStage>
       <div className="flex h-full shrink-0 py-6 pr-6">

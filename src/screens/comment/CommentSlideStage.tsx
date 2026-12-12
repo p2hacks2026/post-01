@@ -15,6 +15,8 @@ type CommentSlideStageProps = {
   bubbles: ExclamationBubbles;
   // スクロールや ↑ ↓ で見ているスライドが変わったときに呼ぶ
   onViewingSlideChange?: (slideNumber: number) => void;
+  // 置いた直後の文章を出している位置。同じ文章が2つ並ばないよう、この位置の点には文章を出さない
+  bubbleHiddenAt?: { x: number; y: number } | null;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect, slideNumber: number) => void;
   onExclamationPress: (id: string) => void;
@@ -40,6 +42,7 @@ export function CommentSlideStage({
   exclamations,
   bubbles,
   onViewingSlideChange,
+  bubbleHiddenAt = null,
   onBackgroundPress,
   onExclamationPress,
   onCursorPositionChange,
@@ -62,6 +65,7 @@ export function CommentSlideStage({
         exclamations={exclamations}
         bubbles={bubbles}
         onViewingSlideChange={onViewingSlideChange ?? (() => {})}
+        bubbleHiddenAt={bubbleHiddenAt}
         onBackgroundPress={onBackgroundPress}
         onExclamationPress={onExclamationPress}
         onCursorPositionChange={onCursorPositionChange}

@@ -64,6 +64,8 @@ export type CommentSlideReelProps = {
   // 各スライド上の「！」（slideNumber ごとに振り分けて表示する）
   exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
+  // 置いた直後の文章を出している位置。同じ文章が2つ並ばないよう、この位置の点には文章を出さない
+  bubbleHiddenAt?: { x: number; y: number } | null;
   // スクロールや ↑ ↓ で見ているスライドが切り替わったときに呼ぶ
   onViewingSlideChange: (slideNumber: number) => void;
   // スライドまたは背景を押したときに呼ぶ。point と slide は画面の座標で渡す
@@ -91,6 +93,7 @@ export function CommentSlideReel({
   presenterSlide,
   exclamations,
   bubbles,
+  bubbleHiddenAt = null,
   onViewingSlideChange,
   onBackgroundPress,
   onExclamationPress,
@@ -548,7 +551,12 @@ export function CommentSlideReel({
                         bubbleVisible={
                           isViewing &&
                           (bubbles.hoveredId === exclamation.id ||
-                            bubbles.pinnedId === exclamation.id)
+                            bubbles.pinnedId === exclamation.id) &&
+                          !(
+                            bubbleHiddenAt !== null &&
+                            bubbleHiddenAt.x === exclamation.position.x &&
+                            bubbleHiddenAt.y === exclamation.position.y
+                          )
                         }
                         onHoverChange={(hovered) => bubbles.setHovered(exclamation.id, hovered)}
                         onPress={() => onExclamationPress(exclamation.id)}
