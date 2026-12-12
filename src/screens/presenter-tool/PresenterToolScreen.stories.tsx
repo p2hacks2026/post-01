@@ -228,6 +228,91 @@ export const ManyExclamations: Story = {
   },
 };
 
+export const RecentSlideNumbers: Story = {
+  args: {
+    exclamations: [
+      {
+        id: "r1",
+        slideNumber: 12,
+        kind: "wa",
+        username: "gjpqy 太郎",
+        presentationTime: "100:00",
+        text: "Typography の happy query が2行になっても縦に切れないか確かめる",
+      },
+      {
+        id: "r2",
+        slideNumber: 1,
+        kind: "naruhodo",
+        username: "Jiggly Puppy Query 太郎 gjpqy の長いユーザーネーム",
+        presentationTime: "開始前",
+        text: "長い名前のあとでも時刻と1枚目が折り返して崩れない",
+      },
+      {
+        id: "r3",
+        slideNumber: 12,
+        kind: "naichau",
+        username: null,
+        presentationTime: "0:45",
+        text: "匿名の行でも12枚目とプレゼン時間が紛れない",
+      },
+      {
+        id: "r4",
+        slideNumber: 4,
+        kind: "omoshiroi",
+        username: "おもしろ太郎",
+        presentationTime: "0:12",
+        text: "オモシロイ！の行の見え方",
+      },
+      {
+        id: "r5",
+        slideNumber: 9,
+        kind: "kininaru",
+        username: "キニナル花子",
+        presentationTime: "0:08",
+        text: "キニナル！の行の見え方",
+      },
+      {
+        id: "r6",
+        slideNumber: 2,
+        kind: "atsui",
+        username: "アツイ次郎",
+        presentationTime: "0:03",
+        text: "アツイ！の行の見え方",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await document.fonts.ready;
+    const recentCard = within(canvas.getByRole("region", { name: "みんなの新着！" }));
+    const badges = [
+      ...recentCard.getAllByText("12枚目"),
+      recentCard.getByText("1枚目"),
+      recentCard.getByText("4枚目"),
+      recentCard.getByText("9枚目"),
+      recentCard.getByText("2枚目"),
+    ];
+    for (const badge of badges) {
+      await expect(badge).toBeVisible();
+      await expect(lineCount(badge)).toBe(1);
+    }
+    const items = recentCard.getAllByRole("listitem");
+    for (const item of items) {
+      const spans = item.querySelectorAll("span");
+      const timeRect = spans[1]!.getBoundingClientRect();
+      const badgeRect = spans[2]!.getBoundingClientRect();
+      const sameLine = badgeRect.top < timeRect.bottom && timeRect.top < badgeRect.bottom;
+      if (sameLine) {
+        await expect(badgeRect.left).toBeGreaterThan(timeRect.right);
+      } else {
+        await expect(badgeRect.top).toBeGreaterThan(timeRect.bottom);
+      }
+      for (const el of item.querySelectorAll("div, span, p")) {
+        await expect(getComputedStyle(el).overflowY).not.toBe("hidden");
+      }
+    }
+  },
+};
+
 export const MenuOpen: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "発表メニュー" }));
@@ -427,10 +512,10 @@ export const SmallestTargetSize: Story = {
     elapsedTime: null,
     exclamations: Array.from({ length: 6 }, (_, i) => ({
       id: String(i),
-      slideNumber: 4,
+      slideNumber: i % 2 === 0 ? 12 : 1,
       kind: "wa" as const,
-      username: "聴取者",
-      presentationTime: "0:12",
+      username: i === 0 ? "gjpqy 太郎" : "聴取者",
+      presentationTime: i === 1 ? "開始前" : "0:12",
       text: `2行になる長さのコメントでも、新しい2件が見える ${i}`,
     })),
     wordCloud: tightCloud,
@@ -452,6 +537,12 @@ export const SmallestTargetSize: Story = {
       .filter((item) => item.getBoundingClientRect().bottom <= bottom);
     await expect(visible.length).toBeGreaterThanOrEqual(2);
     await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    for (const badge of [
+      recentCard.getAllByText("12枚目")[0]!,
+      recentCard.getAllByText("1枚目")[0]!,
+    ]) {
+      await expect(lineCount(badge)).toBe(1);
+    }
     await expectAllTightWords(canvasElement);
   },
 };
