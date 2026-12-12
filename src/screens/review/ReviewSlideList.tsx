@@ -1,7 +1,7 @@
+import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
 import { useEffect, useRef } from "react";
 import { SlideNumber } from "../../components/SlideNumber";
 import type { ReviewSlide } from "./ReviewScreen";
-import { KINDS_IN_DISPLAY_ORDER } from "./kinds";
 
 export function ReviewSlideList({
   slides,
@@ -25,7 +25,7 @@ export function ReviewSlideList({
     <ol ref={listRef} className="@container flex flex-col gap-4 py-7 pr-6 pl-4">
       {slides.map((slide, index) => {
         const count = slide.exclamations.length;
-        const kinds = KINDS_IN_DISPLAY_ORDER.filter((kind) =>
+        const kinds = EXCLAMATION_KINDS.filter((kind) =>
           slide.exclamations.some((exclamation) => exclamation.kind === kind.id),
         );
         const current = index === currentIndex;

@@ -9,5 +9,5 @@ export function formatPresentationTime(
   const totalSeconds = Math.floor((endedAt - timeOrigin) / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${start.getMonth() + 1}月${start.getDate()}日 ${minutes}分${seconds}秒`;
+  return `${start.getMonth() + 1}月${start.getDate()}日　発表時間：${minutes}分${seconds}秒`;
 }

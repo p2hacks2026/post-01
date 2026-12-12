@@ -1,9 +1,9 @@
 import "@fontsource/noto-sans-jp/700.css";
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ReactionCounts } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { IconFileExport, IconPlayerPlay } from "@tabler/icons-react";
+import { IconArrowBackUp, IconFileExport } from "@tabler/icons-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { SidebarLayout } from "../../components/SidebarLayout";
@@ -15,8 +15,11 @@ import { reviewButtonClass } from "./review-button";
 import { ReviewSlideList } from "./ReviewSlideList";
 import { SlideSection } from "./SlideSection";
 
+// reactionCounts はコメントに付いたリアクションの件数。0件の種類はキーがない
+export type ReviewExclamation = Exclamation & { reactionCounts: ReactionCounts };
+
 // exclamations はそのスライドの「！」で、送信時刻の古い順に並ぶ
-export type ReviewSlide = Slide & { exclamations: readonly Exclamation[] };
+export type ReviewSlide = Slide & { exclamations: readonly ReviewExclamation[] };
 
 // 発表者用と聴取者用の表示で共通の props
 export type ReviewContent = {
@@ -170,7 +173,7 @@ function ResumeButton({ onResume }: { onResume: () => void }) {
   return (
     <AlertDialog.Root>
       <AlertDialog.Trigger className={reviewButtonClass}>
-        <IconPlayerPlay aria-hidden="true" className="size-6" />
+        <IconArrowBackUp aria-hidden="true" className="size-6" />
         発表に戻る
       </AlertDialog.Trigger>
       <ConfirmDialogPopup

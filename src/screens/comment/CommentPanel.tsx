@@ -9,6 +9,8 @@ type CommentPanelProps = {
   exclamations: readonly Exclamation[];
   // true の間は、新しいコメントが来てもいちばん下へ動かさない
   autoScrollPaused: boolean;
+  // コメントの文章の下に出す、リアクションの行
+  renderReactions: (exclamationId: string) => ReactNode;
   // 値が増えるたびに、さかのぼっていてもコメント欄をいちばん下へ動かす
   scrollToBottomTrigger?: number;
   // コメントの一覧の下に置く入力欄
@@ -19,6 +21,7 @@ type CommentPanelProps = {
 export function CommentPanel({
   exclamations,
   autoScrollPaused,
+  renderReactions,
   scrollToBottomTrigger = 0,
   footer,
 }: CommentPanelProps) {
@@ -58,7 +61,10 @@ export function CommentPanel({
                   </li>
                 )}
                 <li>
-                  <CommentItem exclamation={exclamation} />
+                  <CommentItem
+                    exclamation={exclamation}
+                    reactions={renderReactions(exclamation.id)}
+                  />
                 </li>
               </Fragment>
             ))}

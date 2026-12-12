@@ -9,12 +9,10 @@ export type CommentKeyEvent = {
   shiftKey: boolean;
   isComposing: boolean;
   keyCode: number;
-  repeat?: boolean;
 };
 
 export type CommentKeyContext = {
   inputFocused: boolean;
-  cursorOnSlide: boolean;
   // キーボードでフォーカスを移したボタン上では Enter をボタンに任せる（ADR 109）
   onButton?: boolean;
 };
@@ -22,7 +20,7 @@ export type CommentKeyContext = {
 export type CommentSlideDirection = "previous" | "next";
 
 export type CommentKeyAction =
-  | { type: "selectKind"; kindIndex: number; placeAtCursor: boolean }
+  | { type: "selectKind"; kindIndex: number }
   | { type: "stepKind"; delta: -1 | 1 }
   | { type: "stepSlide"; direction: CommentSlideDirection }
   | { type: "submit" }
@@ -68,11 +66,7 @@ export function commentKeyAction(
   if (!event.shiftKey) {
     const kindIndex = kindIndexOfKey(event.key, kindCount);
     if (kindIndex !== null) {
-      return {
-        type: "selectKind",
-        kindIndex,
-        placeAtCursor: context.cursorOnSlide && !event.repeat,
-      };
+      return { type: "selectKind", kindIndex };
     }
     if (event.key === "ArrowLeft") return { type: "stepKind", delta: -1 };
     if (event.key === "ArrowRight") return { type: "stepKind", delta: 1 };

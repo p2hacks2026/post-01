@@ -4,8 +4,10 @@ import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnchoredBubble } from "./AnchoredBubble";
 import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
+import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
 import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
+import { CommentReactionRow } from "./CommentReactionRow";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { CursorDraftPreview } from "./CursorDraftPreview";
 import { KindBar } from "./KindBar";
@@ -25,6 +27,9 @@ type CommentScreenProps = {
   slideImageUrl: string;
   // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
   exclamations: readonly Exclamation[];
+  reactions: CommentReactions;
+  // on が true なら付け、false なら外す
+  onReact: (exclamationId: string, kind: ExclamationKindId, on: boolean) => void;
   // 解決すると送信に成功したものとして扱い、拒否すると入力欄に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
   // 入力欄に文字がある間は、呼び出し側がスライドを切り替えないようにする（#322 まで暫定）
@@ -39,6 +44,8 @@ export function CommentScreen({
   slideNumber,
   slideImageUrl,
   exclamations,
+  reactions,
+  onReact,
   onSubmit,
   onInputOpenChange,
   onOwnCommentSent,
@@ -47,13 +54,14 @@ export function CommentScreen({
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draftText, setDraftText] = useState("");
   const [cursorPosition, setCursorPosition] = useState<Position | null>(null);
-  const cursorPositionRef = useRef<Position | null>(null);
   const keyboardFocusedRef = useRef<Element | null>(null);
   const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
   const [ownCommentCount, setOwnCommentCount] = useState(0);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
   const [previousSlideNumber, setPreviousSlideNumber] = useState(slideNumber);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // 種類を選ぶ一覧を出しているコメント。出している間はコメント欄を自動で動かさない
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
   const bubbles = useExclamationBubbles(slideNumber);
   const sending = submission === "sending";
   const hasDraft = blankToNull(draftText) !== null;
@@ -145,16 +153,10 @@ export function CommentScreen({
     bubbles.pin(id);
   }
 
-  function handleCursorPositionChange(position: Position | null) {
-    cursorPositionRef.current = position;
-    setCursorPosition(position);
-  }
-
   const handleWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || pickerFor !== null) return;
     const input = inputRef.current;
     const inputFocused = input !== null && document.activeElement === input;
-    const currentCursor = cursorPositionRef.current;
     // ADR 109 と同じく、focusin の時点で :focus-visible だったボタンだけ Enter を任せる
     const keyboardFocused = keyboardFocusedRef.current;
     const onKeyboardFocusedButton =
@@ -170,11 +172,9 @@ export function CommentScreen({
         shiftKey: event.shiftKey,
         isComposing: event.isComposing,
         keyCode: event.keyCode,
-        repeat: event.repeat,
       },
       {
         inputFocused,
-        cursorOnSlide: currentCursor !== null,
         onButton: onKeyboardFocusedButton,
       },
     );
@@ -185,11 +185,7 @@ export function CommentScreen({
         event.preventDefault();
         event.stopPropagation();
         const kind = kindIdAt(action.kindIndex);
-        if (kind === null) return;
-        setSelectedKindId(kind);
-        if (action.placeAtCursor && !event.repeat && currentCursor !== null) {
-          placeAtSlide(currentCursor, kind);
-        }
+        if (kind !== null) setSelectedKindId(kind);
         return;
       }
       case "stepKind": {
@@ -249,7 +245,7 @@ export function CommentScreen({
         bubbles={bubbles}
         onBackgroundPress={handleBackgroundPress}
         onExclamationPress={pressExclamation}
-        onCursorPositionChange={handleCursorPositionChange}
+        onCursorPositionChange={setCursorPosition}
         footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
@@ -261,8 +257,19 @@ export function CommentScreen({
       </CommentSlideStage>
       <CommentPanel
         exclamations={exclamations}
-        autoScrollPaused={false}
+        autoScrollPaused={pickerFor !== null}
         scrollToBottomTrigger={ownCommentCount}
+        renderReactions={(id) => (
+          <CommentReactionRow
+            counts={countsOf(reactions, id)}
+            mine={mineOf(reactions, id)}
+            pickerOpen={pickerFor === id}
+            onPickerOpenChange={(open) =>
+              setPickerFor((current) => (open ? id : current === id ? null : current))
+            }
+            onReact={(kind, on) => onReact(id, kind, on)}
+          />
+        )}
         footer={
           <CommentInputBar
             kindId={selectedKindId}
