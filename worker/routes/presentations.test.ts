@@ -8,9 +8,31 @@ import { completeSlides } from "../db/presentations";
 import { presentations } from "../db/schema";
 import app from "../index";
 
+const CHUNK_BYTES = 1024 * 1024;
+const ZERO_CHUNK = new Uint8Array(CHUNK_BYTES);
+
+// 大きな本文をメモリに一括確保せず、長さ既知のストリームで送る
+function zeroStream(bytes: number) {
+  const { readable, writable } = new FixedLengthStream(bytes);
+  const writer = writable.getWriter();
+  void (async () => {
+    try {
+      for (let remaining = bytes; remaining > 0; remaining -= CHUNK_BYTES) {
+        await writer.write(
+          remaining >= CHUNK_BYTES ? ZERO_CHUNK : ZERO_CHUNK.subarray(0, remaining),
+        );
+      }
+      await writer.close();
+    } catch (error) {
+      await writer.abort(error).catch(() => {});
+    }
+  })();
+  return readable;
+}
+
 type Input = {
   bytes?: number;
-  body?: Uint8Array;
+  body?: Uint8Array | ReadableStream<Uint8Array>;
   type?: string;
   filename?: string;
   pageCount?: string;
@@ -18,7 +40,7 @@ type Input = {
 
 function create({
   bytes = 1,
-  body = new Uint8Array(bytes),
+  body = bytes > CHUNK_BYTES ? zeroStream(bytes) : new Uint8Array(bytes),
   type = "application/pdf",
   filename = "slides.pdf",
   pageCount = "1",
@@ -165,7 +187,18 @@ test("R2 に PDF を保存できなかったとき500で internal_error を返�
 });
 
 test("上限を1バイト超えた PDF を送ったとき413で file_too_large を返す", async () => {
-  const res = await create({ bytes: PDF_MAX_BYTES + 1 });
+  const res = await app.request(
+    "/api/presentations?filename=slides.pdf&pageCount=1",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(PDF_MAX_BYTES + 1),
+      },
+      body: new Uint8Array(1),
+    },
+    env,
+  );
 
   expect(res.status).toBe(413);
   expect(await res.json()).toEqual({ error: "file_too_large" });
