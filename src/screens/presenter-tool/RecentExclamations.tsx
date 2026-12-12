@@ -91,7 +91,7 @@ export function RecentExclamations({ items }: { items: readonly RecentExclamatio
                   >
                     {item.presentationTime}
                   </span>
-                  <span className="inline-flex shrink-0 items-center rounded-full border border-base-bg bg-dark-bg px-1.5 py-0.5 text-[10px] leading-none tracking-[0.04em] whitespace-nowrap text-dark-text/75 tabular-nums">
+                  <span className="inline-flex shrink-0 items-center rounded-full border border-dark-border bg-dark-bg px-1.5 py-0.5 text-[10px] leading-none tracking-[0.04em] whitespace-nowrap text-dark-text/75 tabular-nums">
                     {`${item.slideNumber}枚目`}
                   </span>
                 </div>
