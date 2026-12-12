@@ -128,6 +128,9 @@ export function PresenterToolScreenContainer({
             setExtractionCheckedAt(Date.now());
             break;
           }
+          // TODO: コメントに付いたリアクションの件数を出す
+          case "exclamation_reactions_changed":
+            break;
           case "timer_changed":
             timerSync.receive({ timerStartedAt: message.timerStartedAt });
             break;

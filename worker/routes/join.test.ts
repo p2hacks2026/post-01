@@ -2,10 +2,10 @@ import { listDurableObjectIds } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, test, vi } from "vitest";
-import type { Exclamation, ExclamationList } from "@shared/exclamation";
+import type { AudienceExclamationList, Exclamation } from "@shared/exclamation";
 import type { ServerMessage } from "@shared/messages";
 import { createDb } from "../db";
-import { exclamations, presentations } from "../db/schema";
+import { exclamationReactions, exclamations, presentations } from "../db/schema";
 import { listExclamationWords, saveExclamationWords } from "../db/words";
 import type { Progress } from "../durable-objects/presentation";
 import {
@@ -14,6 +14,8 @@ import {
   createTestPresentation,
   saveTestExclamation,
   saveTestProgress,
+  saveTestReaction,
+  TEST_AUDIENCE_ID,
 } from "../test-helpers";
 
 const url = (joinCode: string, path = "") => `http://example.com/api/join/${joinCode}${path}`;
@@ -389,7 +391,7 @@ test("文章があり位置とスライド番号のない「！」を送った�
     { slideNumber: 2, positionX: null, positionY: null },
   ]);
   const list = await listExclamations(joinCode);
-  expect((await list.json<ExclamationList>()).exclamations).toEqual([body]);
+  expect((await list.json<AudienceExclamationList>()).exclamations).toEqual([body]);
 });
 
 test.each([
@@ -546,10 +548,12 @@ test("終了した発表で「！」の一覧を取ったとき200で発表の�
   const res = await listExclamations(joinCode);
 
   expect(res.status).toBe(200);
-  expect(await res.json<ExclamationList>()).toEqual({
+  expect(await res.json<AudienceExclamationList>()).toEqual({
     exclamations: [first, second],
     exclamationWords: [words],
+    reactions: [],
     timeOrigin: 1_765_000_060_000,
+    myReactions: [],
   });
 });
 
@@ -567,4 +571,328 @@ test("発行していない文字列で「！」の一覧を取ったとき404�
 
   expect(res.status).toBe(404);
   expect(await res.json()).toEqual({ error: "presentation_not_found" });
+});
+
+const ME = TEST_AUDIENCE_ID;
+const OTHER = "b".repeat(22);
+
+function react(
+  method: "PUT" | "DELETE",
+  joinCode: string,
+  exclamationId: string,
+  kind = "wa",
+  audienceId: string | null = ME,
+) {
+  return exports.default.fetch(url(joinCode, `/exclamations/${exclamationId}/reactions/${kind}`), {
+    method,
+    headers: audienceId === null ? {} : { Cookie: `audience_id=${audienceId}` },
+  });
+}
+
+function savedReactions(presentationId: string) {
+  return createDb(env.DB)
+    .select()
+    .from(exclamationReactions)
+    .where(eq(exclamationReactions.presentationId, presentationId));
+}
+
+async function createWithComment(progress: Partial<Progress> = presenting) {
+  const created = await create();
+  await saveTestProgress(created.id, progress);
+  const comment = await saveTestExclamation(createDb(env.DB), created.id, { text: "すごい" });
+  return { ...created, comment };
+}
+
+function audienceCookie(res: Response) {
+  return res.headers.get("Set-Cookie")?.match(/^audience_id=([^;]+)/)?.[1];
+}
+
+test("発表中のコメントにリアクションを付けたとき204で保存し、そのコメントの件数を presenter と join の接続に配り、screen の接続には配らない", async () => {
+  const { id, joinCode, presenterToken, comment } = await createWithComment();
+  await saveTestReaction(createDb(env.DB), id, comment.id, { kind: "atsui", audienceId: OTHER });
+  const presenter = await connect(`presenter/${presenterToken}`);
+  const screen = await connect(`screen/${joinCode}`);
+  const audience = await connect(`join/${joinCode}`);
+
+  const res = await react("PUT", joinCode, comment.id, "wa");
+
+  expect(res.status).toBe(204);
+  expect(await savedReactions(id)).toContainEqual({
+    exclamationId: comment.id,
+    kind: "wa",
+    audienceId: ME,
+    presentationId: id,
+  });
+  const changed = {
+    type: "exclamation_reactions_changed",
+    exclamationId: comment.id,
+    counts: { wa: 1, atsui: 1 },
+  };
+  for (const { received } of [presenter, audience]) {
+    await expect.poll(() => received.length).toBe(2);
+    expect(received[1]).toEqual(changed);
+  }
+  expect(screen.received).toHaveLength(1);
+  for (const { ws } of [presenter, screen, audience]) ws.close(1000);
+});
+
+test("同じ本人が同じ種類を2回付けたとき、どちらも204で1件のままにし、2回目は配らない", async () => {
+  const { id, joinCode, comment } = await createWithComment();
+  const audience = await connect(`join/${joinCode}`);
+
+  expect((await react("PUT", joinCode, comment.id, "wa")).status).toBe(204);
+  expect((await react("PUT", joinCode, comment.id, "wa")).status).toBe(204);
+  await react("PUT", joinCode, comment.id, "atsui");
+
+  await expect.poll(() => audience.received.length).toBe(3);
+  expect(audience.received.slice(1)).toEqual([
+    { type: "exclamation_reactions_changed", exclamationId: comment.id, counts: { wa: 1 } },
+    {
+      type: "exclamation_reactions_changed",
+      exclamationId: comment.id,
+      counts: { wa: 1, atsui: 1 },
+    },
+  ]);
+  expect((await savedReactions(id)).filter((row) => row.kind === "wa")).toHaveLength(1);
+  audience.ws.close(1000);
+});
+
+test("ほかの人が付けた種類を付けたとき、件数が人数分になる", async () => {
+  const { joinCode, comment } = await createWithComment();
+  const audience = await connect(`join/${joinCode}`);
+
+  await react("PUT", joinCode, comment.id, "wa", OTHER);
+  await react("PUT", joinCode, comment.id, "wa", ME);
+
+  await expect.poll(() => audience.received.length).toBe(3);
+  expect(audience.received[2]).toEqual({
+    type: "exclamation_reactions_changed",
+    exclamationId: comment.id,
+    counts: { wa: 2 },
+  });
+  audience.ws.close(1000);
+});
+
+test("付けた種類を外したとき204で行を消し、0件の種類を除いた件数を presenter と join の接続に配り、screen の接続には配らない", async () => {
+  const { id, joinCode, presenterToken, comment } = await createWithComment();
+  await saveTestReaction(createDb(env.DB), id, comment.id);
+  const presenter = await connect(`presenter/${presenterToken}`);
+  const screen = await connect(`screen/${joinCode}`);
+  const audience = await connect(`join/${joinCode}`);
+
+  const res = await react("DELETE", joinCode, comment.id, "wa");
+
+  expect(res.status).toBe(204);
+  expect(await savedReactions(id)).toEqual([]);
+  for (const { received } of [presenter, audience]) {
+    await expect.poll(() => received.length).toBe(2);
+    expect(received[1]).toEqual({
+      type: "exclamation_reactions_changed",
+      exclamationId: comment.id,
+      counts: {},
+    });
+  }
+  expect(screen.received).toHaveLength(1);
+  for (const { ws } of [presenter, screen, audience]) ws.close(1000);
+});
+
+test("付けていない種類を外したとき204を返し、ほかの人のリアクションを消さず、配らない", async () => {
+  const { id, joinCode, comment } = await createWithComment();
+  await react("PUT", joinCode, comment.id, "wa", OTHER);
+  const audience = await connect(`join/${joinCode}`);
+
+  expect((await react("DELETE", joinCode, comment.id, "wa", ME)).status).toBe(204);
+  await react("PUT", joinCode, comment.id, "atsui", ME);
+
+  await expect.poll(() => audience.received.length).toBe(2);
+  expect(audience.received[1]).toEqual({
+    type: "exclamation_reactions_changed",
+    exclamationId: comment.id,
+    counts: { wa: 1, atsui: 1 },
+  });
+  expect(await savedReactions(id)).toHaveLength(2);
+  audience.ws.close(1000);
+});
+
+test("文章のない「！」に付けたとき404で comment_not_found を返して保存しない", async () => {
+  const { id, joinCode } = await createPresenting();
+  const reaction = await saveTestExclamation(createDb(env.DB), id);
+
+  const res = await react("PUT", joinCode, reaction.id);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "comment_not_found" });
+  expect(await savedReactions(id)).toEqual([]);
+});
+
+test("ない ID の「！」に付けたとき404で comment_not_found を返す", async () => {
+  const { joinCode } = await createWithComment();
+
+  const res = await react("PUT", joinCode, "missing");
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "comment_not_found" });
+});
+
+test("別の発表のコメントの ID で付けたとき404で comment_not_found を返して保存しない", async () => {
+  const { joinCode } = await createWithComment();
+  const other = await createWithComment();
+
+  const res = await react("PUT", joinCode, other.comment.id);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "comment_not_found" });
+  expect(await savedReactions(other.id)).toEqual([]);
+});
+
+test("ない ID の「！」から外したとき404で comment_not_found を返す", async () => {
+  const { joinCode } = await createWithComment();
+
+  const res = await react("DELETE", joinCode, "missing");
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "comment_not_found" });
+});
+
+test.each(["PUT", "DELETE"] as const)(
+  "定義にない種類を %s で送ったとき400で invalid_input を返す",
+  async (method) => {
+    const { joinCode, comment } = await createWithComment();
+
+    const res = await react(method, joinCode, comment.id, "unknown");
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_input" });
+  },
+);
+
+test("文章のない「！」から外したとき404で comment_not_found を返す", async () => {
+  const { id, joinCode } = await createPresenting();
+  const reaction = await saveTestExclamation(createDb(env.DB), id);
+
+  const res = await react("DELETE", joinCode, reaction.id);
+
+  expect(res.status).toBe(404);
+  expect(await res.json()).toEqual({ error: "comment_not_found" });
+});
+
+test("準備中の発表のコメントに付けたとき409で invalid_state を返して保存しない", async () => {
+  const { id, joinCode, comment } = await createWithComment({ state: "preparing" });
+
+  const res = await react("PUT", joinCode, comment.id);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedReactions(id)).toEqual([]);
+});
+
+test("準備中の発表のコメントから外したとき409で invalid_state を返して消さない", async () => {
+  const { id, joinCode, comment } = await createWithComment({ state: "preparing" });
+  await saveTestReaction(createDb(env.DB), id, comment.id);
+
+  const res = await react("DELETE", joinCode, comment.id);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedReactions(id)).toHaveLength(1);
+});
+
+test("終了した発表のコメントに付けたとき409で invalid_state を返して保存しない", async () => {
+  const { id, joinCode, comment } = await createWithComment({ ...presenting, state: "ended" });
+
+  const res = await react("PUT", joinCode, comment.id);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedReactions(id)).toEqual([]);
+});
+
+test("終了した発表のコメントから外したとき409で invalid_state を返して消さない", async () => {
+  const { id, joinCode, comment } = await createWithComment({ ...presenting, state: "ended" });
+  await saveTestReaction(createDb(env.DB), id, comment.id);
+
+  const res = await react("DELETE", joinCode, comment.id);
+
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "invalid_state" });
+  expect(await savedReactions(id)).toHaveLength(1);
+});
+
+test.each(["PUT", "DELETE"] as const)(
+  "発行していない文字列に %s で送ったとき404で presentation_not_found を返す",
+  async (method) => {
+    const res = await react(method, "ABC123", "missing");
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "presentation_not_found" });
+  },
+);
+
+test("cookie なしで付けたとき、22文字の本人の ID を HttpOnly の cookie で発行し、その ID で保存する", async () => {
+  const { id, joinCode, comment } = await createWithComment();
+
+  const res = await react("PUT", joinCode, comment.id, "wa", null);
+
+  expect(res.status).toBe(204);
+  const cookie = res.headers.get("Set-Cookie") ?? "";
+  expect(cookie).toMatch(/HttpOnly/);
+  expect(cookie).toMatch(/Path=\/api\/join/);
+  const issued = audienceCookie(res);
+  expect(issued).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  expect((await savedReactions(id)).map((row) => row.audienceId)).toEqual([issued]);
+});
+
+test("形の違う cookie で付けたとき、新しい本人の ID を発行して保存する", async () => {
+  const { id, joinCode, comment } = await createWithComment();
+
+  const res = await react("PUT", joinCode, comment.id, "wa", "short");
+
+  const issued = audienceCookie(res);
+  expect(issued).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  expect((await savedReactions(id)).map((row) => row.audienceId)).toEqual([issued]);
+});
+
+test("本人の ID の cookie があるとき、cookie を発行し直さない", async () => {
+  const { joinCode, comment } = await createWithComment();
+
+  const res = await react("PUT", joinCode, comment.id);
+
+  expect(res.headers.get("Set-Cookie")).toBeNull();
+});
+
+test("「！」の一覧を取ったとき、コメントごとの種類別の件数と、本人が付けた種類を返す", async () => {
+  const { id, joinCode, comment } = await createWithComment();
+  const db = createDb(env.DB);
+  const other = await saveTestExclamation(db, id, { text: "なるほど" });
+  await react("PUT", joinCode, comment.id, "atsui", ME);
+  await react("PUT", joinCode, comment.id, "wa", ME);
+  await react("PUT", joinCode, comment.id, "wa", OTHER);
+  await react("PUT", joinCode, other.id, "naruhodo", OTHER);
+
+  const res = await exports.default.fetch(url(joinCode, "/exclamations"), {
+    headers: { Cookie: `audience_id=${ME}` },
+  });
+
+  expect(res.status).toBe(200);
+  const body = await res.json<AudienceExclamationList>();
+  expect(body.reactions).toHaveLength(2);
+  expect(body.reactions).toEqual(
+    expect.arrayContaining([
+      { exclamationId: comment.id, counts: { wa: 2, atsui: 1 } },
+      { exclamationId: other.id, counts: { naruhodo: 1 } },
+    ]),
+  );
+  expect(body.myReactions).toEqual([{ exclamationId: comment.id, kinds: ["wa", "atsui"] }]);
+});
+
+test("cookie なしで「！」の一覧を取ったとき、本人の ID を発行し、本人が付けた種類を空で返す", async () => {
+  const { joinCode, comment } = await createWithComment();
+  await react("PUT", joinCode, comment.id, "wa", OTHER);
+
+  const res = await listExclamations(joinCode);
+
+  expect(audienceCookie(res)).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  const body = await res.json<AudienceExclamationList>();
+  expect(body.reactions).toEqual([{ exclamationId: comment.id, counts: { wa: 1 } }]);
+  expect(body.myReactions).toEqual([]);
 });

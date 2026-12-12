@@ -23,7 +23,7 @@
       {
         "object": "c",
         "property": "notFound",
-        "message": "失敗は c.json(apiError(コード), ステータスコード) で返す（ADR 041）"
+        "message": "失敗は c.json(apiError(コード), ステータスコード) で返す（ADR 140）"
       },
       {
         "property": "setWebSocketAutoResponse",
