@@ -74,8 +74,19 @@ img { display: block; }
 .slide { display: flex; align-items: flex-start; gap: 32px; }
 /* 最後のまとまりも、上端をいま見ているスライドを決める線まで動かせるようにする */
 .slide:last-of-type { min-height: calc(100vh - 12px - 96px); }
-/* 一覧がスライドより長いときに、一覧を読み進めてもスライドと吹き出しが画面に残るようにする */
-.slide-frame { position: sticky; top: 16px; flex: 1; min-width: 0; border: 1px solid #777777; }
+/* 一覧がスライドより長いときに、一覧を読み進めても見出しの行とスライドと吹き出しが画面に残るようにする */
+.slide-side { position: sticky; top: 16px; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+/* 文章のない「！」がないスライドでも高さを保ち、まとまりごとに画像の上端の位置をそろえる */
+.slide-heading { display: flex; align-items: center; justify-content: space-between; column-gap: 16px; min-height: 32px; font-weight: 700; }
+/* 「/ 12」の前の間は字の空白で取り、文字として読んだときも「3 / 12」になるようにする */
+.slide-number { white-space: nowrap; }
+.slide-number-current { font-size: 20px; }
+.slide-number-total { font-size: 14px; color: #7f7f7f; }
+/* 数の組が1行に入らない幅では、組を縮めずに折り返す */
+.textless-counts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; }
+.textless-count { display: flex; align-items: center; gap: 4px; font-size: 16px; }
+.textless-icon { width: 24px; height: 24px; }
+.slide-frame { border: 1px solid #777777; }
 .slide-canvas { position: relative; }
 .slide-image { width: 100%; height: auto; }
 
@@ -118,7 +129,7 @@ img { display: block; }
   .cloud { gap: 16px; padding: 24px 48px; }
   .slide { break-before: page; }
   .slide:last-of-type { min-height: 0; }
-  .slide-frame { position: static; }
+  .slide-side { position: static; }
   .callout { display: none; }
   .marker[aria-pressed="true"] { display: block; }
   .page:has(.callout[aria-pressed="true"]) .marker { opacity: 1; }

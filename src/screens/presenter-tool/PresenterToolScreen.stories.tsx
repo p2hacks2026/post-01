@@ -158,6 +158,7 @@ const meta = {
     onCopyJoinLinkFailed: fn(),
     onStartTimer: fn(),
     onResetTimer: fn(),
+    onPrepare: fn(),
     onEnd: fn(),
   },
   render: (args) => (
@@ -326,7 +327,18 @@ export const EndConfirmation: Story = {
     const dialog = await within(canvasElement.ownerDocument.body).findByRole("alertdialog", {
       name: "発表を終了しますか？",
     });
-    await expect(dialog).toHaveAccessibleDescription("終了すると、発表を再開できません");
+    await expect(dialog).toHaveAccessibleDescription("");
+  },
+};
+
+export const PrepareConfirmation: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "発表メニュー" }));
+    await userEvent.click(await body.findByRole("menuitem", { name: "準備に戻る" }));
+    await expect(
+      await body.findByRole("alertdialog", { name: "準備に戻りますか？" }),
+    ).toBeVisible();
   },
 };
 
@@ -453,6 +465,19 @@ export const SlideNavigation: Story = {
     await userEvent.click(await body.findByRole("menuitem", { name: "発表をやり直す" }));
     await expect(args.onResetTimer).toHaveBeenCalledOnce();
     await expect(await canvas.findByRole("button", { name: "発表計測スタート" })).toBeVisible();
+
+    await userEvent.click(menu);
+    await userEvent.click(await body.findByRole("menuitem", { name: "準備に戻る" }));
+    (await body.findByRole("button", { name: "キャンセル" })).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(body.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await expect(args.onPrepare).not.toHaveBeenCalled();
+    await shows(3);
+    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
+    await userEvent.click(menu);
+    await userEvent.click(await body.findByRole("menuitem", { name: "準備に戻る" }));
+    await userEvent.click(await body.findByRole("button", { name: "準備に戻る" }));
+    await expect(args.onPrepare).toHaveBeenCalledOnce();
 
     const end = canvas.getByRole("button", { name: "終了" });
     moveFocus(end, "tab");
