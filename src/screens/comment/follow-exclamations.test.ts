@@ -43,7 +43,12 @@ function setup() {
   );
   const respond = async (index: number, ids: string[] | null) => {
     loads[index]!.resolve(
-      ids && { exclamations: ids.map(exclamation), exclamationWords: [], timeOrigin: null },
+      ids && {
+        exclamations: ids.map(exclamation),
+        exclamationWords: [],
+        reactions: [],
+        timeOrigin: null,
+      },
     );
     await Promise.resolve();
   };

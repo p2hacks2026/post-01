@@ -60,6 +60,7 @@ export function updateProjection(
       };
     }
     case "exclamation_words_added":
+    case "exclamation_reactions_changed":
     case "timer_changed":
       return projection;
     // 新しい画像の URL は、ProjectionScreenContainer が発表を引き直して使う

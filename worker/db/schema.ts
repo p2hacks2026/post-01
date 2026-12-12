@@ -90,3 +90,18 @@ export const exclamationWords = sqliteTable(
     index("exclamation_words_presentation_id_idx").on(table.presentationId),
   ],
 );
+
+// 1つのコメントの1つの種類につき、1人1行
+export const exclamationReactions = sqliteTable(
+  "exclamation_reactions",
+  {
+    exclamationId: text("exclamation_id").notNull(),
+    kind: text("kind").$type<ExclamationKindId>().notNull(),
+    audienceId: text("audience_id").notNull(),
+    presentationId: text("presentation_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.exclamationId, table.kind, table.audienceId] }),
+    index("exclamation_reactions_presentation_id_idx").on(table.presentationId),
+  ],
+);

@@ -15,7 +15,12 @@ import { createDb } from "../db";
 import { presentations } from "../db/schema";
 import { saveExclamationWords } from "../db/words";
 import app from "../index";
-import { createTestPresentation, saveTestExclamation, saveTestProgress } from "../test-helpers";
+import {
+  createTestPresentation,
+  saveTestExclamation,
+  saveTestProgress,
+  saveTestReaction,
+} from "../test-helpers";
 import { SLIDE_IMAGES_BODY_MAX_BYTES } from "../validators";
 
 const url = (token: string, path = "") => `http://example.com/api/presenter/${token}${path}`;
@@ -1283,10 +1288,17 @@ test("経過時間を始めていない発表中の発表で「！」の一覧�
   const later = await saveTestExclamation(db, id, { sentAt: STARTED_AT + 2000 });
   const earlier = await saveTestExclamation(db, id, { text: "すごい", sentAt: STARTED_AT + 1000 });
   const words = await saveExclamationWords(db, id, earlier.id, [{ text: "すごい" }]);
+  await saveTestReaction(db, id, earlier.id, { kind: "wa" });
+  await saveTestReaction(db, id, earlier.id, { kind: "atsui" });
 
   expect(await listExclamations(presenterToken)).toEqual({
     status: 200,
-    body: { exclamations: [earlier, later], exclamationWords: [words], timeOrigin: STARTED_AT },
+    body: {
+      exclamations: [earlier, later],
+      exclamationWords: [words],
+      reactions: [{ exclamationId: earlier.id, counts: { wa: 1, atsui: 1 } }],
+      timeOrigin: STARTED_AT,
+    },
   });
 });
 
@@ -1326,7 +1338,7 @@ test("準備中の発表で「！」の一覧を取ったとき200で空の一�
 
   expect(await listExclamations(presenterToken)).toEqual({
     status: 200,
-    body: { exclamations: [], exclamationWords: [], timeOrigin: null },
+    body: { exclamations: [], exclamationWords: [], reactions: [], timeOrigin: null },
   });
 });
 

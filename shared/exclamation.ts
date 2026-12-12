@@ -33,11 +33,31 @@ export type ExclamationWords = {
   words: Word[];
 };
 
+// 0件の種類はキーを入れない
+export type ReactionCounts = Partial<Record<ExclamationKindId, number>>;
+
+export type ExclamationReactions = {
+  exclamationId: string;
+  counts: ReactionCounts;
+};
+
+export type MyReactions = {
+  exclamationId: string;
+  kinds: ExclamationKindId[];
+};
+
 export type ExclamationList = {
   exclamations: Exclamation[];
   // 言葉を取り出し終えた「！」だけが入る
   exclamationWords: ExclamationWords[];
+  // リアクションが1件以上付いたコメントだけが入る
+  reactions: ExclamationReactions[];
   timeOrigin: number | null;
+};
+
+export type AudienceExclamationList = ExclamationList & {
+  // 一覧を取った本人が付けた種類で、付けたコメントだけが入る
+  myReactions: MyReactions[];
 };
 
 const ratio = z.number().min(0).max(1);
