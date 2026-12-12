@@ -6,9 +6,15 @@ import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import type { SharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { NO_REACTIONS, setMyReaction, type CommentReactions } from "./comment-reactions";
-import { slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
+import {
+  createSlideFollowState,
+  clampSlideNumber,
+  onPresenterSlideChanged,
+  returnToLatest,
+  selectViewingSlide,
+} from "./slide-follow";
 import type { ArrivedExclamation } from "./useExclamationBubbles";
 
 const join = client.api.join[":joinCode"];
@@ -25,18 +31,26 @@ export function CommentScreenContainer({
   username,
   presentation,
   currentSlide,
+  visibleSlideCount,
   connection: { listen, status },
 }: {
   joinCode: string;
   username: string;
   presentation: AudiencePresentation;
   currentSlide: number | null;
+  visibleSlideCount: number;
   connection: SharedPresentationConnection;
 }) {
-  const [heldSlide, setHeldSlide] = useState<number | null>(null);
+  const presenterSlide =
+    currentSlide === null || visibleSlideCount === 0
+      ? null
+      : clampSlideNumber(currentSlide, visibleSlideCount);
+  const [hasDraftText, setHasDraftText] = useState(false);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   const [arrivedExclamations, setArrivedExclamations] = useState<readonly ArrivedExclamation[]>([]);
   const [reactions, setReactions] = useState<CommentReactions>(NO_REACTIONS);
+  const [slideFollow, setSlideFollow] = useState(() => createSlideFollowState(presenterSlide));
+  const { viewingSlide } = slideFollow;
 
   useEffect(
     () =>
@@ -53,6 +67,15 @@ export function CommentScreenContainer({
       ),
     [listen, joinCode],
   );
+
+  if (
+    slideFollow.presenterSlide !== presenterSlide ||
+    (viewingSlide !== null && viewingSlide > visibleSlideCount)
+  ) {
+    setSlideFollow(
+      onPresenterSlideChanged(slideFollow, presenterSlide, visibleSlideCount, hasDraftText),
+    );
+  }
 
   // 返事を待たずに件数と枠を変え、2xx 以外なら逆の操作で戻す。件数はあとから届くメッセージで置き換わる
   async function react(exclamationId: string, kind: ExclamationKindId, on: boolean) {
@@ -77,21 +100,28 @@ export function CommentScreenContainer({
     if (res.status !== 201) throw new Error(`POST exclamations failed: ${res.status}`);
   }
 
-  const slideNumber = slideToShow(currentSlide, heldSlide);
-  const imageUrl =
-    slideNumber === null ? undefined : presentation.slides[slideNumber - 1]?.imageUrl;
+  const visibleSlides = presentation.slides.slice(0, visibleSlideCount).map((slide, index) => ({
+    slideNumber: index + 1,
+    imageUrl: slide.imageUrl,
+  }));
   return (
     <>
-      {slideNumber !== null && imageUrl !== undefined && (
+      {viewingSlide !== null && (
         <CommentScreen
-          slideNumber={slideNumber}
-          slideImageUrl={imageUrl}
+          slideNumber={viewingSlide}
+          slides={visibleSlides}
+          presenterSlide={slideFollow.presenterSlide}
+          hasSlideUpdate={slideFollow.hasUpdate}
           exclamations={exclamations}
           arrivedExclamations={arrivedExclamations}
           reactions={reactions}
           onReact={(exclamationId, kind, on) => void react(exclamationId, kind, on)}
           onSubmit={submit}
-          onInputOpenChange={(open) => setHeldSlide(open ? slideNumber : null)}
+          onInputOpenChange={setHasDraftText}
+          onViewingSlideChange={(nextSlide) =>
+            setSlideFollow((previous) => selectViewingSlide(previous, nextSlide))
+          }
+          onReturnToLatest={() => setSlideFollow(returnToLatest)}
         />
       )}
       <ConnectionLostNotice status={status} />

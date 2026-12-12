@@ -61,7 +61,7 @@ export function CommentPanel({
           className="-mx-1.5 -my-1.5 h-[calc(100%+12px)] overflow-y-auto px-1.5 py-1.5"
         >
           <ol className="flex min-h-full flex-col justify-end gap-3.5">
-            {feed.map(({ exclamation, dividerBefore }) => (
+            {feed.map(({ exclamation, dividerBefore, slideTag }) => (
               <Fragment key={exclamation.id}>
                 {dividerBefore !== null && (
                   <li className="flex items-center gap-2 text-xs text-light-text-placeholder">
@@ -73,6 +73,7 @@ export function CommentPanel({
                 <li>
                   <CommentItem
                     exclamation={exclamation}
+                    slideTag={slideTag}
                     reactions={renderReactions(exclamation.id)}
                     highlighted={isCommentHighlighted?.(exclamation.id) ?? false}
                     onHoverChange={

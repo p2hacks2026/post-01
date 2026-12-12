@@ -1,6 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import { expect, test } from "vitest";
-import { addExclamations, cursorDraftPosition, slideToShow } from "./comment-state";
+import { addExclamations, cursorDraftPosition } from "./comment-state";
 
 function exclamation(id: string, slideNumber = 1): Exclamation {
   return {
@@ -46,15 +46,6 @@ test("開いたときの一覧が空なら、つないだあとの一覧の「�
   const opened = addExclamations([], []);
   expect(opened).toEqual([]);
   expect(ids(addExclamations(opened, [exclamation("a")]))).toEqual(["a"]);
-});
-
-test("入力の枠が出ていないときは、現在のスライドを出す", () => {
-  expect(slideToShow(3, null)).toBe(3);
-});
-
-test("入力の枠が出ている間は、現在のスライドが変わっても枠を出したスライドを出す", () => {
-  expect(slideToShow(4, 3)).toBe(3);
-  expect(slideToShow(null, 3)).toBe(3);
 });
 
 test("スライド上にカーソルがあり既存の「！」にホバーしていないときはプレビュー位置を返す", () => {
