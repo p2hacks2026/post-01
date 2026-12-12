@@ -70,6 +70,12 @@ test("文章を出さない設定（0 以下）のときと、文章が空白だ
   expect(blank.animations[0]?.holdMs).toBeUndefined();
 });
 
+test("再生中に同じ新着を受け取っても、開始回数と終了時刻を変えない", () => {
+  const item = exclamation("a", { text: "すごい" });
+  const shown = arrive(createSlideAnimationState(1), item, 0);
+  expect(arrive(shown, item, 300)).toBe(shown);
+});
+
 test("違うスライドに置かれたものと、位置のないコメントには出さない", () => {
   const initial = createSlideAnimationState(1);
   expect(arrive(initial, exclamation("a", { slideNumber: 2 }), 0)).toBe(initial);
