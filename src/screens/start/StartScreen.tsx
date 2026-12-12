@@ -3,12 +3,19 @@ import { cardClass, cardInputClass } from "../../components/card";
 import { PremoteLogo } from "../../components/PremoteLogo";
 import { useState, type ReactNode } from "react";
 
-type StartScreenProps = { view: "form"; onJoin: (username: string) => void } | { view: "waiting" };
+// waiting の resuming は、一度始まった発表が準備に戻っている間に true にする
+type StartScreenProps =
+  | { view: "form"; onJoin: (username: string) => void }
+  | { view: "waiting"; resuming: boolean };
 
 export function StartScreen(props: StartScreenProps) {
   return (
     <main className="flex min-h-dvh bg-dark-bg p-4">
-      {props.view === "form" ? <JoinCard onJoin={props.onJoin} /> : <WaitingCard />}
+      {props.view === "form" ? (
+        <JoinCard onJoin={props.onJoin} />
+      ) : (
+        <WaitingCard resuming={props.resuming} />
+      )}
     </main>
   );
 }
@@ -62,21 +69,32 @@ function JoinCard({ onJoin }: { onJoin: (username: string) => void }) {
   );
 }
 
-function WaitingCard() {
+function WaitingCard({ resuming }: { resuming: boolean }) {
   return (
     // スマホの幅で語の途中で折り返さないよう、<wbr> の位置でだけ折り返す
     <Card className="gap-4 text-center wrap-anywhere [word-break:keep-all]">
       <h1 className="text-[28px] font-bold">
         発表が
         <wbr />
-        始まるまで
-        <wbr />
-        お待ち
-        <wbr />
-        ください
+        {resuming ? (
+          // 「お待ち」と「ください」の間で折り返すと1行目が長くなるので、「お待ちください」はまとめる
+          <>
+            再開するまで
+            <wbr />
+            お待ちください
+          </>
+        ) : (
+          <>
+            始まるまで
+            <wbr />
+            お待ち
+            <wbr />
+            ください
+          </>
+        )}
       </h1>
       <p className="text-light-border">
-        始まると、
+        {resuming ? "再開すると、" : "始まると、"}
         <wbr />
         この画面が
         <wbr />

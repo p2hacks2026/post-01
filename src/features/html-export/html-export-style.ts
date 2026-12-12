@@ -65,17 +65,28 @@ img { display: block; }
 .count-number { font-size: 40px; line-height: 1; }
 .count-name { font-size: 12px; letter-spacing: 0.01em; }
 
-/* Figma のフレームは、見出しも言葉と同じ Noto Sans JP の太字にしている */
-.cloud { display: flex; flex-direction: column; gap: 32px; padding: 48px; font-family: "Noto Sans JP", system-ui, sans-serif; }
-.box-heading { font-size: 16px; font-weight: 700; line-height: 1.18; }
+/* 振り返り画面の見出し・余白と同じ値にする */
+.cloud { display: flex; flex-direction: column; gap: 16px; padding: 24px; font-family: "Noto Sans JP", system-ui, sans-serif; }
+.box-heading { font-size: 20px; font-weight: 700; line-height: 1.18; }
 /* 言葉は Noto Sans JP の太字で形を測って置いたので、同じ書体で描く */
 .cloud-words { display: block; width: 100%; max-width: ${CLOUD_AREA[0]}px; height: auto; margin: 0 auto; font-family: "Noto Sans JP", system-ui, sans-serif; font-weight: 700; }
 
 .slide { display: flex; align-items: flex-start; gap: 32px; }
 /* 最後のまとまりも、上端をいま見ているスライドを決める線まで動かせるようにする */
 .slide:last-of-type { min-height: calc(100vh - 12px - 96px); }
-/* 一覧がスライドより長いときに、一覧を読み進めてもスライドと吹き出しが画面に残るようにする */
-.slide-frame { position: sticky; top: 16px; flex: 1; min-width: 0; border: 1px solid #777777; }
+/* 一覧がスライドより長いときに、一覧を読み進めても見出しの行とスライドと吹き出しが画面に残るようにする */
+.slide-side { position: sticky; top: 16px; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+/* 文章のない「！」がないスライドでも高さを保ち、まとまりごとに画像の上端の位置をそろえる */
+.slide-heading { display: flex; align-items: center; justify-content: space-between; column-gap: 16px; min-height: 32px; font-weight: 700; }
+/* 「/ 12」の前の間は字の空白で取り、文字として読んだときも「3 / 12」になるようにする */
+.slide-number { white-space: nowrap; }
+.slide-number-current { font-size: 20px; }
+.slide-number-total { font-size: 14px; color: #7f7f7f; }
+/* 数の組が1行に入らない幅では、組を縮めずに折り返す */
+.textless-counts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; }
+.textless-count { display: flex; align-items: center; gap: 4px; font-size: 16px; }
+.textless-icon { width: 24px; height: 24px; }
+.slide-frame { border: 1px solid #777777; }
 .slide-canvas { position: relative; }
 .slide-image { width: 100%; height: auto; }
 
@@ -115,10 +126,10 @@ img { display: block; }
   .page { padding: 0; gap: 24px; }
   /* A4 横の1ページ目に、発表名からワードクラウドまでが収まるよう、余白を詰める */
   .summary { gap: 16px; break-inside: avoid; }
-  .cloud { gap: 16px; padding: 24px 48px; }
+  .cloud { gap: 12px; padding: 20px 24px; }
   .slide { break-before: page; }
   .slide:last-of-type { min-height: 0; }
-  .slide-frame { position: static; }
+  .slide-side { position: static; }
   .callout { display: none; }
   .marker[aria-pressed="true"] { display: block; }
   .page:has(.callout[aria-pressed="true"]) .marker { opacity: 1; }
