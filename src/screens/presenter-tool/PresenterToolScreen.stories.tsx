@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { expect, fn, spyOn, waitFor, within } from "storybook/test";
 import { useNotice, usePersistentNotice } from "../../components/Notice";
 import { slideNumberAfter } from "../../features/display-window/slide-keys";
@@ -9,6 +10,7 @@ import { countWords } from "../../features/exclamation/word-cloud";
 import { WordCloud } from "../../features/exclamation/WordCloud";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { PresenterToolScreen, type PresenterToolScreenProps } from "./PresenterToolScreen";
+import { type TextlessExclamationGroup, textlessExclamationGroups } from "./recent-exclamations";
 import type { RecentExclamation } from "./RecentExclamations";
 import currentImageUrl from "./stories/current-slide.webp";
 import nextImageUrl from "./stories/next-slide.webp";
@@ -53,6 +55,14 @@ const recent: RecentExclamation[] = [
     presentationTime: "0:10",
     text: "可愛くなれて嬉しいナ😍",
   },
+];
+
+// Figma 717:10710 の横レーンと同じ並び
+const defaultTextless: TextlessExclamationGroup[] = [
+  { id: "t-kininaru", kind: "kininaru", count: 3 },
+  { id: "t-omoshiroi", kind: "omoshiroi", count: 1 },
+  { id: "t-wa", kind: "wa", count: 2 },
+  { id: "t-naruhodo", kind: "naruhodo", count: 1 },
 ];
 
 function cloudWordsFrom(entries: readonly [string, number, ExclamationKindId][]) {
@@ -157,6 +167,7 @@ const meta = {
     slides,
     currentSlide: 4,
     exclamations: recent,
+    textlessExclamations: defaultTextless,
     exclamationsLoading: false,
     elapsedTime: "0:12",
     joinUrl: "https://example.com/join/123456",
@@ -194,7 +205,7 @@ export const BeforeStart: Story = {
 export const TimerNotLoaded: Story = { args: { elapsedTime: undefined } };
 
 export const LastSlide: Story = {
-  args: { currentSlide: slides.length, exclamations: [] },
+  args: { currentSlide: slides.length, exclamations: [], textlessExclamations: [] },
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByText("最後のスライドです")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "次のスライド" })).toBeDisabled();
@@ -215,6 +226,7 @@ export const LastSlide: Story = {
 export const NoExclamations: Story = {
   args: {
     exclamations: [],
+    textlessExclamations: [],
     wordCloud: (
       <WordCloud words={[]} variant="presenterTool" emptyText="コメントはまだありません" />
     ),
@@ -222,12 +234,33 @@ export const NoExclamations: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("「！」はまだありません")).toBeVisible();
     await expect(canvas.getByText("コメントはまだありません")).toBeVisible();
+    await expect(canvas.queryByLabelText("文章のない「！」の新着")).not.toBeInTheDocument();
+  },
+};
+
+export const TextlessOnly: Story = {
+  args: {
+    exclamations: [],
+    textlessExclamations: defaultTextless,
+    wordCloud: (
+      <WordCloud words={[]} variant="presenterTool" emptyText="コメントはまだありません" />
+    ),
+  },
+  play: async ({ canvas }) => {
+    const recentCard = within(canvas.getByRole("region", { name: "みんなの新着！" }));
+    const lane = recentCard.getByLabelText("文章のない「！」の新着");
+    await expect(lane).toBeVisible();
+    await expect(within(lane).getByText("キニナル！")).toBeVisible();
+    await expect(within(lane).getByText("×3")).toBeVisible();
+    await expect(within(lane).getByText("×2")).toBeVisible();
+    await expect(recentCard.getByText("「！」はまだありません")).toBeVisible();
   },
 };
 
 export const LoadingExclamations: Story = {
   args: {
     exclamations: [],
+    textlessExclamations: [],
     exclamationsLoading: true,
     elapsedTime: undefined,
     wordCloud: (
@@ -237,6 +270,7 @@ export const LoadingExclamations: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.queryByText("「！」はまだありません")).not.toBeInTheDocument();
     await expect(canvas.queryByText("コメントはまだありません")).not.toBeInTheDocument();
+    await expect(canvas.queryByLabelText("文章のない「！」の新着")).not.toBeInTheDocument();
     const recentRegion = canvas.getByRole("region", { name: "みんなの新着！" });
     const cloudRegion = canvas.getByRole("region", { name: "みんなの注目！" });
     await expect(recentRegion).toHaveAttribute("aria-busy", "true");
@@ -737,6 +771,7 @@ export const SmallestTargetSize: Story = {
   globals: { viewport: { value: "smallestTarget" } },
   args: {
     elapsedTime: null,
+    textlessExclamations: [],
     exclamations: Array.from({ length: 6 }, (_, i) => ({
       id: String(i),
       slideNumber: i % 2 === 0 ? 12 : 1,
@@ -795,6 +830,248 @@ export const BelowTargetSize: Story = {
     await expect(getComputedStyle(timer).fontSize).toBe("64px");
     await expect(timer.getBoundingClientRect().width).toBeLessThanOrEqual(
       timer.parentElement!.clientWidth,
+    );
+  },
+};
+
+export const SmallestTargetSizeWithTextless: Story = {
+  globals: { viewport: { value: "smallestTarget" } },
+  args: {
+    elapsedTime: null,
+    exclamations: [
+      ...recent,
+      {
+        id: "4",
+        slideNumber: 2,
+        kind: "kininaru",
+        username: "聴取者",
+        presentationTime: "0:08",
+        text: "その仕組みをもっと聞きたい",
+      },
+      {
+        id: "5",
+        slideNumber: 1,
+        kind: "atsui",
+        username: "聴取者",
+        presentationTime: "開始前",
+        text: "最初のスライドから引き込まれた",
+      },
+    ],
+    textlessExclamations: defaultTextless,
+    wordCloud: tightCloud,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const page = canvasElement.ownerDocument.documentElement;
+    await expect([page.clientWidth, page.clientHeight]).toEqual([1280, 640]);
+    await expect([page.scrollWidth, page.scrollHeight]).toEqual([1280, 640]);
+    await loadFont();
+    const recentCard = within(canvas.getByRole("region", { name: "みんなの新着！" }));
+    const lane = recentCard.getByLabelText("文章のない「！」の新着");
+    await expect(lane).toBeVisible();
+    const list = recentCard.getByRole("list");
+    await expect(lane.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      list.getBoundingClientRect().top + 1,
+    );
+    const { bottom } = list.getBoundingClientRect();
+    const visible = recentCard
+      .getAllByRole("listitem")
+      .filter((item) => item.getBoundingClientRect().bottom <= bottom);
+    await expect(visible.length).toBeGreaterThanOrEqual(2);
+    await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    await expectAllTightWords(canvasElement);
+  },
+};
+
+const INITIAL_LIVE_TEXTLESS: Exclamation[] = [
+  {
+    id: "l-1",
+    slideNumber: 1,
+    position: null,
+    kind: "naruhodo",
+    text: null,
+    username: null,
+    sentAt: 1000,
+  },
+  {
+    id: "l-2",
+    slideNumber: 2,
+    position: null,
+    kind: "wa",
+    text: null,
+    username: null,
+    sentAt: 2000,
+  },
+  {
+    id: "l-3",
+    slideNumber: 2,
+    position: null,
+    kind: "wa",
+    text: null,
+    username: null,
+    sentAt: 2100,
+  },
+  {
+    id: "l-4",
+    slideNumber: 3,
+    position: null,
+    kind: "omoshiroi",
+    text: null,
+    username: null,
+    sentAt: 3000,
+  },
+  {
+    id: "l-5",
+    slideNumber: 4,
+    position: null,
+    kind: "kininaru",
+    text: null,
+    username: null,
+    sentAt: 4000,
+  },
+  {
+    id: "l-6",
+    slideNumber: 4,
+    position: null,
+    kind: "kininaru",
+    text: null,
+    username: null,
+    sentAt: 4100,
+  },
+  {
+    id: "l-7",
+    slideNumber: 4,
+    position: null,
+    kind: "kininaru",
+    text: null,
+    username: null,
+    sentAt: 4200,
+  },
+];
+
+function LiveTextlessScreen(props: PresenterToolScreenProps) {
+  const [raw, setRaw] = useState<readonly Exclamation[]>(INITIAL_LIVE_TEXTLESS);
+  const [elapsedSeconds, setElapsedSeconds] = useState(12);
+  const textlessExclamations = useMemo(() => textlessExclamationGroups(raw), [raw]);
+  const append = (kind: ExclamationKindId) => {
+    setRaw((current) => [
+      ...current,
+      {
+        id: `live-${current.length + 1}`,
+        slideNumber: 4,
+        position: null,
+        kind,
+        text: null,
+        username: null,
+        sentAt: 5000 + current.length * 100,
+      },
+    ]);
+  };
+  return (
+    <div className="relative">
+      <PresenterToolScreen
+        {...props}
+        elapsedTime={`0:${String(elapsedSeconds).padStart(2, "0")}`}
+        textlessExclamations={textlessExclamations}
+      />
+      <div
+        role="toolbar"
+        aria-label="文章のない「！」の送信シミュレーション"
+        className="fixed top-3 left-3 z-50 flex flex-wrap gap-1.5 rounded-lg border border-dark-border bg-dark-surface/95 p-1.5 shadow-lg"
+      >
+        {EXCLAMATION_KINDS.map((kind) => (
+          <button
+            key={kind.id}
+            type="button"
+            onClick={() => append(kind.id)}
+            className="rounded border border-dark-border bg-dark-bg px-2 py-1 text-xs font-bold text-dark-text hover:border-dark-text/40"
+          >
+            {`${kind.name}を追加`}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setElapsedSeconds((seconds) => seconds + 1)}
+          className="rounded border border-dark-border bg-dark-bg px-2 py-1 text-xs font-bold text-dark-text hover:border-dark-text/40"
+        >
+          タイマーを1秒進める
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export const TextlessStreamLive: Story = {
+  render: (args) => <LiveTextlessScreen {...args} />,
+  play: async ({ canvas, userEvent }) => {
+    const recentCard = within(canvas.getByRole("region", { name: "みんなの新着！" }));
+    const lane = recentCard.getByLabelText("文章のない「！」の新着");
+    const track = lane.firstElementChild as HTMLElement;
+
+    const headBefore = track.children[0] as HTMLElement;
+    const secondBefore = track.children[1] as HTMLElement;
+    const headLeftBefore = headBefore.getBoundingClientRect().left;
+    const secondLeftBefore = secondBefore.getBoundingClientRect().left;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    await expect(within(lane).getByText("キニナル！")).toBeVisible();
+    await expect(within(lane).getByText("×3")).toBeVisible();
+
+    // 同じ種類を連打すると先頭の同一 DOM ノードのまま ×4 に増え、タイマー再描画でもアニメーションが打ち切られない
+    await userEvent.click(canvas.getByRole("button", { name: "キニナル！を追加" }));
+    await expect(track.children[0]).toBe(headBefore);
+    await expect(within(headBefore).getByText("×4")).toBeVisible();
+    const bumpAnimation = headBefore.getAnimations()[0];
+    if (!reducedMotion) {
+      await expect(bumpAnimation?.playState).toBe("running");
+    }
+
+    await userEvent.click(canvas.getByRole("button", { name: "タイマーを1秒進める" }));
+    await expect(canvas.getByRole("timer")).toHaveTextContent("0:13");
+    if (!reducedMotion) {
+      await expect(bumpAnimation?.playState).toBe("running");
+    }
+
+    // 続けて別種類を2件連続で送ると、前のスライド途中の位置から飛ばずに右へ継続移動する
+    await userEvent.click(canvas.getByRole("button", { name: "アツイ！を追加" }));
+    const firstSlide = headBefore.getAnimations()[0];
+    if (!reducedMotion) {
+      await expect(firstSlide?.playState).toBe("running");
+    }
+
+    const leftRightBeforeSecond = headBefore.getBoundingClientRect().left;
+    // 1件目のスライド中に間を置かず2件目を到着させる
+    canvas.getByRole("button", { name: "ワァ！を追加" }).click();
+    await waitFor(() => expect(track.children[2]).toBe(headBefore));
+
+    const leftRightAfterSecond = headBefore.getBoundingClientRect().left;
+    if (!reducedMotion) {
+      const secondSlide = headBefore.getAnimations()[0];
+      await expect(secondSlide?.playState).toBe("running");
+      await expect(secondSlide).not.toBe(firstSlide);
+      const startTransform = String(
+        (secondSlide?.effect as KeyframeEffect | null)?.getKeyframes()[0]?.transform ?? "",
+      );
+      const match = /translateX\((-?\d+(?:\.\d+)?)px\)/.exec(startTransform);
+      const startFrom = match ? Number(match[1]) : 0;
+      // 位置計測前に cancel() されていた場合は 2 件目の押し出し幅（約 -30px）だけになる。途中位置を引き継いでいるためそれより大きく負になる
+      await expect(startFrom).toBeLessThan(-50);
+      // 2件目到着の前後で表示位置が先へ飛ばず連続していること
+      await expect(Math.abs(leftRightAfterSecond - leftRightBeforeSecond)).toBeLessThan(20);
+    }
+
+    // 新着チップは透明からスケールして出てくるので、表示されるまで待つ
+    await waitFor(() => expect(within(lane).getByText("ワァ！")).toBeVisible());
+    await expect(within(headBefore).queryByText("キニナル！")).not.toBeInTheDocument();
+    await expect(within(headBefore).getByText("×4")).toBeVisible();
+    await waitFor(async () => {
+      await expect(headBefore.getBoundingClientRect().left).toBeGreaterThan(headLeftBefore);
+      await expect(secondBefore.getBoundingClientRect().left).toBeGreaterThan(secondLeftBefore);
+    });
+
+    // 新しい先頭をさらに同種連打すると ×2 になる
+    await userEvent.click(canvas.getByRole("button", { name: "ワァ！を追加" }));
+    await waitFor(() =>
+      expect(within(track.children[0] as HTMLElement).getByText("×2")).toBeVisible(),
     );
   },
 };
