@@ -63,7 +63,7 @@ bun run dev
 | スタイル | Tailwind CSS | [003](docs/adr/003-style-with-tailwind-css.md) |
 | UI の部品 | Base UI の上に自作する | [004](docs/adr/004-build-ui-components-on-base-ui.md) |
 | アイコン | Tabler Icons | [025](docs/adr/025-use-tabler-icons.md) |
-| アニメーション | lottie-web の軽いビルド。「！」の種類の Lottie を SVG で再生する | [141](docs/adr/141-play-kind-animations-with-lottie-web-light-and-look-up-by-kind-id.md) |
+| アニメーション | lottie-web の軽いビルド。「！」の種類の Lottie を SVG で再生する | [144](docs/adr/144-play-kind-animations-with-lottie-web-light-and-look-up-by-kind-id.md) |
 | デザインの確認 | Storybook。画面の stories は、Preview では出しにくい状態がある画面にだけ書く | [027](docs/adr/027-write-screen-stories-only-for-states-hard-to-reproduce.md) |
 | lint と整形 | oxlint、oxfmt。型情報を使うルールも実行する | [073](docs/adr/073-lint-with-oxlint-including-type-aware-rules-and-format-with-oxfmt.md) |
 | パッケージマネージャー | bun | [007](docs/adr/007-use-bun-as-package-manager.md) |
