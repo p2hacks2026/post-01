@@ -74,7 +74,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
     [sectionIdPrefix],
   );
 
-  // 画像はスクロールする場所の上の余白のすぐ下に止まるので、その位置を線にして、止まっているまとまりを求める
+  // 見出しの行と画像はスクロールする場所の上の余白のすぐ下に止まるので、その位置を線にして、止まっているまとまりを求める
   useEffect(() => {
     const scroller = contentRef.current?.parentElement;
     if (!scroller) return;
@@ -151,6 +151,7 @@ export function ReviewScreen(props: ReviewScreenProps) {
             <SlideSection
               id={sectionId(index)}
               slideNumber={index + 1}
+              slideCount={slides.length}
               slide={slide}
               timeOrigin={timeOrigin}
               selectedId={selectedExclamationId}

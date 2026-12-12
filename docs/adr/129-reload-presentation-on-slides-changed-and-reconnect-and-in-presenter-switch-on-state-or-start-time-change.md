@@ -46,11 +46,11 @@ PDF の入れ直しを完了すると、`slides_changed` が3種類すべての�
 
 ### 104 から変えた決定
 
-- 引き直すのは、発表を引いた値を持っている部分にする（104 の理由）。発表者用 URL では、切り替える部分が発表を持ち、発表準備画面と発表者ツール画面に渡す（[129](129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）。状態が変わったときも、この部分が引き直す
+- 引き直すのは、発表を引いた値を持っている部分にする（104 の理由）。発表者用 URL では、切り替える部分が発表を持ち、発表準備画面と発表者ツール画面に渡す（[130](130-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）。状態が変わったときも、この部分が引き直す
 - 発表準備画面と発表者ツール画面は、渡された発表を state の初期値に使い、表示したあとに変わった値を読まない。そのため、引き直した発表がそろうまで画面を出さない
 - 引いた発表がいつのものかは、応答の状態と開始の時刻で分かる。状態が変わったことは、Durable Object が値を保存したあとに配る（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。メッセージが届いたあとに引いた応答の状態は、そのメッセージの状態か、それより後の状態になる。後の状態だったときは、メッセージの状態と違うので、もう一度引き直す
 - 状態だけを比べると、状態が一周して同じ値に戻ったときに見分けられない。発表者用 URL を2つの画面で開き、片方が切れている間にもう片方で開始して準備に戻すと、つなぎ直した側には準備中の `snapshot` が届き、開いたときの準備中の発表と状態が同じになる。引き直しが失敗したあとに別の画面で準備に戻したときも同じである。開始の時刻は開始と発表に戻す操作のたびに書き直され、ほかの操作では変わらない（[111](111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)）。「！」が届くのは発表中だけなので、「！」の有無が変わる間には、開始の時刻も変わる。そのため、状態と開始の時刻の2つを比べれば足りる
-- 開始の時刻はメッセージでも届く（[127](127-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)）。発表者用の `GET` も状態と開始の時刻を同じ `getProgress` から読むので、2つの値の意味はそろっている
+- 開始の時刻はメッセージでも届く（[128](128-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)）。発表者用の `GET` も状態と開始の時刻を同じ `getProgress` から読むので、2つの値の意味はそろっている
 - 104 は見つかったあとの引き直しの失敗を画面に出さず、前の値を出し続ける。ここでの前の値は別の状態のときの発表なので、出し続けられない。そのため、引き直しの失敗を返し、失敗を出す。次に引き直すときは失敗を消し、その応答を待つ間は失敗ではなく読み込み中として扱う
 - 開いたときに発表を引く `GET` は、切り替える部分の1回になる。発表準備画面と発表者ツール画面に替わるときは、切り替える部分が1回引き直す
 - `reloadFailedAfterLoad`、`loadedOnReload`、`presenterSwitchView` の分岐はテストで確かめた。発表者、参加した聴取者、発表画面を開いたまま、開始、準備に戻す、発表に戻す、終了、振り返り画面から発表に戻す、の順に操作し、発表準備画面に台本と「！」の有無が新しい値で出ることを、手元の開発サーバーで確かめた
