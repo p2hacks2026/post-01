@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { type SlideDirection, slideStepOf } from "../../features/display-window/slide-keys";
 import { animationDurationMs } from "../../features/exclamation/kind-animations";
 import { KindAnimation } from "../../features/exclamation/KindAnimation";
+import "../../features/exclamation/kind-name.css";
 import {
   NAME_FONT_SIZE,
   NAME_LINE_HEIGHT,
@@ -13,7 +14,6 @@ import {
   nameBottom,
 } from "./exclamation-placement";
 import { JoinInvitation } from "./JoinInvitation";
-import "./projection.css";
 
 type ProjectedExclamation = Pick<Exclamation, "id" | "kind"> & {
   position: ExclamationPosition;
@@ -204,9 +204,7 @@ function ExclamationMark({ item }: { item: ProjectedExclamation }) {
           left: 0,
           translate: shiftIntoSlide(position.x * 100),
           animation:
-            elapsed === undefined
-              ? undefined
-              : `projection-name ${duration}ms linear ${-elapsed}ms both`,
+            elapsed === undefined ? undefined : `kind-name ${duration}ms linear ${-elapsed}ms both`,
         }}
       >
         {name}

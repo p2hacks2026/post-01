@@ -5,6 +5,7 @@ import {
   ANIMATION_SQUARE_WIDTH,
   EXCLAMATION_KIND_ANIMATIONS,
 } from "../../features/exclamation/kind-animations";
+import { HeldKindAnimation } from "../../features/exclamation/HeldKindAnimation";
 import { KindAnimation } from "../../features/exclamation/KindAnimation";
 import { CHARACTER_SIZE } from "./AnchoredBubble";
 import type { SlideAnimation } from "./slide-animation-state";
@@ -167,6 +168,7 @@ export function CommentSlideReel({
                 key={slide.slideNumber}
                 data-slide-number={slide.slideNumber}
                 data-current-slide={isPresenterCurrent ? "true" : undefined}
+                data-onboarding={isViewing ? "slide" : undefined}
                 className="pointer-events-none relative shrink-0"
                 style={{
                   width: "var(--comment-slide-width)",
@@ -194,14 +196,22 @@ export function CommentSlideReel({
                 />
 
                 {isViewing &&
-                  bubbles.animations.map((animation) => (
-                    <KindAnimation
-                      key={animation.id}
-                      kind={animation.kind}
-                      holdMs={animation.holdMs}
-                      style={characterStyle(animation)}
-                    />
-                  ))}
+                  bubbles.animations.map((animation) =>
+                    animation.holdMs === undefined ? (
+                      <KindAnimation
+                        key={animation.id}
+                        kind={animation.kind}
+                        style={characterStyle(animation)}
+                      />
+                    ) : (
+                      <HeldKindAnimation
+                        key={animation.id}
+                        kind={animation.kind}
+                        holdMs={animation.holdMs}
+                        style={characterStyle(animation)}
+                      />
+                    ),
+                  )}
                 {/* スライド上の「！」（見ているスライドの点だけ操作できる） */}
                 <div inert={!isViewing}>
                   {dotsBySlide.get(slide.slideNumber)?.map((exclamation) => (

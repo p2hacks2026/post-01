@@ -6,6 +6,7 @@ import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import type { SharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { NO_REACTIONS, setMyReaction, type CommentReactions } from "./comment-reactions";
+import { hasSeenCommentOnboarding, markCommentOnboardingSeen } from "./comment-onboarding";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
 import {
@@ -48,6 +49,7 @@ export function CommentScreenContainer({
   const [hasDraftText, setHasDraftText] = useState(false);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   const [reactions, setReactions] = useState<CommentReactions>(NO_REACTIONS);
+  const [onboardingOpen, setOnboardingOpen] = useState(() => !hasSeenCommentOnboarding());
   const [slideFollow, setSlideFollow] = useState(() => createSlideFollowState(presenterSlide));
   const { viewingSlide } = slideFollow;
   const bubbles = useExclamationBubbles(viewingSlide);
@@ -119,6 +121,11 @@ export function CommentScreenContainer({
             setSlideFollow((previous) => selectViewingSlide(previous, nextSlide))
           }
           onReturnToLatest={() => setSlideFollow(returnToLatest)}
+          onboardingOpen={onboardingOpen}
+          onOnboardingClose={() => {
+            markCommentOnboardingSeen();
+            setOnboardingOpen(false);
+          }}
         />
       )}
       <ConnectionLostNotice status={status} />

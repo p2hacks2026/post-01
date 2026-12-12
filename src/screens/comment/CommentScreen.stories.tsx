@@ -64,6 +64,8 @@ const meta = {
     onSubmit: fn(async () => {}),
     onInputOpenChange: fn(),
     onOwnCommentSent: fn(),
+    onboardingOpen: false,
+    onOnboardingClose: fn(),
   },
 } satisfies Meta<typeof InteractiveScreen>;
 
@@ -812,5 +814,47 @@ export const CommentPanelHoverHighlight: Story = {
     const targetDot = waDots.at(-1)!;
     await expect(targetDot).toHaveAttribute("data-highlighted", "true");
     await expect(main.getByText("この視点はなかった！")).toBeVisible();
+  },
+};
+
+// 初めて開いたときの操作の説明。出している間はキー操作で種類が変わらず、「次へ」で部品を順に明るくし、Escape で閉じる
+export const Onboarding: Story = {
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
+    exclamations: CONVERSATION,
+    onboardingOpen: true,
+  },
+  play: async ({ canvasElement, args }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await page.findByRole("dialog", { name: /その場所にリアクションできます/ });
+
+    await userEvent.keyboard("2");
+    await expect(canvasElement.querySelector('[aria-keyshortcuts="1"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await userEvent.click(page.getByRole("button", { name: "次へ" }));
+    await page.findByRole("dialog", { name: /種類はここで選択できます/ });
+    await expect(args.onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Escape}");
+    await expect(args.onOnboardingClose).toHaveBeenCalledTimes(1);
+  },
+};
+
+// コメントがまだないときは、コメントへのリアクションの説明を飛ばし、4つ目で終わる
+export const OnboardingWithoutComments: Story = {
+  args: { onboardingOpen: true },
+  play: async ({ canvasElement, args }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    for (let step = 0; step < 3; step += 1) {
+      await userEvent.click(await page.findByRole("button", { name: "次へ" }));
+    }
+    await page.findByRole("dialog", { name: /コメント付きのリアクション/ });
+    await userEvent.click(page.getByRole("button", { name: "はじめる" }));
+    await waitFor(() => expect(args.onOnboardingClose).toHaveBeenCalledTimes(1));
   },
 };
