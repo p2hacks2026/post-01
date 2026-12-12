@@ -5,8 +5,10 @@ import {
   addExclamationWords,
   type CloudWord,
   countWords,
+  type FontSizeRange,
   fitWords,
   MAX_CLOUD_WORDS,
+  maxFontSizeForArea,
   type SizedWord,
   sizeWords,
   truncate,
@@ -155,7 +157,7 @@ describe("countWords", () => {
 
   test("どれも違う言葉が30件を超えて届いたとき、新しい30件が出す言葉に入る", () => {
     const words = count(Array.from({ length: MAX_CLOUD_WORDS + 10 }, (_, i) => sent([`word${i}`])));
-    const shown = sizeWords(words, { minFontSize: 20 }).map((word) => word.text);
+    const shown = sizeWords(words, { minFontSize: 20, maxFontSize: 64 }).map((word) => word.text);
     expect(shown[0]).toBe("word39");
     expect(shown.at(-1)).toBe("word10");
   });
@@ -204,39 +206,74 @@ function word(text: string, count: number): CloudWord {
   return { text, count, kind: "wa", color: "#000" };
 }
 
+const PRESENTER_RANGE: FontSizeRange = { minFontSize: 20, maxFontSize: 64 };
+const REVIEW_RANGE: FontSizeRange = { minFontSize: 20, maxFontSize: 112 };
+
 describe("sizeWords", () => {
   test("件数の多い順に30語までを出す", () => {
     const words = Array.from({ length: MAX_CLOUD_WORDS + 5 }, (_, i) => word(`w${i}`, 100 - i));
-    const sized = sizeWords(words, { minFontSize: 20 });
+    const sized = sizeWords(words, PRESENTER_RANGE);
     expect(MAX_CLOUD_WORDS).toBe(30);
     expect(sized).toHaveLength(30);
     expect(sized.at(-1)?.text).toBe("w29");
   });
 
   test("一番多い件数を64px、一番少ない件数を20pxにし、その間は件数に比例させる", () => {
-    const sized = sizeWords([word("a", 5), word("b", 3), word("c", 1)], { minFontSize: 20 });
+    const sized = sizeWords([word("a", 5), word("b", 3), word("c", 1)], PRESENTER_RANGE);
     expect(sized.map((w) => w.fontSize)).toEqual([64, 42, 20]);
   });
 
-  test("件数がすべて同じとき、すべての言葉を範囲の中央の42pxにする", () => {
-    const sized = sizeWords([word("a", 1), word("b", 1), word("c", 1)], { minFontSize: 20 });
-    expect(sized.map((w) => w.fontSize)).toEqual([42, 42, 42]);
+  test("振り返り画面の範囲（20px〜112px）で件数に比例させる", () => {
+    const sized = sizeWords([word("a", 5), word("b", 3), word("c", 1)], REVIEW_RANGE);
+    expect(sized.map((w) => w.fontSize)).toEqual([112, 66, 20]);
+  });
+
+  test("件数がすべて同じとき、すべての言葉を範囲の中央の大きさにする", () => {
+    const presenterSized = sizeWords([word("a", 1), word("b", 1), word("c", 1)], PRESENTER_RANGE);
+    expect(presenterSized.map((w) => w.fontSize)).toEqual([42, 42, 42]);
+    const reviewSized = sizeWords([word("a", 1), word("b", 1), word("c", 1)], REVIEW_RANGE);
+    expect(reviewSized.map((w) => w.fontSize)).toEqual([66, 66, 66]);
   });
 
   test("一番小さい文字の大きさを渡すと、一番少ない件数をその大きさにし、件数の多い言葉ほど大きくする", () => {
-    const sized = sizeWords([word("a", 5), word("b", 3), word("c", 1)], { minFontSize: 16 });
+    const sized = sizeWords([word("a", 5), word("b", 3), word("c", 1)], {
+      minFontSize: 16,
+      maxFontSize: 64,
+    });
     expect(sized.map((w) => w.fontSize)).toEqual([64, 40, 16]);
   });
 
   test("20文字までの文章はそのまま出す", () => {
     const text = "あ".repeat(20);
-    expect(sizeWords([word(text, 1)], { minFontSize: 20 })[0]?.label).toBe(text);
+    expect(sizeWords([word(text, 1)], PRESENTER_RANGE)[0]?.label).toBe(text);
   });
 
   test("20文字を超える文章は19文字と省略記号にする", () => {
-    const sized = sizeWords([word("あ".repeat(19) + "いう", 1)], { minFontSize: 20 });
+    const sized = sizeWords([word("あ".repeat(19) + "いう", 1)], PRESENTER_RANGE);
     expect(sized[0]?.label).toBe(`${"あ".repeat(19)}…`);
     expect(sized[0]?.text).toBe(`${"あ".repeat(19)}いう`);
+  });
+});
+
+describe("maxFontSizeForArea", () => {
+  test("十分に広い領域では上限の maxFontSize で止まる", () => {
+    expect(maxFontSizeForArea([1038, 308], REVIEW_RANGE)).toBe(112);
+    expect(maxFontSizeForArea([1518, 500], REVIEW_RANGE)).toBe(112);
+    expect(maxFontSizeForArea([438, 205], PRESENTER_RANGE)).toBe(64);
+    expect(maxFontSizeForArea([370, 180], PRESENTER_RANGE)).toBe(64);
+    expect(maxFontSizeForArea([286, 205], PRESENTER_RANGE)).toBe(64);
+  });
+
+  test("領域の幅や高さが狭いときは、4px 刻みで上限を下げる", () => {
+    expect(maxFontSizeForArea([320, 308], REVIEW_RANGE)).toBe(80);
+    expect(maxFontSizeForArea([316, 308], REVIEW_RANGE)).toBe(76);
+    expect(maxFontSizeForArea([1038, 200], REVIEW_RANGE)).toBe(72);
+  });
+
+  test("領域がとても狭いときは、一番小さい文字の2倍の下限で止まる", () => {
+    expect(maxFontSizeForArea([160, 308], REVIEW_RANGE)).toBe(40);
+    expect(maxFontSizeForArea([100, 80], REVIEW_RANGE)).toBe(40);
+    expect(maxFontSizeForArea([0, 0], PRESENTER_RANGE)).toBe(40);
   });
 });
 
@@ -263,8 +300,12 @@ function placeWithin(capacity: number) {
   };
 }
 
-function fit(words: readonly CloudWord[], capacity: number): SizedWord[] {
-  return fitWords(words, placeWithin(capacity), 20).map((placed) => placed.word);
+function fit(
+  words: readonly CloudWord[],
+  capacity: number,
+  range: FontSizeRange = PRESENTER_RANGE,
+): SizedWord[] {
+  return fitWords(words, placeWithin(capacity), range).map((placed) => placed.word);
 }
 
 describe("fitWords", () => {
@@ -280,7 +321,7 @@ describe("fitWords", () => {
   test("全部の言葉が入るときは、件数どおりの大きさで出す", () => {
     const placed = fit(words, Number.POSITIVE_INFINITY);
     expect(placed.map((w) => w.fontSize)).toEqual(
-      sizeWords(words, { minFontSize: 20 }).map((w) => w.fontSize),
+      sizeWords(words, PRESENTER_RANGE).map((w) => w.fontSize),
     );
   });
 
@@ -309,9 +350,37 @@ describe("fitWords", () => {
         tried.push(Math.max(...sized.map((w) => w.fontSize)));
         return sized.slice(0, 2).map((w) => ({ word: w }));
       },
-      16,
+      { minFontSize: 16, maxFontSize: 64 },
     );
     expect(tried).toEqual([64, 60, 56, 52, 48, 44, 40, 36, 32, 64]);
+  });
+
+  test("振り返り画面の上限112pxから入りきるまで4pxずつ下げる", () => {
+    const tried: number[] = [];
+    fitWords(
+      words,
+      (sized) => {
+        tried.push(Math.max(...sized.map((w) => w.fontSize)));
+        return sized.length > 0 && Math.max(...sized.map((w) => w.fontSize)) <= 96
+          ? sized.map((w) => ({ word: w }))
+          : sized.slice(0, 2).map((w) => ({ word: w }));
+      },
+      REVIEW_RANGE,
+    );
+    expect(tried).toEqual([112, 108, 104, 100, 96]);
+  });
+
+  test("maxFontSize が下限より小さく渡されても、一番小さい文字の2倍を下回らない", () => {
+    const tried: number[] = [];
+    fitWords(
+      words,
+      (sized) => {
+        tried.push(Math.max(...sized.map((w) => w.fontSize)));
+        return sized.map((w) => ({ word: w }));
+      },
+      { minFontSize: 20, maxFontSize: 24 },
+    );
+    expect(tried).toEqual([40]);
   });
 
   test("一番大きい文字を下限まで下げた試しでだけ、置けない言葉で止めないように place に伝える", () => {
@@ -322,7 +391,7 @@ describe("fitWords", () => {
         tried.push([Math.max(...sized.map((w) => w.fontSize)), stopAtSkip]);
         return sized.slice(0, 2).map((w) => ({ word: w }));
       },
-      16,
+      { minFontSize: 16, maxFontSize: 64 },
     );
     expect(tried).toEqual([
       ...[64, 60, 56, 52, 48, 44, 40, 36].map((max) => [max, true]),
@@ -336,12 +405,12 @@ describe("fitWords", () => {
     const placed = fitWords(
       unplaceable,
       (sized) => sized.filter((w) => w.text !== "置けない").map((w) => ({ word: w })),
-      20,
+      PRESENTER_RANGE,
     ).map((p) => p.word);
     const shown = unplaceable.slice(1);
     expect(placed.map((w) => w.text)).toEqual(shown.map((w) => w.text));
     expect(placed.map((w) => w.fontSize)).toEqual(
-      sizeWords(shown, { minFontSize: 20 }).map((w) => w.fontSize),
+      sizeWords(shown, PRESENTER_RANGE).map((w) => w.fontSize),
     );
   });
 
@@ -374,7 +443,7 @@ describe("fitWords", () => {
     const long = [word("数理モデリング", 8), word("すごい", 1), word("草", 1)];
     const calls: number[] = [];
 
-    const placed = fitWords(long, placeInLine(440, calls), 20).map((p) => p.word);
+    const placed = fitWords(long, placeInLine(440, calls), PRESENTER_RANGE).map((p) => p.word);
 
     expect(placed.map((w) => w.label)).toEqual(["数理モデリング", "すごい", "草"]);
     expect(placed.map((w) => w.fontSize)).toEqual(
@@ -388,7 +457,7 @@ describe("fitWords", () => {
     const long = [word(longText, 8), word("すごい", 1)];
     const calls: number[] = [];
 
-    const placed = fitWords(long, placeInLine(440, calls), 20).map((p) => p.word);
+    const placed = fitWords(long, placeInLine(440, calls), PRESENTER_RANGE).map((p) => p.word);
 
     expect(placed.map((w) => [w.label, w.fontSize])).toEqual([
       [`${"あ".repeat(10)}…`, 40],
@@ -401,7 +470,7 @@ describe("fitWords", () => {
     const long = [word("すごい", 8), word("あ".repeat(20), 1)];
     const calls: number[] = [];
 
-    const placed = fitWords(long, placeInLine(300, calls), 20).map((p) => p.word);
+    const placed = fitWords(long, placeInLine(300, calls), PRESENTER_RANGE).map((p) => p.word);
 
     expect(placed.map((w) => [w.label, w.fontSize])).toEqual([
       ["すごい", 64],
@@ -414,7 +483,10 @@ describe("fitWords", () => {
     const long = [word("すごい", 13), word("い".repeat(16), 2), word("草", 1)];
     const calls: number[] = [];
 
-    const placed = fitWords(long, placeInLine(300, calls), 16).map((p) => p.word);
+    const placed = fitWords(long, placeInLine(300, calls), {
+      minFontSize: 16,
+      maxFontSize: 64,
+    }).map((p) => p.word);
 
     expect(placed.map((w) => w.label)).toEqual(["すごい", "い".repeat(16), "草"]);
     expect(placed.map((w) => w.fontSize)).toEqual(
@@ -427,7 +499,10 @@ describe("fitWords", () => {
     const long = [word("すごい", 8), word("あ".repeat(20), 1)];
     const calls: number[] = [];
 
-    const placed = fitWords(long, placeInLine(240, calls), 16).map((p) => p.word);
+    const placed = fitWords(long, placeInLine(240, calls), {
+      minFontSize: 16,
+      maxFontSize: 64,
+    }).map((p) => p.word);
 
     expect(placed.map((w) => [w.label, w.fontSize])).toEqual([
       ["すごい", 64],
@@ -440,7 +515,10 @@ describe("fitWords", () => {
     const long = [word("あ".repeat(12), 8), word("すごい", 1)];
     const calls: number[] = [];
 
-    const placed = fitWords(long, placeInLine(320, calls), 16).map((p) => p.word);
+    const placed = fitWords(long, placeInLine(320, calls), {
+      minFontSize: 16,
+      maxFontSize: 64,
+    }).map((p) => p.word);
 
     expect(placed.map((w) => [w.label, w.fontSize])).toEqual([
       [`${"あ".repeat(9)}…`, 32],
@@ -450,9 +528,11 @@ describe("fitWords", () => {
   });
 
   test("件数の多い言葉を、件数の少ない言葉より小さくしない", () => {
-    for (let capacity = 100; capacity <= 3000; capacity += 50) {
-      const sizes = fit(words, capacity).map((w) => w.fontSize);
-      expect(sizes).toEqual(sizes.toSorted((a, b) => b - a));
+    for (const range of [PRESENTER_RANGE, REVIEW_RANGE]) {
+      for (let capacity = 100; capacity <= 5000; capacity += 50) {
+        const sizes = fit(words, capacity, range).map((w) => w.fontSize);
+        expect(sizes).toEqual(sizes.toSorted((a, b) => b - a));
+      }
     }
   });
 });

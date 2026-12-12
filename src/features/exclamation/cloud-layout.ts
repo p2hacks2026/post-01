@@ -1,15 +1,24 @@
 import CloudLayout from "d3-cloud";
 import { randomLcg } from "d3-random";
-import { type CloudWord, fitWords, MAX_CLOUD_WORDS, type SizedWord, truncate } from "./word-cloud";
+import {
+  type CloudWord,
+  type FontSizeRange,
+  fitWords,
+  MAX_CLOUD_WORDS,
+  maxFontSizeForArea,
+  type SizedWord,
+  truncate,
+} from "./word-cloud";
 
 // カードの見出しと同じ書体で言葉の形を測る。読み込みは呼ぶ側で済ませておく
 export const CLOUD_FONT_FAMILY = '"Noto Sans JP"';
 const CLOUD_FONT_WEIGHT = 700;
-const PADDING_PX = 6;
 // 同じ言葉と同じ前回の位置からは、いつも同じ配置になるように乱数の種を固定する
 const RANDOM_SEED = 0.5;
 // 新しい言葉は中心から探し始め、大きい言葉ほど中心の近くに置く
 const CENTER = { x: 0, y: 0 };
+
+export type CloudLayoutStyle = FontSizeRange & { wordPadding: number };
 
 export type PlacedWord = {
   word: SizedWord;
@@ -21,25 +30,31 @@ export type PlacedWord = {
   fontSize: number;
 };
 
-function getSprite(layout: CloudLayout, label: string, fontSize: number) {
+function getSprite(layout: CloudLayout, label: string, fontSize: number, padding: number) {
   return layout.getSprite(label, {
     font: CLOUD_FONT_FAMILY,
     weight: CLOUD_FONT_WEIGHT,
     size: fontSize,
-    padding: PADDING_PX,
+    padding,
   });
 }
 
 // 1行でカードの幅に収まらない文章は、切ってよければ収まるまで切り、切れなければ null を返す
-function fittedSprite(layout: CloudLayout, word: SizedWord, width: number, canTruncate: boolean) {
-  let sprite = getSprite(layout, word.label, word.fontSize);
+function fittedSprite(
+  layout: CloudLayout,
+  word: SizedWord,
+  width: number,
+  canTruncate: boolean,
+  padding: number,
+) {
+  let sprite = getSprite(layout, word.label, word.fontSize, padding);
   if (sprite && sprite.width > width && !canTruncate) return null;
   let length = [...word.label].length;
   while (sprite && sprite.width > width) {
     // 幅の比で文字数を見積もり、収まらなければ1文字ずつ減らす
     length = Math.min(length - 1, Math.floor((length * width) / sprite.width) + 1);
     if (length < 2) return null;
-    sprite = getSprite(layout, truncate(word.text, length), word.fontSize);
+    sprite = getSprite(layout, truncate(word.text, length), word.fontSize, padding);
   }
   return sprite;
 }
@@ -58,6 +73,7 @@ export function layoutWords(
   previous: ReadonlyMap<string, { x: number; y: number }>,
   canTruncate: (word: SizedWord) => boolean,
   stopAtSkip: boolean,
+  wordPadding: number,
 ): PlacedWord[] {
   const layout = new CloudLayout()
     .canvas(sharedCanvas)
@@ -66,7 +82,7 @@ export function layoutWords(
     .random(randomLcg(RANDOM_SEED));
   const placed: PlacedWord[] = [];
   for (const word of words) {
-    const sprite = fittedSprite(layout, word, size[0], canTruncate(word));
+    const sprite = fittedSprite(layout, word, size[0], canTruncate(word), wordPadding);
     const result = sprite && layout.place(sprite, previous.get(word.text) ?? CENTER);
     if (!result) {
       if (stopAtSkip) break;
@@ -81,13 +97,15 @@ export function layoutWords(
 export function placeWords(
   words: readonly CloudWord[],
   area: readonly [number, number],
-  minFontSize: number,
+  style: CloudLayoutStyle,
   previous: ReadonlyMap<string, { x: number; y: number }>,
 ): PlacedWord[] {
+  const maxFontSize = maxFontSizeForArea(area, style);
   return fitWords(
     words,
-    (sized, canTruncate, stopAtSkip) => layoutWords(sized, area, previous, canTruncate, stopAtSkip),
-    minFontSize,
+    (sized, canTruncate, stopAtSkip) =>
+      layoutWords(sized, area, previous, canTruncate, stopAtSkip, style.wordPadding),
+    { minFontSize: style.minFontSize, maxFontSize },
   );
 }
 
