@@ -9,7 +9,7 @@ import { NO_REACTIONS, setMyReaction, type CommentReactions } from "./comment-re
 import { slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
-import type { ArrivedExclamation } from "./useExclamationBubbles";
+import { useExclamationBubbles } from "./useExclamationBubbles";
 
 const join = client.api.join[":joinCode"];
 
@@ -35,7 +35,9 @@ export function CommentScreenContainer({
 }) {
   const [heldSlide, setHeldSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
-  const [arrivedExclamations, setArrivedExclamations] = useState<readonly ArrivedExclamation[]>([]);
+  const slideNumber = slideToShow(currentSlide, heldSlide);
+  const bubbles = useExclamationBubbles(slideNumber);
+  const { notifyArrived } = bubbles;
   const [reactions, setReactions] = useState<CommentReactions>(NO_REACTIONS);
 
   useEffect(
@@ -45,13 +47,9 @@ export function CommentScreenContainer({
         () => loadExclamations(joinCode),
         setExclamations,
         setReactions,
-        (exclamation) =>
-          setArrivedExclamations((current) => [
-            ...current,
-            { exclamation, arrivedAt: performance.now() },
-          ]),
+        notifyArrived,
       ),
-    [listen, joinCode],
+    [listen, joinCode, notifyArrived],
   );
 
   // 返事を待たずに件数と枠を変え、2xx 以外なら逆の操作で戻す。件数はあとから届くメッセージで置き換わる
@@ -77,7 +75,6 @@ export function CommentScreenContainer({
     if (res.status !== 201) throw new Error(`POST exclamations failed: ${res.status}`);
   }
 
-  const slideNumber = slideToShow(currentSlide, heldSlide);
   const imageUrl =
     slideNumber === null ? undefined : presentation.slides[slideNumber - 1]?.imageUrl;
   return (
@@ -87,7 +84,7 @@ export function CommentScreenContainer({
           slideNumber={slideNumber}
           slideImageUrl={imageUrl}
           exclamations={exclamations}
-          arrivedExclamations={arrivedExclamations}
+          bubbles={bubbles}
           reactions={reactions}
           onReact={(exclamationId, kind, on) => void react(exclamationId, kind, on)}
           onSubmit={submit}

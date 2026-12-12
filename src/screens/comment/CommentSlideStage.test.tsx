@@ -28,24 +28,29 @@ const SAMPLE_EXCLAMATIONS: Exclamation[] = [
   },
 ];
 
-function bubblesWith(hoveredId: string | null): ExclamationBubbles {
-  const base = createPositionedBubbleState(1);
+function bubblesWith(
+  hoveredId: string | null,
+  autoShown: ReadonlyMap<string, number> = new Map(),
+): ExclamationBubbles {
   return {
-    state: { ...base, hoveredDotId: hoveredId },
-    hoveredId,
-    isBubbleVisible: (id) => id === hoveredId,
-    isAutoShown: () => false,
-    isDotHighlighted: () => false,
-    isCommentHighlighted: (id) => id === hoveredId,
+    state: {
+      ...createPositionedBubbleState(1),
+      autoShown,
+      dotHover:
+        hoveredId === null
+          ? null
+          : { id: hoveredId, phase: hoveredId === "reaction-dot" ? "textless" : "shown" },
+    },
     setDotHovered: () => {},
     setCommentHovered: () => {},
     notifyArrived: () => {},
+    pin: () => {},
   };
 }
 
 function renderStage(hoveredId: string | null, cursorPosition: { x: number; y: number } | null) {
   const bubbles = bubblesWith(hoveredId);
-  const previewPosition = cursorDraftPosition(cursorPosition, bubbles.hoveredId);
+  const previewPosition = cursorDraftPosition(cursorPosition, bubbles.state.dotHover?.id ?? null);
   return renderToStaticMarkup(
     <CommentSlideStage
       slideNumber={1}
@@ -86,26 +91,18 @@ test("文章なしリアクションの点にホバー中もカーソル追従�
   expect(html).not.toContain("入力中のコメント");
 });
 
-function renderHoveredComment(bubbleHiddenAt: { x: number; y: number } | null) {
-  return renderToStaticMarkup(
+test("新着の点をホバーしても同じ文章を1つだけ出す", () => {
+  const html = renderToStaticMarkup(
     <CommentSlideStage
       slideNumber={1}
       slideImageUrl="/slide-1.webp"
       exclamations={SAMPLE_EXCLAMATIONS}
-      bubbles={bubblesWith("comment-dot")}
-      bubbleHiddenAt={bubbleHiddenAt}
+      bubbles={bubblesWith("comment-dot", new Map([["comment-dot", 3000]]))}
       onBackgroundPress={() => {}}
       footer={<div />}
       footerGap={12}
       footerHeight={82}
     />,
   );
-}
-
-test("置いた直後の文章を出している位置の点には、文章を出さない", () => {
-  expect(renderHoveredComment({ x: 0.35, y: 0.45 })).not.toContain("この視点はなかった！");
-});
-
-test("置いた直後の文章と違う位置の点には、文章を出す", () => {
-  expect(renderHoveredComment({ x: 0.1, y: 0.5 })).toContain("この視点はなかった！");
+  expect(html.split("この視点はなかった！")).toHaveLength(2);
 });

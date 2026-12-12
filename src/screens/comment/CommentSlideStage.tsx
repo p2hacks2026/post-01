@@ -1,7 +1,6 @@
 import { hasPosition, type Exclamation } from "@shared/exclamation";
 import { useRef, type ReactNode } from "react";
 import { isInSlide, toSlideRatio } from "./position";
-import { isPositionedComment } from "./positioned-bubble-state";
 import { SlideExclamation } from "./SlideExclamation";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
 
@@ -14,8 +13,6 @@ type CommentSlideStageProps = {
   // slideNumber 以外のスライドの「！」は出さない
   exclamations: readonly Exclamation[];
   bubbles: ExclamationBubbles;
-  // 置いた直後の文章を出している位置。同じ文章が2つ並ばないよう、この位置の点には文章を出さない
-  bubbleHiddenAt?: { x: number; y: number } | null;
   // スライドの外を押したときも呼び、point と slide は画面の座標で渡す
   onBackgroundPress: (point: { x: number; y: number }, slide: DOMRect) => void;
   // スライド上のカーソル位置（割合）。スライド外に出たときは null
@@ -34,7 +31,6 @@ export function CommentSlideStage({
   slideImageUrl,
   exclamations,
   bubbles,
-  bubbleHiddenAt = null,
   onBackgroundPress,
   onCursorPositionChange,
   footer,
@@ -45,6 +41,10 @@ export function CommentSlideStage({
   const slideRef = useRef<HTMLDivElement>(null);
   // スライドを上下中央に置くため、下の部品と同じ高さを上にもあける
   const footerSpace = footerGap + footerHeight;
+
+  function pressSlide(point: { x: number; y: number }) {
+    if (slideRef.current) onBackgroundPress(point, slideRef.current.getBoundingClientRect());
+  }
 
   return (
     <main
@@ -67,12 +67,7 @@ export function CommentSlideStage({
         type="button"
         tabIndex={-1}
         aria-label="スライド"
-        onClick={(event) =>
-          onBackgroundPress(
-            { x: event.clientX, y: event.clientY },
-            slideRef.current!.getBoundingClientRect(),
-          )
-        }
+        onClick={(event) => pressSlide({ x: event.clientX, y: event.clientY })}
         className="absolute inset-0 cursor-default"
       />
       {/* 低い画面でも下の部品まで収まるよう、高さからも幅の上限を決める */}
@@ -101,28 +96,14 @@ export function CommentSlideStage({
         {exclamations
           .filter((exclamation) => exclamation.slideNumber === slideNumber)
           .filter(hasPosition)
-          .map((exclamation) => {
-            const hasComment = isPositionedComment(exclamation);
-            const hidden =
-              bubbleHiddenAt !== null &&
-              bubbleHiddenAt.x === exclamation.position.x &&
-              bubbleHiddenAt.y === exclamation.position.y;
-            return (
-              <SlideExclamation
-                key={exclamation.id}
-                exclamation={exclamation}
-                bubbleVisible={bubbles.isBubbleVisible(exclamation.id) && !hidden}
-                showCharacter={bubbles.isAutoShown(exclamation.id)}
-                highlighted={bubbles.isDotHighlighted(exclamation.id)}
-                onHoverChange={(hovered) =>
-                  bubbles.setDotHovered(exclamation.id, hovered, hasComment)
-                }
-                onPress={(point) =>
-                  onBackgroundPress(point, slideRef.current!.getBoundingClientRect())
-                }
-              />
-            );
-          })}
+          .map((exclamation) => (
+            <SlideExclamation
+              key={exclamation.id}
+              exclamation={exclamation}
+              bubbles={bubbles}
+              onPressReaction={pressSlide}
+            />
+          ))}
         {children}
       </div>
       <div className="relative" style={{ marginTop: footerGap }}>
