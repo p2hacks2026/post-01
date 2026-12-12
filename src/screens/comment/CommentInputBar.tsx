@@ -42,7 +42,7 @@ export function CommentInputBar({
   }
 
   return (
-    <div className="w-full shrink-0">
+    <div data-onboarding="input" className="w-full shrink-0">
       <div className="flex w-full items-end gap-2">
         <img
           src={EXCLAMATION_KIND_ICONS[kindId]}

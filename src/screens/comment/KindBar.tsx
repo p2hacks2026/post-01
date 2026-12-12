@@ -53,7 +53,10 @@ export function KindBar({ selectedId, onSelect, disabled = false }: KindBarProps
         : "rounded-[5px]";
 
   return (
-    <div className="relative flex w-max items-start rounded-3xl bg-dark-surface p-2 shadow-[0_8px_8px_rgb(0_0_0/0.36)]">
+    <div
+      data-onboarding="kind-bar"
+      className="relative flex w-max items-start rounded-3xl bg-dark-surface p-2 shadow-[0_8px_8px_rgb(0_0_0/0.36)]"
+    >
       {/* 選択中の板と点は1つだけ置き、選び直すと新しい種類へ横に動かす */}
       <span
         aria-hidden="true"

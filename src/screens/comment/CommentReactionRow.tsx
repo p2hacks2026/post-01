@@ -38,6 +38,7 @@ export function CommentReactionRow({
       <Popover.Root modal open={pickerOpen} onOpenChange={onPickerOpenChange}>
         <Popover.Trigger
           aria-label="リアクションを付ける"
+          data-onboarding="reaction"
           className="flex size-6.5 cursor-pointer items-center justify-center rounded-md text-sm font-bold text-light-border opacity-60 inset-ring-[1.5px] inset-ring-light-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
         >
           ！

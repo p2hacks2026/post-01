@@ -176,6 +176,7 @@ export function CommentSlideReel({
                 key={slide.slideNumber}
                 data-slide-number={slide.slideNumber}
                 data-current-slide={isPresenterCurrent ? "true" : undefined}
+                data-onboarding={isViewing ? "slide" : undefined}
                 className="pointer-events-none relative shrink-0"
                 style={{
                   width: "var(--comment-slide-width)",
