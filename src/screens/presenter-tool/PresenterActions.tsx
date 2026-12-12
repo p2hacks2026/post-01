@@ -1,6 +1,12 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { Menu } from "@base-ui/react/menu";
-import { IconMenu2, IconPower, IconPresentation, IconRotateClockwise } from "@tabler/icons-react";
+import {
+  IconLoader2,
+  IconMenu2,
+  IconPower,
+  IconPresentation,
+  IconRotateClockwise,
+} from "@tabler/icons-react";
 import { ConfirmDialogPopup } from "../../components/ConfirmDialogPopup";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
 import { presenterButtonClass } from "./presenter-button";
@@ -10,6 +16,7 @@ const menuItemClass =
 
 type PresenterActionsProps = {
   joinUrl: string;
+  ending: boolean;
   onOpenDisplay: () => void;
   onCopyJoinLinkFailed: () => void;
   onResetTimer: () => void;
@@ -19,6 +26,7 @@ type PresenterActionsProps = {
 
 export function PresenterActions({
   joinUrl,
+  ending,
   onOpenDisplay,
   onCopyJoinLinkFailed,
   onResetTimer,
@@ -34,9 +42,17 @@ export function PresenterActions({
       />
       <div className="flex gap-2">
         <AlertDialog.Root onOpenChange={onOverlayChange}>
-          <AlertDialog.Trigger className={presenterButtonClass}>
-            <IconPower aria-hidden="true" className="size-5.5" />
-            終了
+          <AlertDialog.Trigger
+            disabled={ending}
+            aria-busy={ending || undefined}
+            className={presenterButtonClass}
+          >
+            {ending ? (
+              <IconLoader2 aria-hidden="true" className="size-5.5 shrink-0 animate-spin" />
+            ) : (
+              <IconPower aria-hidden="true" className="size-5.5 shrink-0" />
+            )}
+            <span className="whitespace-nowrap">{ending ? "終了中" : "終了"}</span>
           </AlertDialog.Trigger>
           <ConfirmDialogPopup
             title="発表を終了しますか？"

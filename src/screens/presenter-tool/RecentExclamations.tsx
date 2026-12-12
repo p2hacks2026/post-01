@@ -8,14 +8,51 @@ export type RecentExclamation = Pick<Exclamation, "id" | "slideNumber" | "kind" 
   presentationTime: string;
 };
 
-export function RecentExclamations({ items }: { items: readonly RecentExclamation[] }) {
+const SKELETON_ROWS = [
+  { id: "first", metaWidth: "w-20", textWidth: "w-3/4" },
+  { id: "second", metaWidth: "w-16", textWidth: "w-5/6" },
+  { id: "third", metaWidth: "w-18", textWidth: "w-3/5" },
+] as const;
+
+function RecentExclamationsSkeleton() {
+  return (
+    <output aria-label="「！」を読み込み中" className="flex min-h-0 flex-col gap-4 overflow-hidden">
+      {SKELETON_ROWS.map((row) => (
+        <div
+          key={row.id}
+          aria-hidden="true"
+          className="flex animate-pulse items-center gap-3 motion-reduce:animate-none"
+        >
+          <div className="size-9 shrink-0 rounded-md bg-dark-text/10" />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <div className={`h-2.5 rounded bg-dark-text/10 ${row.metaWidth}`} />
+            <div className={`h-4.5 rounded bg-dark-text/10 ${row.textWidth}`} />
+          </div>
+        </div>
+      ))}
+    </output>
+  );
+}
+
+export function RecentExclamations({
+  items,
+  loading,
+}: {
+  items: readonly RecentExclamation[];
+  loading: boolean;
+}) {
   return (
     <section
       aria-label="みんなの新着！"
+      aria-busy={loading || undefined}
       className="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-base-bg bg-dark-surface p-4"
     >
       <h2 className="font-noto text-xs leading-[1.18] font-bold">みんなの新着！</h2>
-      {items.length === 0 && <p className="text-sm text-dark-text/60">「！」はまだありません</p>}
+      {loading && items.length === 0 ? (
+        <RecentExclamationsSkeleton />
+      ) : (
+        items.length === 0 && <p className="text-sm text-dark-text/60">「！」はまだありません</p>
+      )}
       <ul className="flex min-h-0 flex-col gap-4 overflow-y-auto">
         {items.map((item) => {
           const kind = EXCLAMATION_KINDS.find((kind) => kind.id === item.kind)!;

@@ -35,16 +35,42 @@ export const VARIANT_STYLES = {
   { cardClassName: string; headingClassName: string; minFontSize: number }
 >;
 
+function WordCloudSkeleton() {
+  return (
+    <output
+      aria-label="みんなの注目を読み込み中"
+      className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden"
+    >
+      <div
+        aria-hidden="true"
+        className="flex w-full max-w-88 animate-pulse flex-col items-center gap-3 motion-reduce:animate-none"
+      >
+        <div className="flex w-full items-center justify-between gap-4 px-2">
+          <div className="h-5 w-2/5 rounded-md bg-dark-text/10" />
+          <div className="h-4 w-1/3 rounded-md bg-dark-text/10" />
+        </div>
+        <div className="h-8 w-3/4 rounded-md bg-dark-text/10" />
+        <div className="flex w-full items-center justify-between gap-4 px-4">
+          <div className="h-4 w-1/4 rounded-md bg-dark-text/10" />
+          <div className="h-5 w-2/5 rounded-md bg-dark-text/10" />
+        </div>
+      </div>
+    </output>
+  );
+}
+
 // words は countWords が返す並び。届くたびに渡してよく、配置と表示は1秒に1回までにまとめる。
 // 言葉の位置は d3-cloud で決め、出ている言葉はできるだけ同じ位置に残す。
 export function WordCloud({
   words,
   variant,
   emptyText,
+  loading = false,
 }: {
   words: readonly CloudWord[];
   variant: WordCloudVariant;
   emptyText?: string;
+  loading?: boolean;
 }) {
   const { cardClassName, headingClassName, minFontSize } = VARIANT_STYLES[variant];
   const headingId = useId();
@@ -101,15 +127,17 @@ export function WordCloud({
   return (
     <section
       aria-labelledby={headingId}
+      aria-busy={loading || undefined}
       className={`flex h-full min-h-0 w-full min-w-0 flex-col rounded-xl border border-dark-border bg-dark-surface font-noto font-bold text-dark-text antialiased ${cardClassName}`}
     >
       <h2 id={headingId} className={headingClassName}>
         みんなの注目！
       </h2>
-      {emptyText !== undefined && words.length === 0 && (
+      {!loading && emptyText !== undefined && words.length === 0 && (
         <p className="font-sans text-sm font-normal text-dark-text/60">{emptyText}</p>
       )}
       <div ref={areaRef} className="relative min-h-0 flex-1">
+        {loading && words.length === 0 && <WordCloudSkeleton />}
         {area && (
           <svg
             className="absolute inset-0 size-full"

@@ -1,7 +1,7 @@
 import type { Exclamation, ExclamationWords } from "@shared/exclamation";
 import type { PresenterPresentation } from "@shared/presentation";
 import type { PresenterTimer } from "@shared/timer";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { client } from "../../api";
 import { openDisplayWindow } from "../../features/display-window/open-display-window";
 import {
@@ -65,8 +65,11 @@ function ConnectedPresenterTool({
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   // 言葉は「！」より少し遅れて届く
   const [exclamationWords, setExclamationWords] = useState<readonly ExclamationWords[]>([]);
+  const [exclamationsLoaded, setExclamationsLoaded] = useState(false);
   const [timer, setTimer] = useState<PresenterTimer | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const endingRef = useRef(false);
   const notice = useNotice();
   const [timerSync] = useState(
     () =>
@@ -83,6 +86,7 @@ function ConnectedPresenterTool({
     const list = await res.json();
     setExclamations((current) => addExclamations(current, list.exclamations));
     setExclamationWords((current) => addExclamationWords(current, list.exclamationWords));
+    setExclamationsLoaded(true);
   }
 
   const status = usePresentationConnection(
@@ -156,9 +160,23 @@ function ConnectedPresenterTool({
     );
   }
 
+  async function end() {
+    if (endingRef.current) return;
+    endingRef.current = true;
+    setEnding(true);
+    try {
+      await operate("発表を終了できませんでした", () => presenter.end.$post({ param }));
+    } finally {
+      endingRef.current = false;
+      setEnding(false);
+    }
+  }
+
   useSlideKeyListener(presentation.joinCode, (direction) => {
     void switchSlide(direction);
   });
+
+  const exclamationsLoading = !exclamationsLoaded && !loadFailed;
 
   return (
     <>
@@ -170,15 +188,18 @@ function ConnectedPresenterTool({
           // 一覧の応答の timeOrigin は使わない。この画面は、経過時間が動いていない間の「！」をすべて「開始前」と出す
           timer?.timerStartedAt ?? null,
         )}
+        exclamationsLoading={exclamationsLoading}
         elapsedTime={timer === null ? undefined : elapsedTime(timer.timerStartedAt, now)}
         wordCloud={
           <WordCloud
             words={cloudWords}
             variant="presenterTool"
             emptyText="コメントはまだありません"
+            loading={exclamationsLoading}
           />
         }
         joinUrl={joinUrl(presentation.joinCode)}
+        ending={ending}
         onSwitchSlide={switchSlide}
         onOpenDisplay={() => onDisplayOpen(openDisplayWindow(presentation.joinCode))}
         onCopyJoinLinkFailed={() => notice.show("参加リンクをコピーできませんでした")}
@@ -188,7 +209,7 @@ function ConnectedPresenterTool({
         onResetTimer={() =>
           operate("発表をやり直せませんでした", () => presenter.timer.reset.$post({ param }))
         }
-        onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
+        onEnd={() => void end()}
       />
       <ConnectionLostNotice status={status} />
     </>

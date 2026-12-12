@@ -183,6 +183,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   });
   const [scriptSaveFailed, setScriptSaveFailed] = useState(false);
   const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
   const [startFailed, setStartFailed] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
@@ -209,7 +210,8 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
   );
 
   async function start() {
-    if (starting) return;
+    if (startingRef.current) return;
+    startingRef.current = true;
     openDisplay();
     setStarting(true);
     setStartFailed(false);
@@ -222,6 +224,7 @@ function PreparedScreen({ presenterToken, presentation, onDisplayOpen }: Prepare
     } catch {
       setStartFailed(true);
     } finally {
+      startingRef.current = false;
       setStarting(false);
     }
   }
