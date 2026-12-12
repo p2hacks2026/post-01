@@ -120,6 +120,24 @@ export const ComposingWithCursorPreview: Story = {
   },
 };
 
+export const ComposingAtsui: Story = {
+  args: {
+    slideNumber: 2,
+    exclamations: CONVERSATION,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "アツイ！", pressed: false }));
+    const input = canvas.getByRole("textbox", { name: "コメント" });
+    await fireEvent.change(input, { target: { value: "熱い展開！" } });
+    const point = slidePoint(canvasElement, 0.5, 0.5);
+    await fireEvent.pointerMove(point.button, {
+      clientX: point.clientX,
+      clientY: point.clientY,
+    });
+  },
+};
+
 export const ComposingNaruhodo: Story = {
   args: {
     slideNumber: 2,
@@ -288,6 +306,11 @@ export const KeyboardAndSlideActions: Story = {
       kind: "atsui",
     });
 
+    // 数字キー長押し（repeat: true）ではリアクションを連打しない
+    const submitCountBeforeRepeat = (args.onSubmit as ReturnType<typeof fn>).mock.calls.length;
+    await fireEvent.keyDown(window, { key: "2", repeat: true });
+    await expect(args.onSubmit).toHaveBeenCalledTimes(submitCountBeforeRepeat);
+
     // ← でワァに戻り、さらに ← で端から反対のキニナルへ移る
     await fireEvent.keyDown(window, { key: "ArrowLeft" });
     await fireEvent.keyDown(window, { key: "ArrowLeft" });
@@ -296,18 +319,19 @@ export const KeyboardAndSlideActions: Story = {
       "true",
     );
 
-    // 入力欄外で文字キーを押しても自動フォーカスしない
+    // 入力欄外で文字キーを押すと入力欄へフォーカスが移る
     await fireEvent.keyDown(window, { key: "a" });
-    await expect(input).not.toHaveFocus();
-
-    // 入力欄をクリックして文字を入れ、Enter で slideNumber なしの位置なしコメントを送り、フォーカスが残り、コメント欄がいちばん下へ動く
-    await userEvent.click(input);
     await expect(input).toHaveFocus();
+
+    // 文字を打つ → バーのアツイをマウス相当で押す（focusVisible: false）→ Enter で位置なしコメントが送られ、最下部へスクロールしフォーカスが戻る
     await fireEvent.change(input, { target: { value: "位置なしコメント" } });
-    await fireEvent.keyDown(input, { key: "Enter" });
+    const atsuiButton = canvas.getByRole("button", { name: "アツイ！", pressed: false });
+    atsuiButton.focus({ focusVisible: false } as FocusOptions);
+    await fireEvent.click(atsuiButton);
+    await fireEvent.keyDown(atsuiButton, { key: "Enter" });
     await waitFor(() =>
       expect(args.onSubmit).toHaveBeenLastCalledWith({
-        kind: "kininaru",
+        kind: "atsui",
         text: "位置なしコメント",
       }),
     );
@@ -319,6 +343,15 @@ export const KeyboardAndSlideActions: Story = {
     );
     await expect(input).toHaveFocus();
 
+    // キーボードでフォーカスを移したボタン（focusVisible: true）上の Enter はボタンに任せ、コメントを送らない
+    await fireEvent.change(input, { target: { value: "キーボードフォーカス中" } });
+    const omoshiroiButton = canvas.getByRole("button", { name: "オモシロイ！", pressed: false });
+    omoshiroiButton.focus({ focusVisible: true } as FocusOptions);
+    const submitCountBeforeKeyboardButton = (args.onSubmit as ReturnType<typeof fn>).mock.calls
+      .length;
+    await fireEvent.keyDown(omoshiroiButton, { key: "Enter" });
+    await expect(args.onSubmit).toHaveBeenCalledTimes(submitCountBeforeKeyboardButton);
+
     // 入力欄に文字がある状態でスライドを押すと位置つきコメントを置き、入力が空になってもカーソル上のゴーストは残る
     await fireEvent.change(input, { target: { value: "位置つきコメント" } });
     await fireEvent.click(secondPoint.button, {
@@ -329,7 +362,7 @@ export const KeyboardAndSlideActions: Story = {
       expect(args.onSubmit).toHaveBeenLastCalledWith({
         slideNumber: 1,
         position: { x: expect.closeTo(0.6, 1), y: expect.closeTo(0.5, 1) },
-        kind: "kininaru",
+        kind: "atsui",
         text: "位置つきコメント",
       }),
     );
