@@ -35,7 +35,7 @@ export type HtmlExportInput = {
   title: string;
   presentationName: string;
   presenterName: string;
-  // 振り返り画面の md の「日付・発表した長さ」のとおりに作った文字列（例: 12月13日 6分30秒）
+  // 振り返り画面の md の「日付・発表した長さ」のとおりに作った文字列（例: 「12月13日」と「発表時間：6分30秒」を全角スペースでつなぐ）
   presentationTime: string;
   slides: readonly HtmlExportSlide[];
   // 位置を決めたワードクラウドの言葉
