@@ -1,7 +1,12 @@
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { motionClass } from "../../components/motion";
 
 const COPIED_DISPLAY_MS = 2000;
+
+const iconClass = `absolute inset-0 size-5.5 transition-[opacity,scale] ${motionClass}`;
+const shownIconClass = "scale-100 opacity-100";
+const hiddenIconClass = "scale-75 opacity-0";
 
 type CopyJoinLinkButtonProps = {
   joinUrl: string;
@@ -32,11 +37,10 @@ export function CopyJoinLinkButton({ joinUrl, className, onCopyFailed }: CopyJoi
   return (
     <>
       <button type="button" aria-label="参加リンクをコピー" className={className} onClick={copy}>
-        {copied ? (
-          <IconCheck aria-hidden="true" className="size-5.5" />
-        ) : (
-          <IconCopy aria-hidden="true" className="size-5.5" />
-        )}
+        <span aria-hidden="true" className="relative size-5.5 shrink-0">
+          <IconCopy className={`${iconClass} ${copied ? hiddenIconClass : shownIconClass}`} />
+          <IconCheck className={`${iconClass} ${copied ? shownIconClass : hiddenIconClass}`} />
+        </span>
         参加リンク
       </button>
       <output className="sr-only">{copied && "参加リンクをコピーしました"}</output>
