@@ -230,8 +230,28 @@ export const ManyExclamations: Story = {
 
 export const MenuOpen: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
+    const trigger = canvas.getByRole("button", { name: "発表メニュー" });
+    await userEvent.click(trigger);
+    const body = within(canvasElement.ownerDocument.body);
+    const menu = await body.findByRole("menu");
+    await waitFor(() => expect(menu).toBeVisible());
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(body.getByRole("menuitem", { name: "発表画面を開く" })).toBeVisible();
+    await expect(body.getByRole("menuitem", { name: "経過時間をリセット" })).toBeVisible();
+  },
+};
+
+export const ResetTimerConfirmation: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "発表メニュー" }));
-    await expect(await within(canvasElement.ownerDocument.body).findByRole("menu")).toBeVisible();
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole("menuitem", { name: "経過時間をリセット" }));
+    const dialog = await body.findByRole("alertdialog", {
+      name: "経過時間をリセットしますか？",
+    });
+    await expect(dialog).toHaveAccessibleDescription(
+      "経過時間が 0:00 に戻ります\nこれまでの「！」の時間は「開始前」になります",
+    );
   },
 };
 
@@ -359,13 +379,28 @@ export const SlideNavigation: Story = {
     const menu = canvas.getByRole("button", { name: "発表メニュー" });
     moveFocus(menu, "tab");
     await userEvent.keyboard("{Enter}");
-    await expect(await body.findByRole("menu")).toBeVisible();
+    const menuPopup = await body.findByRole("menu");
+    await waitFor(() => expect(menuPopup).toBeVisible());
     await userEvent.keyboard("{ArrowDown}{ArrowRight}{End}{Escape}");
-    await expect(body.queryByRole("menu")).not.toBeInTheDocument();
+    await waitFor(() => expect(body.queryByRole("menu")).not.toBeInTheDocument());
     await shows(3);
     await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
     await userEvent.click(menu);
-    await userEvent.click(await body.findByRole("menuitem", { name: "発表をやり直す" }));
+    await userEvent.click(await body.findByRole("menuitem", { name: "経過時間をリセット" }));
+    await expect(
+      await body.findByRole("alertdialog", { name: "経過時間をリセットしますか？" }),
+    ).toBeVisible();
+    await userEvent.keyboard("{ArrowRight}{End}");
+    await shows(3);
+    await expect(args.onSwitchSlide).toHaveBeenCalledTimes(18);
+    (await body.findByRole("button", { name: "キャンセル" })).focus();
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(body.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await expect(args.onResetTimer).not.toHaveBeenCalled();
+    await expect(canvas.getByRole("timer")).toHaveTextContent("0:00");
+    await userEvent.click(menu);
+    await userEvent.click(await body.findByRole("menuitem", { name: "経過時間をリセット" }));
+    await userEvent.click(await body.findByRole("button", { name: "リセットする" }));
     await expect(args.onResetTimer).toHaveBeenCalledOnce();
     await expect(await canvas.findByRole("button", { name: "発表計測スタート" })).toBeVisible();
 

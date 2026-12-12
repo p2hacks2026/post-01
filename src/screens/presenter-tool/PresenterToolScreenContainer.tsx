@@ -186,7 +186,9 @@ function ConnectedPresenterTool({
           operate("計測を開始できませんでした", () => presenter.timer.start.$post({ param }))
         }
         onResetTimer={() =>
-          operate("発表をやり直せませんでした", () => presenter.timer.reset.$post({ param }))
+          operate("経過時間をリセットできませんでした", () =>
+            presenter.timer.reset.$post({ param }),
+          )
         }
         onEnd={() => operate("発表を終了できませんでした", () => presenter.end.$post({ param }))}
       />

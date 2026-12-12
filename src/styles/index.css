@@ -36,6 +36,9 @@
   --color-dark-peek: #626269;
   /* Figma の変数にない。振り返り画面のスライドの画像の枠に使う */
   --color-dark-slide-border: #777777;
+  /* Figma の変数にない。発表者ツール画面のメニューと、開いているときのメニューボタンに使う */
+  --color-dark-menu-surface: #363636;
+  --color-dark-menu-border: #5c5c5c;
 }
 
 /* 暗い背景の中のスクロールバーを、ブラウザーの暗い既定の色にする */
