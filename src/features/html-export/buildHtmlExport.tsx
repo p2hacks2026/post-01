@@ -16,7 +16,11 @@ import { HTML_EXPORT_SCRIPT } from "./html-export-script";
 import { HTML_EXPORT_STYLE } from "./html-export-style";
 
 // time は「！」の md の「時間の表示」のとおりに作った文字列（例: 00:12、開始前）
-export type HtmlExportExclamation = Exclamation & { time: string };
+// reactionCounts はコメントに付いたリアクションの種類ごとの件数。0件の種類は入れず、並びは振り返り画面と同じものを受け取る
+export type HtmlExportExclamation = Exclamation & {
+  time: string;
+  reactionCounts: readonly { kindId: ExclamationKindId; count: number }[];
+};
 
 // ファイルの外を読み込まないように、画像はすべて data URL で受け取る
 export type HtmlExportSlide = {
@@ -49,21 +53,6 @@ export type HtmlExportInput = {
   // 書体の @font-face と規約のコメント。embedFonts で作る
   fontFaceCss: string;
 };
-
-// 「！の個数」は、定義の順ではなく Figma の HTML 出力のフレームの順に並べる。
-// Record にしているので、定義に種類を足して並び順に足し忘れると型チェックが失敗する
-const COUNT_ORDER: Record<ExclamationKindId, number> = {
-  wa: 0,
-  atsui: 1,
-  omoshiroi: 2,
-  naruhodo: 3,
-  naichau: 4,
-  kininaru: 5,
-};
-
-const KINDS_IN_COUNT_ORDER = EXCLAMATION_KINDS.toSorted(
-  (a, b) => COUNT_ORDER[a.id] - COUNT_ORDER[b.id],
-);
 
 const KINDS_BY_ID = Object.fromEntries(EXCLAMATION_KINDS.map((kind) => [kind.id, kind])) as Record<
   ExclamationKindId,
@@ -114,7 +103,7 @@ function ExclamationCounts({ input }: { input: HtmlExportInput }) {
   return (
     <section className="box counts" aria-label="！の個数">
       <ul className="count-list">
-        {KINDS_IN_COUNT_ORDER.map((kind) => (
+        {EXCLAMATION_KINDS.map((kind) => (
           <li key={kind.id} className="count">
             <KindIcon kind={kind} className="count-icon" decorative />
             <div className="count-text">
@@ -221,7 +210,34 @@ function SlideHeading({
   );
 }
 
-// 一覧には文章のある「！」だけを出す。文章のない「！」は、「○」、見出しの行の数、「！の個数」にだけ出る
+function RowContent({ exclamation }: { exclamation: HtmlExportExclamation }) {
+  const kind = KINDS_BY_ID[exclamation.kind];
+  return (
+    <>
+      <KindIcon kind={kind} className="row-icon" />
+      <span className="row-text">
+        <span className="row-meta" style={{ color: kind.commentTextColor }}>
+          <span className="row-name">{usernameOrGuest(exclamation.username)}</span>
+          <span className="row-time">{exclamation.time}</span>
+        </span>
+        <span className="row-body">{exclamation.text}</span>
+        {exclamation.reactionCounts.length > 0 && (
+          <ul className="reactions" aria-label="リアクションの件数">
+            {exclamation.reactionCounts.map(({ kindId, count }) => (
+              <li key={kindId} className="reaction">
+                <KindIcon kind={KINDS_BY_ID[kindId]} className="reaction-icon" />
+                {count}
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
+    </>
+  );
+}
+
+// 一覧には文章のある「！」だけを出す。文章のない「！」は、「○」、見出しの行の数、「！の個数」にだけ出る。
+// 位置のない「！」の行は、押しても何も起きないようにボタンにせず、html-export-script.ts が拾う data-exclamation-id も付けない
 function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportExclamation[] }) {
   const withText = exclamations.filter((exclamation) => exclamation.text !== null);
   if (withText.length === 0) {
@@ -229,28 +245,24 @@ function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportEx
   }
   return (
     <ol className="rows">
-      {withText.map((exclamation) => {
-        const kind = KINDS_BY_ID[exclamation.kind];
-        return (
-          <li key={exclamation.id}>
+      {withText.map((exclamation) => (
+        <li key={exclamation.id}>
+          {hasPosition(exclamation) ? (
             <button
               type="button"
               className="row"
               data-exclamation-id={exclamation.id}
               aria-pressed={false}
             >
-              <KindIcon kind={kind} className="row-icon" />
-              <span className="row-text">
-                <span className="row-meta" style={{ color: kind.commentTextColor }}>
-                  <span className="row-name">{usernameOrGuest(exclamation.username)}</span>
-                  <span className="row-time">{exclamation.time}</span>
-                </span>
-                <span className="row-body">{exclamation.text}</span>
-              </span>
+              <RowContent exclamation={exclamation} />
             </button>
-          </li>
-        );
-      })}
+          ) : (
+            <div className="row">
+              <RowContent exclamation={exclamation} />
+            </div>
+          )}
+        </li>
+      ))}
     </ol>
   );
 }
@@ -262,7 +274,7 @@ function SlideList({ slides }: { slides: readonly HtmlExportSlide[] }) {
     <ol className="thumbs">
       {slides.map((slide, index) => {
         const count = slide.exclamations.length;
-        const kinds = KINDS_IN_COUNT_ORDER.filter((kind) =>
+        const kinds = EXCLAMATION_KINDS.filter((kind) =>
           slide.exclamations.some((exclamation) => exclamation.kind === kind.id),
         );
         return (
