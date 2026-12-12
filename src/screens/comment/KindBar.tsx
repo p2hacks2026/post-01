@@ -121,7 +121,7 @@ function KindButton({
         onSelect(kind.id);
       }}
       // 下の余白は、選択中の板の中の点（間 6.667px、点 10.667px、下 4px）の分
-      className="relative shrink-0 px-2 pt-2 pb-[21.333px]"
+      className="relative shrink-0 cursor-pointer px-2 pt-2 pb-[21.333px]"
       style={{ width: KIND_WIDTH }}
     >
       <span className="relative block size-10">
