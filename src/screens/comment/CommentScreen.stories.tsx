@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { NO_REACTIONS, reactionsFromList } from "./comment-reactions";
 import { CommentScreen } from "./CommentScreen";
+import currentSlideImageUrl from "../presenter-tool/stories/current-slide.webp";
+import nextSlideImageUrl from "../presenter-tool/stories/next-slide.webp";
 import slideImageUrl from "./slide-sample.svg";
 
 const meta = {
@@ -368,29 +370,10 @@ export const KeyboardAndSlideActions: Story = {
   },
 };
 
-function makeNumberedSlideUrl(label: string, accent: string) {
-  const svg = `<svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <rect width="1920" height="1080" fill="#F0F0F0"/>
-    <rect x="120" y="96" width="220" height="56" rx="14" fill="${accent}"/>
-    <text x="230" y="135" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="30" font-weight="700">${label}</text>
-    <rect x="461" y="388" width="60" height="336" fill="#A8A8A8"/>
-    <rect x="547" y="421" width="60" height="303" fill="#A8A8A8"/>
-    <rect x="632" y="493" width="60" height="231" fill="#A8A8A8"/>
-    <rect x="717" y="610" width="60" height="114" fill="#A8A8A8"/>
-    <rect x="802" y="640" width="60" height="84" fill="#A8A8A8"/>
-    <rect x="887" y="703" width="60" height="21" fill="#A8A8A8"/>
-    <rect x="1087" y="388" width="490" height="71" rx="20" fill="#C6C6C6"/>
-    <rect x="1087" y="480" width="305" height="30" rx="15" fill="${accent}"/>
-    <rect x="1087" y="594" width="490" height="71" rx="20" fill="#C6C6C6"/>
-    <rect x="1087" y="686" width="305" height="30" rx="15" fill="${accent}"/>
-  </svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 const THREE_SLIDES = [
-  { slideNumber: 1, imageUrl: makeNumberedSlideUrl("Slide 1", "#67DD30") },
+  { slideNumber: 1, imageUrl: nextSlideImageUrl },
   { slideNumber: 2, imageUrl: slideImageUrl },
-  { slideNumber: 3, imageUrl: makeNumberedSlideUrl("Slide 3", "#FF2D42") },
+  { slideNumber: 3, imageUrl: currentSlideImageUrl },
 ];
 
 const PAST_SLIDE_CONVERSATION: Exclamation[] = [
