@@ -55,7 +55,7 @@ export async function exportHtml(
   );
   // 振り返り画面と同じ決まりで、ファイルを作るときに1回だけ置く。読み込めなくても代わりの書体で並べる
   await loadCloudFont(words).catch(() => []);
-  const placed = placeWords(words, CLOUD_AREA, VARIANT_STYLES.review.minFontSize, new Map());
+  const placed = placeWords(words, CLOUD_AREA, VARIANT_STYLES.review, new Map());
   const input: Omit<HtmlExportInput, "fontFaceCss"> = {
     title: source.presentationName,
     presentationName: source.presentationName,
