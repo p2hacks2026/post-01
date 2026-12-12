@@ -30,10 +30,10 @@ test("ナイチャウ！は涙だけを別の JSON にする", () => {
   ).toBe(true);
 });
 
-test("揺れのない種類は JSON をそのまま使う", () => {
-  expect(splitHeldAnimation("naruhodo", EXCLAMATION_KIND_ANIMATIONS.naruhodo)).toEqual({
-    body: EXCLAMATION_KIND_ANIMATIONS.naruhodo,
-  });
+test("揺れのない種類は JSON を分けずに写す", () => {
+  const parts = splitHeldAnimation("naruhodo", EXCLAMATION_KIND_ANIMATIONS.naruhodo);
+  expect(parts).toEqual({ body: EXCLAMATION_KIND_ANIMATIONS.naruhodo });
+  expect(parts.body).not.toBe(EXCLAMATION_KIND_ANIMATIONS.naruhodo);
 });
 
 test("炎は燃えているコマの間を往復する", () => {
