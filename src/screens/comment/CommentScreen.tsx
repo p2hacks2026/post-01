@@ -7,6 +7,7 @@ import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } fr
 import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
 import { cursorDraftPosition } from "./comment-state";
 import { CommentInputBar } from "./CommentInputBar";
+import { CommentOnboarding } from "./CommentOnboarding";
 import { CommentPanel } from "./CommentPanel";
 import { CommentReactionRow } from "./CommentReactionRow";
 import { CommentSlideStage } from "./CommentSlideStage";
@@ -39,6 +40,9 @@ type CommentScreenProps = {
   onOwnCommentSent?: () => void;
   // ↑ / ↓ で前後のスライドへ動く口（#322 で接続する）
   onStepSlide?: (direction: CommentSlideDirection) => void;
+  // 操作の説明を出している間は、キー操作を止める
+  onboardingOpen: boolean;
+  onOnboardingClose: () => void;
 };
 
 export function CommentScreen({
@@ -51,6 +55,8 @@ export function CommentScreen({
   onInputOpenChange,
   onOwnCommentSent,
   onStepSlide,
+  onboardingOpen,
+  onOnboardingClose,
 }: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draftText, setDraftText] = useState("");
@@ -156,7 +162,7 @@ export function CommentScreen({
   }
 
   const handleWindowKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || pickerFor !== null) return;
+    if (event.defaultPrevented || pickerFor !== null || onboardingOpen) return;
     const input = inputRef.current;
     const inputFocused = input !== null && document.activeElement === input;
     // ADR 109 と同じく、focusin の時点で :focus-visible だったボタンだけ Enter を任せる
@@ -298,6 +304,7 @@ export function CommentScreen({
           />
         }
       />
+      <CommentOnboarding open={onboardingOpen} onClose={onOnboardingClose} />
     </div>
   );
 }

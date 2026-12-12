@@ -6,6 +6,7 @@ import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import type { SharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
 import { NO_REACTIONS, setMyReaction, type CommentReactions } from "./comment-reactions";
+import { hasSeenCommentOnboarding, markCommentOnboardingSeen } from "./comment-onboarding";
 import { slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
@@ -35,6 +36,7 @@ export function CommentScreenContainer({
   const [heldSlide, setHeldSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
   const [reactions, setReactions] = useState<CommentReactions>(NO_REACTIONS);
+  const [onboardingOpen, setOnboardingOpen] = useState(() => !hasSeenCommentOnboarding());
 
   useEffect(
     () =>
@@ -79,6 +81,11 @@ export function CommentScreenContainer({
           onReact={(exclamationId, kind, on) => void react(exclamationId, kind, on)}
           onSubmit={submit}
           onInputOpenChange={(open) => setHeldSlide(open ? slideNumber : null)}
+          onboardingOpen={onboardingOpen}
+          onOnboardingClose={() => {
+            markCommentOnboardingSeen();
+            setOnboardingOpen(false);
+          }}
         />
       )}
       <ConnectionLostNotice status={status} />

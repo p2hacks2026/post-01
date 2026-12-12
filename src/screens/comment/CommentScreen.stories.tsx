@@ -19,6 +19,8 @@ const meta = {
     onSubmit: fn(async () => {}),
     onInputOpenChange: fn(),
     onOwnCommentSent: fn(),
+    onboardingOpen: false,
+    onOnboardingClose: fn(),
   },
 } satisfies Meta<typeof CommentScreen>;
 
@@ -508,5 +510,23 @@ export const WithReactions: Story = {
 
     await userEvent.click(triggers[1]!);
     await page.findByRole("dialog", { name: "リアクションの種類" });
+  },
+};
+
+// 初めて開いたときの操作の説明。出している間はキー操作で種類が変わらず、Escape で閉じる
+export const Onboarding: Story = {
+  args: { slideNumber: 2, exclamations: CONVERSATION, onboardingOpen: true },
+  play: async ({ canvasElement, args }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await page.findByRole("dialog", { name: "コメント画面の使い方" });
+
+    await userEvent.keyboard("2");
+    await expect(canvasElement.querySelector('[aria-keyshortcuts="1"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await userEvent.keyboard("{Escape}");
+    await expect(args.onOnboardingClose).toHaveBeenCalledTimes(1);
   },
 };
