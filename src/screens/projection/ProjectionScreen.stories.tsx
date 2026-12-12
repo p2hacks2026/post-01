@@ -44,7 +44,18 @@ export const WithExclamations: Story = {
   },
 };
 
-// 端の近くに置かれた「！」も点は置かれた位置に出し、キャラクターと名前だけを画像の内側に寄せる
+// 6種類それぞれのアニメーションと、種類ごとに高さを変えた名前
+export const AllKinds: Story = {
+  args: {
+    state: "presenting",
+    imageUrl: landscapeSlide,
+    exclamations: (["wa", "atsui", "omoshiroi", "naruhodo", "naichau", "kininaru"] as const).map(
+      (kind, i) => ({ id: kind, kind, position: { x: (i + 1) / 7, y: 0.6 } }),
+    ),
+  },
+};
+
+// 端の近くに置かれた「！」も点は置かれた位置に出し、名前だけを画像の内側に寄せる。キャラクターは端で切れてよい
 export const ExclamationsNearEdges: Story = {
   args: {
     state: "presenting",

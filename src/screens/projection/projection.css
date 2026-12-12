@@ -1,11 +1,17 @@
-/* 3秒の表示時間のうち、最初と最後の0.3秒だけ不透明度を変える。 */
-@keyframes projection-reaction {
-  0%,
-  100% {
+/* 名前はキャラクターが出る間に現れ、キャラクターが縮み始める30コマ目から38コマ目までに消える（どの種類も45コマ） */
+@keyframes projection-name {
+  0% {
     opacity: 0;
   }
-  10%,
-  90% {
+  10% {
     opacity: 1;
+  }
+  66.667% {
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  84.444%,
+  100% {
+    opacity: 0;
   }
 }
