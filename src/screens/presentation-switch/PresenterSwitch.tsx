@@ -7,6 +7,7 @@ import { PresentationSetupScreenContainer } from "../presentation-setup/Presenta
 import { PresenterToolScreenContainer } from "../presenter-tool/PresenterToolScreenContainer";
 import { ReviewScreenContainer } from "../review/ReviewScreenContainer";
 import { LookupFallback } from "./LookupFallback";
+import { presenterSwitchView, sameProgressStamp } from "./presenter-switch-view";
 import { presenterScreenFor } from "./screen-for-state";
 import { usePresenterPresentation } from "./usePresenterPresentation";
 import { useReceivedProgress } from "./useReceivedProgress";
@@ -18,22 +19,44 @@ export function PresenterSwitch({ presenterToken }: { presenterToken: string }) 
   );
   useEffect(clearHandover, [presenterToken]);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
-  return <ByState presenterToken={presenterToken} presentation={lookup.presentation} />;
+  return (
+    <ByState
+      presenterToken={presenterToken}
+      presentation={lookup.presentation}
+      reload={lookup.reload}
+      reloadFailed={lookup.reloadFailed}
+    />
+  );
 }
 
 function ByState({
   presenterToken,
   presentation,
+  reload,
+  reloadFailed,
 }: {
   presenterToken: string;
   presentation: PresenterPresentation;
+  reload: () => void;
+  reloadFailed: boolean;
 }) {
   const connection = useSharedPresentationConnection({ kind: "presenter", presenterToken });
-  const { state } = useReceivedProgress(connection) ?? presentation;
+  const received = useReceivedProgress(connection) ?? presentation;
+  const { state, startedAt } = received;
   const { status } = connection;
-  // 開始の確認で発表画面を開けなかったことを、発表者ツール画面に替わったあとに出すので、ここで持つ
+  // 開始か発表に戻るときに発表画面を開けなかったことを、発表者ツール画面に替わったあとに出すので、ここで持つ
   const [displayOpenFailed, setDisplayOpenFailed] = useState(false);
   const onDisplayOpen = (opened: boolean) => setDisplayOpenFailed(!opened);
+
+  // 台本と「！」の有無は別の状態の間に変わるので、引いた発表が届いた状態と開始の時刻のものになるまで引き直す
+  const { state: loadedState, startedAt: loadedStartedAt } = presentation;
+  useEffect(() => {
+    const loaded = { state: loadedState, startedAt: loadedStartedAt };
+    if (!sameProgressStamp(loaded, { state, startedAt })) reload();
+  }, [loadedState, loadedStartedAt, state, startedAt, reload]);
+  const view = presenterSwitchView(presentation, received, reloadFailed);
+  if (view !== "screen") return <LookupFallback status={view} />;
+
   // 発表者ツール画面は自分で WebSocket につないで切れたことを出すので、それ以外の画面のときだけここで出す
   switch (presenterScreenFor(state)) {
     case "presentation-setup":
@@ -52,6 +75,7 @@ function ByState({
       return (
         <PresenterToolScreenContainer
           presenterToken={presenterToken}
+          presentation={presentation}
           displayOpenFailed={displayOpenFailed}
           onDisplayOpen={onDisplayOpen}
         />
@@ -63,7 +87,8 @@ function ByState({
           <ReviewScreenContainer
             view="presenter"
             presenterToken={presenterToken}
-            joinCode={presentation.joinCode}
+            presentation={presentation}
+            onDisplayOpen={onDisplayOpen}
           />
         </>
       );

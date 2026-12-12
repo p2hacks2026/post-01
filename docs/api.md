@@ -218,7 +218,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 - 発表名の初期値は、元の PDF のファイル名から末尾の `.pdf` を外した値である。発表者名は、入力していないときは空の文字列である
 - `maxShownSlide` は発表者が出した中で最大のスライド番号である。一度も開始していない発表では0である。準備に戻しても、発表に戻しても下がらない。発表者が一度でも出したスライドは、1からこの番号までである
 - `hasExclamations` は、その発表に「！」が1件でも届いていれば true になる。true の発表では PDF を入れ直せない。入るのは発表者用の応答だけである（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
-- `startedAt` は最後に発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。一度も開始していない発表では両方が null である。一度開始した発表では、準備中でも `startedAt` が入る。`endedAt` が入るのは終了している間だけで、発表に戻すと null に戻る。入るのは発表者用と聴取者用の応答で、表示用の応答には入らない（[112](adr/112-return-last-presenting-time-and-end-time-in-presenter-and-audience-presentation.md)）
+- `startedAt` は最後に発表中になった時刻、`endedAt` は終了した時刻で、どちらも Unix 時刻のミリ秒である。一度も開始していない発表では両方が null である。一度開始した発表では、準備中でも `startedAt` が入る。`endedAt` が入るのは終了している間だけで、発表に戻すと null に戻る。入るのは発表者用と聴取者用の応答で、表示用の応答には入らない。`startedAt` は WebSocket の `snapshot` と `state_changed` でも配る（[127](adr/127-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)）
 - `sentAt` と `timeOrigin` は Unix 時刻のミリ秒である。`timeOrigin` は「！」の時間の表示に使う起点である。経過時間を始めていれば `timerStartedAt`、始めていないときと0:00に戻したあとは最後に発表中になった時刻で、一度も開始していない発表では null になる。発表に戻すと起点が新しくなり、戻る前の「！」は起点より前になる
 - `exclamations` は送信時刻の古い順に並ぶ
 - `exclamationWords` には、言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない。`Word` の `id` は発表の中で同じ反応の言葉に共通で、`text` は最初に保存した表記である。1つの「！」の `words` に同じ言葉は1つだけ入る（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）
@@ -259,13 +259,15 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 | `type` | ほかのキー | 送るとき |
 | --- | --- | --- |
-| `snapshot` | `state`、`currentSlide` | つないだ直後。今の状態を送る |
-| `state_changed` | `state`、`currentSlide` | 発表の状態が変わったとき |
+| `snapshot` | `state`、`currentSlide`、`startedAt` | つないだ直後。今の状態を送る |
+| `state_changed` | `state`、`currentSlide`、`startedAt` | 発表の状態が変わったとき |
 | `current_slide_changed` | `currentSlide` | 現在のスライドが変わったとき |
 | `exclamation_added` | `exclamation`（`Exclamation`） | 「！」が送られたとき |
 | `exclamation_words_added` | `exclamationId`、`words`（`Word[]`） | 文章付きの「！」から取り出した言葉を保存したとき |
 | `timer_changed` | `timerStartedAt` | 経過時間の状態が変わったとき |
 | `slides_changed` | なし | PDF の入れ直しを完了し、スライドが替わったとき |
+
+`snapshot` と `state_changed` の `startedAt` は、発表を引く応答と同じく最後に発表中になった時刻で、一度も開始していない発表では null である。参加リンクの画面は、一度開始した発表かどうかをこの値で見分ける（[127](adr/127-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)）。
 
 画面は、発表の状態と現在のスライドをこのメッセージだけで変える。値を変える操作の HTTP の応答は、成否を画面に出すことにだけ使う（[047](adr/047-update-screens-only-from-websocket-messages.md)）。
 
@@ -277,7 +279,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
-`slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す（[104](adr/104-reload-join-presentation-on-every-websocket-open-and-slides-changed.md)）。
+`slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す。発表者用 URL の切り替える部分は、引いた発表の状態か開始の時刻がメッセージで届いた値と違う間は引き直し、そろうまで画面を出さない（[128](adr/128-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。
 
 いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始、終了、準備に戻す操作、発表に戻す操作のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、「！」の言葉を保存したときの `exclamation_words_added`、経過時間を始めたとき、0:00に戻したとき、発表に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
 
@@ -327,4 +329,4 @@ useEffect(
 ```
 
 - あとから受け取り始めた部品には、つないだ直後の `snapshot` は届かない。状態と現在のスライドは切り替える部分が持ち、props で渡す
-- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる（[110](adr/110-connect-join-switch-before-lookup-and-share-one-websocket-with-child-screens.md)）
+- 参加リンクでは、切り替える部分が開いたらすぐ、発表を引く応答を待たずにつなぎ、発表中のコメント画面にこの接続を渡す。参加リンクの画面の接続は1本だけになる。発表者用 URL では、切り替える部分が、状態か開始の時刻が変わったときに引き直した発表を、発表準備画面と発表者ツール画面に渡す（[129](adr/129-connect-join-switch-before-lookup-and-pass-presentation-reloaded-on-state-change-to-presenter-screens.md)）

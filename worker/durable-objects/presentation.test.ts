@@ -50,12 +50,13 @@ test("値がまだ保存されていない発表につないだとき準備中�
       type: "snapshot",
       state: "preparing",
       currentSlide: null,
+      startedAt: null,
     });
     ws.close(1000);
   }
 });
 
-test("値が保存されている発表につないだとき表の状態と現在のスライドの snapshot が届く", async () => {
+test("値が保存されている発表につないだとき表の状態と現在のスライドと開始の時刻の snapshot が届く", async () => {
   const { id, joinCode } = await createTestPresentation(createDb(env.DB));
   await saveTestProgress(id, {
     state: "presenting",
@@ -67,7 +68,12 @@ test("値が保存されている発表につないだとき表の状態と現�
 
   const { ws, next } = await connect(`join/${joinCode}`);
 
-  expect(await next()).toEqual({ type: "snapshot", state: "presenting", currentSlide: 3 });
+  expect(await next()).toEqual({
+    type: "snapshot",
+    state: "presenting",
+    currentSlide: 3,
+    startedAt: 1,
+  });
   ws.close(1000);
 });
 
@@ -199,6 +205,7 @@ test("準備中の発表を start で開始すると値を保存してすべて�
       type: "state_changed",
       state: "presenting",
       currentSlide: 1,
+      startedAt: progress.startedAt,
     });
     connection.ws.close(1000);
   }
@@ -206,11 +213,18 @@ test("準備中の発表を start で開始すると値を保存してすべて�
 
 test("start で開始したあとにつないだ接続には発表中の snapshot が届く", async () => {
   const { id, joinCode } = await createTestPresentation(createDb(env.DB));
-  await env.PRESENTATION.getByName(id).start();
+  const stub = env.PRESENTATION.getByName(id);
+  await stub.start();
+  const { startedAt } = await stub.getProgress();
 
   const { ws, next } = await connect(`join/${joinCode}`);
 
-  expect(await next()).toEqual({ type: "snapshot", state: "presenting", currentSlide: 1 });
+  expect(await next()).toEqual({
+    type: "snapshot",
+    state: "presenting",
+    currentSlide: 1,
+    startedAt,
+  });
   ws.close(1000);
 });
 
@@ -239,6 +253,7 @@ test("発表中の発表を end で終了すると状態と終了した時刻だ
       type: "state_changed",
       state: "ended",
       currentSlide: 3,
+      startedAt: 1,
     });
     connection.ws.close(1000);
   }
@@ -293,6 +308,7 @@ test("発表中の発表を prepare で準備に戻すと状態だけを変え�
       type: "state_changed",
       state: "preparing",
       currentSlide: 3,
+      startedAt: 1,
     });
     connection.ws.close(1000);
   }
@@ -304,10 +320,17 @@ test("準備に戻したあとにつないだ接続には最後に出してい�
   await stub.start();
   await stub.switchSlide(2, 3);
   await stub.prepare();
+  const { startedAt } = await stub.getProgress();
 
   const { ws, next } = await connect(`join/${joinCode}`);
 
-  expect(await next()).toEqual({ type: "snapshot", state: "preparing", currentSlide: 2 });
+  expect(startedAt).not.toBeNull();
+  expect(await next()).toEqual({
+    type: "snapshot",
+    state: "preparing",
+    currentSlide: 2,
+    startedAt,
+  });
   ws.close(1000);
 });
 
@@ -348,6 +371,7 @@ test.each([
         type: "state_changed",
         state: "presenting",
         currentSlide: 3,
+        startedAt: progress.startedAt,
       });
     }
     expect(await presenter.next()).toEqual({ type: "timer_changed", timerStartedAt: null });
