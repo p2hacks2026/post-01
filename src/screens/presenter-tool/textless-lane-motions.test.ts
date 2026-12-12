@@ -68,3 +68,16 @@ test("位置が変わらない場合や左方向へ戻る場合はスライド�
 
   expect(textlessLaneMotions(previous, chips)).toEqual([]);
 });
+
+test("アニメーションの途中で中身が変わらない再描画が起きても動きを付け直さない", () => {
+  const previous = new Map([
+    ["a1", { left: 0, count: 2 }],
+    ["k1", { left: 120, count: 3 }],
+  ]);
+  const chips = [
+    { id: "a1", left: 0, offset: 0, count: 2 },
+    { id: "k1", left: 120, offset: -64, count: 3 },
+  ];
+
+  expect(textlessLaneMotions(previous, chips)).toEqual([]);
+});

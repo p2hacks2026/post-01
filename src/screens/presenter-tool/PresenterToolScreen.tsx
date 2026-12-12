@@ -14,7 +14,7 @@ export type PresenterToolScreenProps = {
   slides: readonly Pick<PresenterSlide, "imageUrl" | "script">[];
   currentSlide: number; // 1 始まり
   exclamations: readonly RecentExclamation[];
-  textlessExclamations?: readonly TextlessExclamationGroup[];
+  textlessExclamations: readonly TextlessExclamationGroup[];
   exclamationsLoading: boolean;
   elapsedTime: PresenterTimerProps["elapsedTime"];
   joinUrl: string;
@@ -33,7 +33,7 @@ export function PresenterToolScreen({
   slides,
   currentSlide,
   exclamations,
-  textlessExclamations = [],
+  textlessExclamations,
   exclamationsLoading,
   elapsedTime,
   joinUrl,

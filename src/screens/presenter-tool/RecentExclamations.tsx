@@ -1,6 +1,6 @@
 import type { Exclamation } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import type { TextlessExclamationGroup } from "./recent-exclamations";
 import { rowMotions } from "./row-motions";
@@ -54,6 +54,14 @@ function TextlessExclamationLane({
   const chipElements = useRef(new Map<string, HTMLDivElement>());
   const bloomElements = useRef(new Map<string, HTMLSpanElement>());
   const runningAnimations = useRef(new Map<string, Animation>());
+
+  useEffect(() => {
+    const animations = runningAnimations.current;
+    return () => {
+      for (const animation of animations.values()) animation.cancel();
+      animations.clear();
+    };
+  }, []);
 
   useLayoutEffect(() => {
     if (loading) return;
@@ -140,6 +148,13 @@ function TextlessExclamationLane({
       );
       runningAnimations.current.set(motion.id, animation);
     }
+
+    for (const [id, animation] of runningAnimations.current) {
+      if (!chipElements.current.has(id)) {
+        animation.cancel();
+        runningAnimations.current.delete(id);
+      }
+    }
   }, [items, loading]);
 
   if (loading || items.length === 0) return null;
@@ -162,8 +177,6 @@ function TextlessExclamationLane({
                 if (element) chipElements.current.set(item.id, element);
                 return () => {
                   chipElements.current.delete(item.id);
-                  runningAnimations.current.get(item.id)?.cancel();
-                  runningAnimations.current.delete(item.id);
                 };
               }}
               title={label}
@@ -221,11 +234,11 @@ function TextlessExclamationLane({
 
 export function RecentExclamations({
   items,
-  textlessItems = [],
+  textlessItems,
   loading,
 }: {
   items: readonly RecentExclamation[];
-  textlessItems?: readonly TextlessExclamationGroup[];
+  textlessItems: readonly TextlessExclamationGroup[];
   loading: boolean;
 }) {
   const listRef = useRef<HTMLUListElement>(null);

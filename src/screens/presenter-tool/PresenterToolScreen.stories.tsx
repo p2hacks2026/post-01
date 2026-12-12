@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { expect, fn, spyOn, waitFor, within } from "storybook/test";
 import { useNotice, usePersistentNotice } from "../../components/Notice";
 import { slideNumberAfter } from "../../features/display-window/slide-keys";
@@ -950,6 +950,8 @@ const INITIAL_LIVE_TEXTLESS: Exclamation[] = [
 
 function LiveTextlessScreen(props: PresenterToolScreenProps) {
   const [raw, setRaw] = useState<readonly Exclamation[]>(INITIAL_LIVE_TEXTLESS);
+  const [elapsedSeconds, setElapsedSeconds] = useState(12);
+  const textlessExclamations = useMemo(() => textlessExclamationGroups(raw), [raw]);
   const append = (kind: ExclamationKindId) => {
     setRaw((current) => [
       ...current,
@@ -966,7 +968,11 @@ function LiveTextlessScreen(props: PresenterToolScreenProps) {
   };
   return (
     <div className="relative">
-      <InteractiveScreen {...props} textlessExclamations={textlessExclamationGroups(raw)} />
+      <PresenterToolScreen
+        {...props}
+        elapsedTime={`0:${String(elapsedSeconds).padStart(2, "0")}`}
+        textlessExclamations={textlessExclamations}
+      />
       <div
         role="toolbar"
         aria-label="文章のない「！」の送信シミュレーション"
@@ -982,6 +988,13 @@ function LiveTextlessScreen(props: PresenterToolScreenProps) {
             {`${kind.name}を追加`}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setElapsedSeconds((seconds) => seconds + 1)}
+          className="rounded border border-dark-border bg-dark-bg px-2 py-1 text-xs font-bold text-dark-text hover:border-dark-text/40"
+        >
+          タイマーを1秒進める
+        </button>
       </div>
     </div>
   );
@@ -998,20 +1011,56 @@ export const TextlessStreamLive: Story = {
     const secondBefore = track.children[1] as HTMLElement;
     const headLeftBefore = headBefore.getBoundingClientRect().left;
     const secondLeftBefore = secondBefore.getBoundingClientRect().left;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     await expect(within(lane).getByText("キニナル！")).toBeVisible();
     await expect(within(lane).getByText("×3")).toBeVisible();
 
-    // 同じ種類を連打すると先頭の同一 DOM ノードのまま ×4 に増える
+    // 同じ種類を連打すると先頭の同一 DOM ノードのまま ×4 に増え、タイマー再描画でもアニメーションが打ち切られない
     await userEvent.click(canvas.getByRole("button", { name: "キニナル！を追加" }));
     await expect(track.children[0]).toBe(headBefore);
     await expect(within(headBefore).getByText("×4")).toBeVisible();
+    const bumpAnimation = headBefore.getAnimations()[0];
+    if (!reducedMotion) {
+      await expect(bumpAnimation?.playState).toBe("running");
+    }
 
-    // 別種類が届くと先頭が入れ替わり、前の先頭は畳まれて右へ押し出される
+    await userEvent.click(canvas.getByRole("button", { name: "タイマーを1秒進める" }));
+    await expect(canvas.getByRole("timer")).toHaveTextContent("0:13");
+    if (!reducedMotion) {
+      await expect(bumpAnimation?.playState).toBe("running");
+    }
+
+    // 続けて別種類を2件連続で送ると、前のスライド途中の位置から飛ばずに右へ継続移動する
     await userEvent.click(canvas.getByRole("button", { name: "アツイ！を追加" }));
+    const firstSlide = headBefore.getAnimations()[0];
+    if (!reducedMotion) {
+      await expect(firstSlide?.playState).toBe("running");
+    }
+
+    const leftRightBeforeSecond = headBefore.getBoundingClientRect().left;
+    // 1件目のスライド中に間を置かず2件目を到着させる
+    canvas.getByRole("button", { name: "ワァ！を追加" }).click();
+    await waitFor(() => expect(track.children[2]).toBe(headBefore));
+
+    const leftRightAfterSecond = headBefore.getBoundingClientRect().left;
+    if (!reducedMotion) {
+      const secondSlide = headBefore.getAnimations()[0];
+      await expect(secondSlide?.playState).toBe("running");
+      await expect(secondSlide).not.toBe(firstSlide);
+      const startTransform = String(
+        (secondSlide?.effect as KeyframeEffect | null)?.getKeyframes()[0]?.transform ?? "",
+      );
+      const match = /translateX\((-?\d+(?:\.\d+)?)px\)/.exec(startTransform);
+      const startFrom = match ? Number(match[1]) : 0;
+      // 位置計測前に cancel() されていた場合は 2 件目の押し出し幅（約 -30px）だけになる。途中位置を引き継いでいるためそれより大きく負になる
+      await expect(startFrom).toBeLessThan(-50);
+      // 2件目到着の前後で表示位置が先へ飛ばず連続していること
+      await expect(Math.abs(leftRightAfterSecond - leftRightBeforeSecond)).toBeLessThan(20);
+    }
+
     // 新着チップは透明からスケールして出てくるので、表示されるまで待つ
-    await waitFor(() => expect(within(lane).getByText("アツイ！")).toBeVisible());
-    await expect(track.children[1]).toBe(headBefore);
+    await waitFor(() => expect(within(lane).getByText("ワァ！")).toBeVisible());
     await expect(within(headBefore).queryByText("キニナル！")).not.toBeInTheDocument();
     await expect(within(headBefore).getByText("×4")).toBeVisible();
     await waitFor(async () => {
@@ -1020,7 +1069,7 @@ export const TextlessStreamLive: Story = {
     });
 
     // 新しい先頭をさらに同種連打すると ×2 になる
-    await userEvent.click(canvas.getByRole("button", { name: "アツイ！を追加" }));
+    await userEvent.click(canvas.getByRole("button", { name: "ワァ！を追加" }));
     await waitFor(() =>
       expect(within(track.children[0] as HTMLElement).getByText("×2")).toBeVisible(),
     );
