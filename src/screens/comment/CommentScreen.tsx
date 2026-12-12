@@ -2,16 +2,18 @@ import { blankToNull, type Exclamation, type NewExclamation } from "@shared/excl
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import { EXCLAMATION_TEXT_MAX_LENGTH } from "@shared/limits";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { commentKeyAction, kindIdAt, stepKindId, type CommentSlideDirection } from "./comment-keys";
+import { commentKeyAction, kindIdAt, stepKindId } from "./comment-keys";
 import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
 import { cursorDraftPosition } from "./comment-state";
 import { CommentInputBar } from "./CommentInputBar";
 import { CommentPanel } from "./CommentPanel";
 import { CommentReactionRow } from "./CommentReactionRow";
-import { CommentSlideStage } from "./CommentSlideStage";
+import { CommentSlideReel, type CommentSlideReelSlide } from "./CommentSlideReel";
+import { clampSlideNumber } from "./slide-follow";
 import { CursorDraftPreview } from "./CursorDraftPreview";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
+import { ReturnToLatestButton } from "./ReturnToLatestButton";
 import type { PositionedBubbleOptions } from "./positioned-bubble-state";
 import {
   type ArrivedExclamation,
@@ -27,9 +29,15 @@ const KIND_BAR_HEIGHT = 82;
 type Position = { x: number; y: number };
 
 type CommentScreenProps = {
+  // いま見ているスライド番号（1 始まり）
   slideNumber: number;
-  slideImageUrl: string;
-  // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
+  // 発表者が出した分のスライド一覧（縦に並べてさかのぼれる）
+  slides: readonly CommentSlideReelSlide[];
+  // 発表者がいま出しているスライド番号（赤枠と「現在のスライド」ラベル、戻るボタンの表示に使う）
+  presenterSlide: number | null;
+  // 自動追従していない間に発表者がスライドを切り替えたか
+  hasSlideUpdate?: boolean;
+  // 発表のすべての「！」。各スライドの上に振り分けて出す
   exclamations: readonly Exclamation[];
   // WebSocket 等で新しく届いた「！」。今見ているスライドのものにアニメーションを出し、位置つきコメントは文章も3秒自動表示する
   arrivedExclamations?: readonly ArrivedExclamation[];
@@ -41,17 +49,21 @@ type CommentScreenProps = {
   onReact: (exclamationId: string, kind: ExclamationKindId, on: boolean) => void;
   // 解決すると送信に成功したものとして扱い、拒否すると入力欄に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
-  // 入力欄に文字がある間は、呼び出し側がスライドを切り替えないようにする（#322 まで暫定）
+  // 入力欄に文字がある間は、呼び出し側が自動でスライドについていかないようにする
   onInputOpenChange?: (open: boolean) => void;
   // 自分がコメントを送ったあとに呼ぶ
   onOwnCommentSent?: () => void;
-  // ↑ / ↓ で前後のスライドへ動く口（#322 で接続する）
-  onStepSlide?: (direction: CommentSlideDirection) => void;
+  // スクロールや ↑ / ↓ で見ているスライドが変わったときに呼ぶ
+  onViewingSlideChange: (slideNumber: number) => void;
+  // 「最新のスライドに戻る」を押したときに呼ぶ
+  onReturnToLatest: () => void;
 };
 
 export function CommentScreen({
   slideNumber,
-  slideImageUrl,
+  slides,
+  presenterSlide,
+  hasSlideUpdate = false,
   exclamations,
   arrivedExclamations,
   bubbles: externalBubbles,
@@ -61,7 +73,8 @@ export function CommentScreen({
   onSubmit,
   onInputOpenChange,
   onOwnCommentSent,
-  onStepSlide,
+  onViewingSlideChange,
+  onReturnToLatest,
 }: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draftText, setDraftText] = useState("");
@@ -198,10 +211,13 @@ export function CommentScreen({
         return;
       }
       case "stepSlide": {
-        if (!onStepSlide) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onStepSlide(action.direction);
+        if (slides.length > 1) {
+          event.preventDefault();
+          event.stopPropagation();
+          const delta = action.direction === "previous" ? -1 : 1;
+          const nextSlide = clampSlideNumber(slideNumber + delta, slides.length);
+          if (nextSlide !== slideNumber) onViewingSlideChange(nextSlide);
+        }
         return;
       }
       case "submit": {
@@ -239,58 +255,69 @@ export function CommentScreen({
     };
   }, []);
 
+  const showReturnToLatest = presenterSlide !== null && slideNumber !== presenterSlide;
+
   return (
-    <div className="flex h-dvh overflow-hidden bg-dark-bg py-6 pr-6">
-      <CommentSlideStage
-        slideNumber={slideNumber}
-        slideImageUrl={slideImageUrl}
+    <div className="flex h-dvh overflow-hidden bg-dark-bg">
+      <CommentSlideReel
+        viewingSlide={slideNumber}
+        slides={slides}
+        presenterSlide={presenterSlide}
         exclamations={exclamations}
         bubbles={bubbles}
+        onViewingSlideChange={onViewingSlideChange}
         animations={animations}
         onBackgroundPress={handleBackgroundPress}
         onCursorPositionChange={setCursorPosition}
         footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
+        footerAction={
+          showReturnToLatest ? (
+            <ReturnToLatestButton hasUpdate={hasSlideUpdate} onClick={onReturnToLatest} />
+          ) : undefined
+        }
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
         {previewPosition !== null && (
           <CursorDraftPreview position={previewPosition} kindId={selectedKindId} text={draftText} />
         )}
-      </CommentSlideStage>
-      <CommentPanel
-        exclamations={exclamations}
-        autoScrollPaused={pickerFor !== null}
-        isCommentHighlighted={bubbles.isCommentHighlighted}
-        onCommentHoverChange={bubbles.setCommentHovered}
-        scrollToBottomTrigger={ownCommentCount}
-        renderReactions={(id) => (
-          <CommentReactionRow
-            counts={countsOf(reactions, id)}
-            mine={mineOf(reactions, id)}
-            pickerOpen={pickerFor === id}
-            onPickerOpenChange={(open) =>
-              setPickerFor((current) => (open ? id : current === id ? null : current))
-            }
-            onReact={(kind, on) => onReact(id, kind, on)}
-          />
-        )}
-        footer={
-          <CommentInputBar
-            kindId={selectedKindId}
-            value={draftText}
-            onChange={(nextText) => {
-              setDraftText(nextText);
-              if (submission === "failed") setSubmission("idle");
-            }}
-            onSubmit={() => {
-              void submitPositionlessComment();
-            }}
-            sending={sending}
-            failed={submission === "failed"}
-            inputRef={inputRef}
-          />
-        }
-      />
+      </CommentSlideReel>
+      <div className="flex h-full shrink-0 py-6 pr-6">
+        <CommentPanel
+          exclamations={exclamations}
+          autoScrollPaused={pickerFor !== null}
+          isCommentHighlighted={bubbles.isCommentHighlighted}
+          onCommentHoverChange={bubbles.setCommentHovered}
+          scrollToBottomTrigger={ownCommentCount}
+          renderReactions={(id) => (
+            <CommentReactionRow
+              counts={countsOf(reactions, id)}
+              mine={mineOf(reactions, id)}
+              pickerOpen={pickerFor === id}
+              onPickerOpenChange={(open) =>
+                setPickerFor((current) => (open ? id : current === id ? null : current))
+              }
+              onReact={(kind, on) => onReact(id, kind, on)}
+            />
+          )}
+          footer={
+            <CommentInputBar
+              kindId={selectedKindId}
+              value={draftText}
+              onChange={(nextText) => {
+                setDraftText(nextText);
+                if (submission === "failed") setSubmission("idle");
+              }}
+              onSubmit={() => {
+                void submitPositionlessComment();
+              }}
+              sending={sending}
+              failed={submission === "failed"}
+              inputRef={inputRef}
+            />
+          }
+        />
+      </div>
     </div>
   );
 }

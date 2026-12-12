@@ -92,3 +92,28 @@ test("時計の時刻を、時は0で埋めずに分は2桁で出す", () => {
   expect(formatClockTime(new Date(2026, 11, 12, 10, 23, 59).getTime())).toBe("10:23");
   expect(formatClockTime(new Date(2026, 11, 12, 0, 0).getTime())).toBe("0:00");
 });
+
+test("前のスライドに置いた位置つきコメントにだけ「スライド N」タグを付け、位置なしと現在スライドには付けない", () => {
+  const feed = buildCommentFeed([
+    comment("c1", 1, 1, false),
+    comment("c2", 2, 2, true),
+    reaction("r3", 3, 3),
+    comment("past-positioned", 4, 2, true),
+    comment("current-positioned", 5, 3, true),
+    comment("positionless-on-back", 6, 2, false),
+  ]);
+
+  expect(
+    feed.map(({ exclamation, dividerBefore, slideTag }) => ({
+      id: exclamation.id,
+      dividerBefore,
+      slideTag,
+    })),
+  ).toEqual([
+    { id: "c1", dividerBefore: 1, slideTag: null },
+    { id: "c2", dividerBefore: 2, slideTag: null },
+    { id: "past-positioned", dividerBefore: 3, slideTag: 2 },
+    { id: "current-positioned", dividerBefore: null, slideTag: null },
+    { id: "positionless-on-back", dividerBefore: 2, slideTag: null },
+  ]);
+});
