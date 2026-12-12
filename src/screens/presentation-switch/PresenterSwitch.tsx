@@ -1,7 +1,8 @@
 import type { PresenterPresentation } from "@shared/presentation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import { useSharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
+import { clearHandover, handoverFor } from "../presentation-setup/handover";
 import { PresentationSetupScreenContainer } from "../presentation-setup/PresentationSetupScreenContainer";
 import { PresenterToolScreenContainer } from "../presenter-tool/PresenterToolScreenContainer";
 import { ReviewScreenContainer } from "../review/ReviewScreenContainer";
@@ -11,7 +12,11 @@ import { usePresenterPresentation } from "./usePresenterPresentation";
 import { useReceivedProgress } from "./useReceivedProgress";
 
 export function PresenterSwitch({ presenterToken }: { presenterToken: string }) {
-  const lookup = usePresenterPresentation(presenterToken);
+  const lookup = usePresenterPresentation(
+    presenterToken,
+    handoverFor(presenterToken)?.presentation,
+  );
+  useEffect(clearHandover, [presenterToken]);
   if (lookup.status !== "found") return <LookupFallback status={lookup.status} />;
   return <ByState presenterToken={presenterToken} presentation={lookup.presentation} />;
 }

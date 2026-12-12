@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 480;
@@ -40,6 +40,7 @@ export function SidebarLayout({
   initialSidebarWidth,
   header,
   sidebar,
+  sidebarRef,
   sidebarFooter,
   contentClassName,
   children,
@@ -49,6 +50,8 @@ export function SidebarLayout({
   initialSidebarWidth: number;
   header?: ReactNode;
   sidebar: ReactNode;
+  // 左の列のスクロール位置を読み書きする画面だけが渡す
+  sidebarRef?: Ref<HTMLDivElement>;
   // 左の列の下に、スクロールさせずに置く
   sidebarFooter?: ReactNode;
   contentClassName: string;
@@ -61,7 +64,9 @@ export function SidebarLayout({
       <div className={sidebarColumn({ tone })} style={{ width: sidebarWidth }}>
         <div className={sidebarHeader({ tone, headerSize })}>{header}</div>
         {/* 境目の左の棒と重ならないよう、スクロールバーを棒より内側に出す */}
-        <div className="mr-2 flex-1 overflow-y-auto">{sidebar}</div>
+        <div ref={sidebarRef} className="mr-2 flex-1 overflow-y-auto">
+          {sidebar}
+        </div>
         {sidebarFooter}
         <div
           // hr は lint が操作できない要素として扱い、tabIndex とハンドラーを付けられない
