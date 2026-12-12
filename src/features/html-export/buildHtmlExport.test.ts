@@ -29,7 +29,7 @@ function input(overrides: Partial<HtmlExportInput> = {}): HtmlExportInput {
     presentationName: "P2HACKS2026",
     presenterName: "FUtureNova",
     presentationTime: "12月13日 6分30秒",
-    slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] }],
+    slides: [{ imageDataUrl: SLIDE_IMAGE, textlessCounts: [], exclamations: [exclamation()] }],
     words: [{ label: "おもしろい", x: 0, y: 0, fontSize: 64, color: "#ff2d42" }],
     kindIconDataUrls: Object.fromEntries(
       EXCLAMATION_KIND_IDS.map((id) => [id, ICON]),
@@ -66,6 +66,7 @@ test("文章とユーザーネームの <script> は、タグにならず文字�
       slides: [
         {
           imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
           exclamations: [
             exclamation({
               text: "<script>alert(1)</script>",
@@ -88,8 +89,8 @@ test("「！」が1件もないスライドも、まとまりを出し、一覧�
   const html = buildHtmlExport(
     input({
       slides: [
-        { imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] },
-        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+        { imageDataUrl: SLIDE_IMAGE, textlessCounts: [], exclamations: [exclamation()] },
+        { imageDataUrl: "data:image/webp;base64,BBBB", textlessCounts: [], exclamations: [] },
       ],
     }),
   );
@@ -102,7 +103,13 @@ test("「！」が1件もないスライドも、まとまりを出し、一覧�
 test("文章のない「！」だけのスライドは、一覧の枠を出さずに幅だけ空ける", () => {
   const html = buildHtmlExport(
     input({
-      slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ text: null })] }],
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
+          exclamations: [exclamation({ text: null })],
+        },
+      ],
     }),
   );
   expect(html).not.toContain('<ol class="rows">');
@@ -115,6 +122,7 @@ test("文章のない「！」は、一覧の行に出さず、「○」とア�
       slides: [
         {
           imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
           exclamations: [exclamation({ id: "a" }), exclamation({ id: "b", text: null })],
         },
       ],
@@ -129,7 +137,13 @@ test("文章のない「！」は、一覧の行に出さず、「○」とア�
 test("ユーザーネームのない「！」は、匿名と出す", () => {
   const html = buildHtmlExport(
     input({
-      slides: [{ imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation({ username: null })] }],
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
+          exclamations: [exclamation({ username: null })],
+        },
+      ],
     }),
   );
   expect(rowsOf(html)[0]).toContain("匿名");
@@ -141,9 +155,14 @@ test("「！の個数」は、すべてのスライドの「！」を種類ご�
       slides: [
         {
           imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
           exclamations: [exclamation({ id: "a" }), exclamation({ id: "b", kind: "atsui" })],
         },
-        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [exclamation({ id: "c" })] },
+        {
+          imageDataUrl: "data:image/webp;base64,BBBB",
+          textlessCounts: [],
+          exclamations: [exclamation({ id: "c" })],
+        },
       ],
     }),
   );
@@ -168,8 +187,8 @@ test("スライドの一覧の1枚ごとに、同じ番号のまとまりへの�
   const html = buildHtmlExport(
     input({
       slides: [
-        { imageDataUrl: SLIDE_IMAGE, exclamations: [exclamation()] },
-        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+        { imageDataUrl: SLIDE_IMAGE, textlessCounts: [], exclamations: [exclamation()] },
+        { imageDataUrl: "data:image/webp;base64,BBBB", textlessCounts: [], exclamations: [] },
       ],
     }),
   );
@@ -184,9 +203,10 @@ test("スライドの一覧の件数は、「！」が1件以上のスライド�
       slides: [
         {
           imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
           exclamations: [exclamation({ id: "a" }), exclamation({ id: "b" })],
         },
-        { imageDataUrl: "data:image/webp;base64,BBBB", exclamations: [] },
+        { imageDataUrl: "data:image/webp;base64,BBBB", textlessCounts: [], exclamations: [] },
       ],
     }),
   );
@@ -216,4 +236,45 @@ test("ワードクラウドの言葉は、決めた位置と大きさと色で S
   expect(html).toContain(
     '<text x="-120.5" y="30" text-anchor="middle" font-size="40" fill="#ff2d42">おもしろい</text>',
   );
+});
+
+// 見出しの行1つ分の HTML
+function headingsOf(html: string): string[] {
+  return html.match(/<div class="slide-heading">[\s\S]*?<\/p>(?:<ul[\s\S]*?<\/ul>)?<\/div>/g) ?? [];
+}
+
+test("見出しの行に、何枚目かと全体の枚数を出し、渡された文章のない「！」の数をその順で出す", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          exclamations: [],
+          textlessCounts: [
+            { kindId: "naichau", count: 2 },
+            { kindId: "wa", count: 1 },
+          ],
+        },
+        { imageDataUrl: SLIDE_IMAGE, exclamations: [], textlessCounts: [] },
+      ],
+    }),
+  );
+  const [first, second] = headingsOf(html);
+
+  // 文字として読んだときも「1 / 2」になる
+  expect(first).toContain(
+    '<span class="slide-number-current">1</span><span class="slide-number-total"> / 2</span>',
+  );
+  expect(
+    [...(first ?? "").matchAll(/aria-label="([^"]+)"[^>]*><\/span>(\d+)<\/li>/g)].map((match) => [
+      match[1],
+      match[2],
+    ]),
+  ).toEqual([
+    ["ナイチャウ！", "2"],
+    ["ワァ！", "1"],
+  ]);
+  // 数が空のスライドは番号だけを出す
+  expect(second).toContain('<span class="slide-number-current">2</span>');
+  expect(second).not.toContain("<ul");
 });

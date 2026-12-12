@@ -5,6 +5,7 @@ import {
   generateJoinCode,
   JOIN_CODE_ALPHABET,
   JOIN_CODE_LENGTH,
+  joinCodeFromInput,
   normalizeJoinCode,
 } from "./join-code";
 
@@ -81,6 +82,23 @@ describe("formatJoinCode", () => {
   test("区切った文字列を正規化したとき元の文字列に戻る", () => {
     const code = generateJoinCode();
     expect(normalizeJoinCode(formatJoinCode(code))).toBe(code);
+  });
+});
+
+describe("joinCodeFromInput", () => {
+  test("小文字でも、ハイフンがなくても、参加リンクと同じ形の参加コードにする", () => {
+    expect(joinCodeFromInput("abcdef")).toBe("ABC-DEF");
+    expect(joinCodeFromInput("abc-def")).toBe("ABC-DEF");
+    expect(joinCodeFromInput("ABCDEF")).toBe("ABC-DEF");
+    expect(joinCodeFromInput("aBc-DeF")).toBe("ABC-DEF");
+  });
+
+  test("6文字でない入力と、参加コードに使わない文字を含む入力は null を返す", () => {
+    expect(joinCodeFromInput("")).toBeNull();
+    expect(joinCodeFromInput("ABCDE")).toBeNull();
+    expect(joinCodeFromInput("ABCDEFG")).toBeNull();
+    expect(joinCodeFromInput("ABCDE0")).toBeNull();
+    expect(joinCodeFromInput("ABCDEO")).toBeNull();
   });
 });
 
