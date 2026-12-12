@@ -1,5 +1,12 @@
 # Third-Party Notices
 
+## フロントエンド依存・ランタイム素材のライセンス配信
+
+- **フロントエンド JS 依存パッケージ**: ビルド時にバンドルされる依存パッケージの著作権表示とライセンス本文は、Vite の `build.license`（[vite.config.ts](vite.config.ts)）で自動生成し、`/licenses.md` として配信しています。
+- **PDF.js ランタイム素材（`/pdfjs/`）**: `cmaps/`・`iccs/`・`standard_fonts/`・`wasm/` 以下のファイルは、元パッケージ（`pdfjs-dist`）に含まれる `LICENSE` および `LICENSE_*` ファイルをそのまま同梱して配信しています。
+
+## 同梱フォント（SIL Open Font License 1.1）
+
 本プロジェクトが静的ファイルとして配信・同梱している以下のフォントは、SIL Open Font License, Version 1.1 のもとで提供されています。
 
 - **LINE Seed JP**（`@fontsource/line-seed-jp`）
@@ -7,7 +14,7 @@
 - **Noto Sans JP**（`@fontsource/noto-sans-jp`）
   - `Noto Sans JP: (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.`
 
-## SIL Open Font License, Version 1.1
+### SIL Open Font License, Version 1.1
 
 ```text
 LINE Seed JP: © LY Corporation
