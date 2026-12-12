@@ -81,7 +81,7 @@ function argsFor(exclamationCounts: readonly number[]) {
     wordCloud: (
       <WordCloud words={countWords(exclamations, wholeTextWords(exclamations))} variant="review" />
     ),
-    exportHtmlStatus: "idle" as const,
+    exportHtmlStatus: { kind: "idle" } as const,
     onExportHtml: fn(),
     onResume: fn(),
   };
@@ -103,11 +103,7 @@ export const FewExclamations: Story = { args: argsFor([3, 0, 2, 1, 0, 4]) };
 export const ManyExclamations: Story = { args: argsFor(Array.from({ length: 12 }, () => 40)) };
 
 export const ExportingHtml: Story = {
-  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: "exporting" },
-};
-
-export const ExportHtmlFailed: Story = {
-  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: "failed" },
+  args: { ...argsFor([3, 0, 2]), exportHtmlStatus: { kind: "exporting", done: 1, total: 3 } },
 };
 
 // 確認の見出しと説明を出し、進むと発表に戻る

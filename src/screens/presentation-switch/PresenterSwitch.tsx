@@ -87,7 +87,7 @@ function ByState({
           <ReviewScreenContainer
             view="presenter"
             presenterToken={presenterToken}
-            joinCode={presentation.joinCode}
+            presentation={presentation}
             onDisplayOpen={onDisplayOpen}
           />
         </>

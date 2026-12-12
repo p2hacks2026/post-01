@@ -1,3 +1,4 @@
+import "@fontsource/noto-sans-jp/700.css";
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Slide } from "@shared/presentation";
@@ -42,8 +43,10 @@ export type ReviewScreenProps = ReviewContent &
     | { view: "audience" }
   );
 
-// HTML ファイルを作っている間は exporting、作れなかったら failed
-export type ExportHtmlStatus = "idle" | "exporting" | "failed";
+// HTML ファイルを作っている間は exporting で、done は画像を入れ終えたスライドの枚数
+export type ExportHtmlStatus =
+  | { kind: "idle" }
+  | { kind: "exporting"; done: number; total: number };
 
 export function ReviewScreen(props: ReviewScreenProps) {
   const {
@@ -119,18 +122,10 @@ export function ReviewScreen(props: ReviewScreenProps) {
             {formatPresentationTime(startedAt, timeOrigin, endedAt)}
           </p>
           {props.view === "presenter" && (
-            <>
-              {/* TODO: 作っている間と作れなかったときの表示は md に書かれていない。決まるまでの実装 */}
-              {props.exportHtmlStatus === "failed" && (
-                <p role="alert" className="shrink-0 text-sm font-bold text-error">
-                  HTMLファイルを作れませんでした
-                </p>
-              )}
-              <div className="flex items-center gap-2">
-                <ResumeButton onResume={props.onResume} />
-                <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
-              </div>
-            </>
+            <div className="flex items-center gap-2">
+              <ResumeButton onResume={props.onResume} />
+              <HtmlExportButton status={props.exportHtmlStatus} onExport={props.onExportHtml} />
+            </div>
           )}
         </div>
         <ExclamationCounts counts={exclamationCounts} />
@@ -182,15 +177,41 @@ function HtmlExportButton({
   status: ExportHtmlStatus;
   onExport: () => void;
 }) {
+  // 数字の文字のファイルはワードクラウドでは読み込まれないので、押した直後に代わりの書体で描かれないよう先に読み込む
+  useEffect(() => {
+    document.fonts.load('700 16px "Noto Sans JP"', "0123456789 /").catch(() => {});
+  }, []);
   return (
     <button
       type="button"
-      disabled={status === "exporting"}
+      disabled={status.kind === "exporting"}
       className={reviewButtonClass}
       onClick={onExport}
     >
       <IconFileExport aria-hidden className="size-6" />
-      {status === "exporting" ? "作成中…" : "HTML出力"}
+      {status.kind === "exporting" ? (
+        <ExportProgress done={status.done} total={status.total} />
+      ) : (
+        "HTML出力"
+      )}
     </button>
+  );
+}
+
+// 枚数が増えてもボタンの幅が変わらないよう、最後の枚数の文で幅を取っておく
+// 数字は幅のそろう Noto Sans JP で書き、数が進んでも文字が左右に動かないようにする
+function ExportProgress({ done, total }: { done: number; total: number }) {
+  const label = (count: number) => (
+    <>
+      作成中 <span className="font-noto">{`${count} / ${total}`}</span>ページ
+    </>
+  );
+  return (
+    <span className="grid">
+      <span aria-hidden className="invisible [grid-area:1/1]">
+        {label(total)}
+      </span>
+      <span className="[grid-area:1/1]">{label(done)}</span>
+    </span>
   );
 }
