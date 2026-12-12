@@ -1,7 +1,12 @@
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import { describe, expect, test } from "vitest";
-import { countByKind, exclamationsWithText, groupBySlide } from "./review-exclamations";
+import {
+  countByKind,
+  exclamationsWithText,
+  groupBySlide,
+  textlessCountsByKind,
+} from "./review-exclamations";
 
 let nextId = 0;
 function exclamation(slideNumber: number, kind: ExclamationKindId = "wa"): Exclamation {
@@ -72,5 +77,25 @@ describe("exclamationsWithText", () => {
     const second = { ...exclamation(1), text: "なるほど" };
 
     expect(exclamationsWithText([first, textless, second])).toEqual([first, second]);
+  });
+});
+
+describe("textlessCountsByKind", () => {
+  test("文章のない「！」だけを種類ごとに数え、0の種類を外して「！の個数」の順に並べる", () => {
+    const counts = textlessCountsByKind([
+      exclamation(1, "naichau"),
+      exclamation(1, "wa"),
+      { ...exclamation(1, "atsui"), text: "あつい" },
+      exclamation(1, "naichau"),
+    ]);
+
+    expect(counts.map(({ kind, count }) => [kind.id, count])).toEqual([
+      ["wa", 1],
+      ["naichau", 2],
+    ]);
+  });
+
+  test("文章のない「！」がなければ空にする", () => {
+    expect(textlessCountsByKind([{ ...exclamation(1), text: "なるほど" }])).toEqual([]);
   });
 });

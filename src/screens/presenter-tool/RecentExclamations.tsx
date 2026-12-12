@@ -1,12 +1,16 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
+import { useLayoutEffect, useRef } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import { rowMotions } from "./row-motions";
 
 // presentationTime は、起点から送信時刻までの「分:秒」か「開始前」
 export type RecentExclamation = Pick<Exclamation, "id" | "slideNumber" | "kind" | "username"> & {
   text: string;
   presentationTime: string;
 };
+
+const EASING = "cubic-bezier(.05, .7, .1, 1)";
 
 const SKELETON_ROWS = [
   { id: "first", metaWidth: "w-20", textWidth: "w-3/4" },
@@ -41,6 +45,43 @@ export function RecentExclamations({
   items: readonly RecentExclamation[];
   loading: boolean;
 }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const tops = useRef<Map<string, number>>(null);
+  const elements = useRef(new Map<string, HTMLLIElement>());
+
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    const listTop = list.getBoundingClientRect().top - list.scrollTop;
+    const rows = items.map((item) => {
+      const element = elements.current.get(item.id)!;
+      const offset = new DOMMatrixReadOnly(getComputedStyle(element).transform).m42;
+      const top = element.getBoundingClientRect().top - listTop - offset;
+      return { id: item.id, element, top, offset };
+    });
+    const previous = tops.current;
+    tops.current = new Map(rows.map(({ id, top }) => [id, top]));
+    // 描き始めたときに並んでいる行には動きを付けない。そのあと空の一覧に入った行は、新しい行として出す
+    if (!previous) return;
+
+    // 下へスクロールしているときは、ブラウザーのスクロールアンカーが見えている行を止めておく
+    // 動きを減らす設定のときは、メニューの開閉と同じく動かさず、透明から不透明への切り替えだけにする
+    const canMove =
+      list.scrollTop <= 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (const motion of rowMotions(previous, rows)) {
+      const element = elements.current.get(motion.id)!;
+      if (motion.kind === "enter") {
+        element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: EASING });
+        continue;
+      }
+      // 動いている途中の行は、あとから重ねた動きが前の動きに勝つので、前の動きは止めない
+      if (!canMove) continue;
+      element.animate([{ transform: `translateY(${motion.from}px)` }, { transform: "none" }], {
+        duration: 200,
+        easing: EASING,
+      });
+    }
+  }, [items]);
+
   return (
     <section
       aria-label="みんなの新着！"
@@ -53,11 +94,20 @@ export function RecentExclamations({
       ) : (
         items.length === 0 && <p className="text-sm text-dark-text/60">「！」はまだありません</p>
       )}
-      <ul className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+      <ul ref={listRef} className="flex min-h-0 flex-col gap-4 overflow-y-auto">
         {items.map((item) => {
           const kind = EXCLAMATION_KINDS.find((kind) => kind.id === item.kind)!;
           return (
-            <li key={item.id} className="flex items-center gap-3">
+            <li
+              key={item.id}
+              ref={(element) => {
+                elements.current.set(item.id, element!);
+                return () => {
+                  elements.current.delete(item.id);
+                };
+              }}
+              className="flex items-center gap-3"
+            >
               <img
                 src={EXCLAMATION_KIND_ICONS[kind.id]}
                 alt={kind.name}
