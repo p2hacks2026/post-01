@@ -9,12 +9,13 @@ export type CommentKeyEvent = {
   shiftKey: boolean;
   isComposing: boolean;
   keyCode: number;
+  repeat?: boolean;
 };
 
 export type CommentKeyContext = {
   inputFocused: boolean;
   cursorOnSlide: boolean;
-  // KindBar や送信ボタンなど、キーボード操作対象のボタンにフォーカスがあるときは Enter をボタンに任せる
+  // キーボードでフォーカスを移したボタン上では Enter をボタンに任せる（ADR 109）
   onButton?: boolean;
 };
 
@@ -25,10 +26,11 @@ export type CommentKeyAction =
   | { type: "stepKind"; delta: -1 | 1 }
   | { type: "stepSlide"; direction: CommentSlideDirection }
   | { type: "submit" }
-  | { type: "blurInput" };
+  | { type: "blurInput" }
+  | { type: "focusInputAndType" };
 
-function hasModifier(event: Pick<CommentKeyEvent, "altKey" | "ctrlKey" | "metaKey" | "shiftKey">) {
-  return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+function hasShortcutModifier(event: Pick<CommentKeyEvent, "altKey" | "ctrlKey" | "metaKey">) {
+  return event.altKey || event.ctrlKey || event.metaKey;
 }
 
 function isComposingEvent(event: Pick<CommentKeyEvent, "isComposing" | "keyCode">) {
@@ -42,32 +44,48 @@ function kindIndexOfKey(key: string, kindCount: number): number | null {
   return index >= 0 && index < kindCount ? index : null;
 }
 
-// コメント画面のキー操作の純粋判定。入力欄外での文字キー自動フォーカスは一旦行わず、入力欄フォーカス後に書く
+// コメント画面のキー操作の純粋判定。仕様は Figma の「コメント画面の改善｜仕様」の「キー操作」にある
 export function commentKeyAction(
   event: CommentKeyEvent,
   context: CommentKeyContext,
   kindCount: number = EXCLAMATION_KINDS.length,
 ): CommentKeyAction | null {
-  if (hasModifier(event)) return null;
+  if (hasShortcutModifier(event)) return null;
 
   if (context.inputFocused) {
+    if (event.shiftKey) return null;
     if (isSubmitKey(event)) return { type: "submit" };
     if (event.key === "Escape" && !isComposingEvent(event)) return { type: "blurInput" };
     return null;
   }
 
+  // 日本語 IME が有効なまま入力欄外で文字を打ち始めたときは、Process キーで入力欄へ移す
+  if (!event.isComposing && event.key === "Process") {
+    return { type: "focusInputAndType" };
+  }
   if (isComposingEvent(event)) return null;
 
-  const kindIndex = kindIndexOfKey(event.key, kindCount);
-  if (kindIndex !== null) {
-    return { type: "selectKind", kindIndex, placeAtCursor: context.cursorOnSlide };
+  if (!event.shiftKey) {
+    const kindIndex = kindIndexOfKey(event.key, kindCount);
+    if (kindIndex !== null) {
+      return {
+        type: "selectKind",
+        kindIndex,
+        placeAtCursor: context.cursorOnSlide && !event.repeat,
+      };
+    }
+    if (event.key === "ArrowLeft") return { type: "stepKind", delta: -1 };
+    if (event.key === "ArrowRight") return { type: "stepKind", delta: 1 };
+    if (event.key === "ArrowUp") return { type: "stepSlide", direction: "previous" };
+    if (event.key === "ArrowDown") return { type: "stepSlide", direction: "next" };
+    if (isSubmitKey(event)) {
+      return context.onButton ? null : { type: "submit" };
+    }
   }
-  if (event.key === "ArrowLeft") return { type: "stepKind", delta: -1 };
-  if (event.key === "ArrowRight") return { type: "stepKind", delta: 1 };
-  if (event.key === "ArrowUp") return { type: "stepSlide", direction: "previous" };
-  if (event.key === "ArrowDown") return { type: "stepSlide", direction: "next" };
-  if (isSubmitKey(event)) {
-    return context.onButton ? null : { type: "submit" };
+
+  // スペースはボタンの起動と重なり、空コメントのきっかけにもなるため除外する
+  if (event.key.length === 1 && event.key !== " ") {
+    return { type: "focusInputAndType" };
   }
 
   return null;

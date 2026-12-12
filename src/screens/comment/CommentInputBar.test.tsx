@@ -1,45 +1,34 @@
-import { getExclamationKind } from "@shared/exclamation-kinds";
+import { EXCLAMATION_KINDS } from "@shared/exclamation-kinds";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { CommentInputBar } from "./CommentInputBar";
 
-test("空のときプレースホルダーと選択中キャラクター画像と #4a4a52 の無効送信ボタンを出す", () => {
+test("空のときプレースホルダーと選択中キャラクター画像と #4a4a52 の 32px 角丸 8px 無効送信ボタンを出す", () => {
   const html = renderToStaticMarkup(
     <CommentInputBar kindId="wa" value="" onChange={() => {}} onSubmit={() => {}} />,
   );
   expect(html).toContain('placeholder="コメントを入力"');
   expect(html).toContain('maxLength="100"');
+  expect(html).toContain("py-1.5 pr-1.5 pl-3");
   expect(html).toContain("<img");
-  expect(html).toContain("size-7");
+  expect(html).toContain("size-8");
+  expect(html).toContain("rounded-lg");
   expect(html).toContain("bg-[#4a4a52]");
-  expect(html).toContain("tabler-icon-send");
+  expect(html).toContain("text-dark-bg");
+  expect(html).toContain("tabler-icon-send-2");
   expect(html).toContain('aria-label="送信"');
   expect(html).toContain('disabled=""');
   // キャラクターアイコン自体はボタンにしない（押しても何も起きない）
   expect(html.match(/<button/g)).toHaveLength(1);
 });
 
-test("文字があるとき送信ボタンは選択中の種類の色になり、明るい種類では暗いアイコン・それ以外は白アイコンになる", () => {
-  for (const kindId of ["wa", "atsui", "naichau", "kininaru"] as const) {
+test("文字があるとき送信ボタンは選択中の種類の commentTextColor になり、どの種類でも暗いアイコンになる", () => {
+  for (const kind of EXCLAMATION_KINDS) {
     const html = renderToStaticMarkup(
-      <CommentInputBar kindId={kindId} value="すごい！" onChange={() => {}} onSubmit={() => {}} />,
+      <CommentInputBar kindId={kind.id} value="すごい！" onChange={() => {}} onSubmit={() => {}} />,
     );
     expect(html).not.toContain('disabled=""');
-    expect(html).toContain(getExclamationKind(kindId).color);
-    expect(html).toContain("text-white");
-  }
-
-  for (const kindId of ["naruhodo", "omoshiroi"] as const) {
-    const html = renderToStaticMarkup(
-      <CommentInputBar
-        kindId={kindId}
-        value="なるほど！"
-        onChange={() => {}}
-        onSubmit={() => {}}
-      />,
-    );
-    expect(html).not.toContain('disabled=""');
-    expect(html).toContain(getExclamationKind(kindId).color);
+    expect(html).toContain(kind.commentTextColor);
     expect(html).toContain("text-dark-bg");
     expect(html).not.toContain("text-white");
   }

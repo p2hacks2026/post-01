@@ -48,12 +48,6 @@ type CommentScreenProps = {
   onStepSlide?: (direction: CommentSlideDirection) => void;
 };
 
-function isFocusableButton(target: EventTarget | null) {
-  if (!(target instanceof Element)) return false;
-  const button = target.closest("button");
-  return button !== null && button.tabIndex >= 0;
-}
-
 export function CommentScreen({
   slideNumber,
   slideImageUrl,
@@ -72,6 +66,7 @@ export function CommentScreen({
   const [draftText, setDraftText] = useState("");
   const [cursorPosition, setCursorPosition] = useState<Position | null>(null);
   const cursorPositionRef = useRef<Position | null>(null);
+  const keyboardFocusedRef = useRef<Element | null>(null);
   const [ownBubble, setOwnBubble] = useState<OwnBubble | null>(null);
   const [ownCommentCount, setOwnCommentCount] = useState(0);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
@@ -182,6 +177,12 @@ export function CommentScreen({
     const input = inputRef.current;
     const inputFocused = input !== null && document.activeElement === input;
     const currentCursor = cursorPositionRef.current;
+    // ADR 109 と同じく、focusin の時点で :focus-visible だったボタンだけ Enter を任せる
+    const keyboardFocused = keyboardFocusedRef.current;
+    const onKeyboardFocusedButton =
+      keyboardFocused !== null &&
+      keyboardFocused === event.target &&
+      keyboardFocused.closest("button") !== null;
     const action = commentKeyAction(
       {
         key: event.key,
@@ -191,11 +192,12 @@ export function CommentScreen({
         shiftKey: event.shiftKey,
         isComposing: event.isComposing,
         keyCode: event.keyCode,
+        repeat: event.repeat,
       },
       {
         inputFocused,
         cursorOnSlide: currentCursor !== null,
-        onButton: isFocusableButton(event.target),
+        onButton: onKeyboardFocusedButton,
       },
     );
     if (action === null) return;
@@ -203,40 +205,51 @@ export function CommentScreen({
     switch (action.type) {
       case "selectKind": {
         event.preventDefault();
+        event.stopPropagation();
         const kind = kindIdAt(action.kindIndex);
         if (kind === null) return;
         setSelectedKindId(kind);
-        if (action.placeAtCursor && currentCursor !== null) {
+        if (action.placeAtCursor && !event.repeat && currentCursor !== null) {
           placeAtSlide(slideNumber, currentCursor, kind);
         }
         return;
       }
       case "stepKind": {
         event.preventDefault();
+        event.stopPropagation();
         setSelectedKindId((current) => stepKindId(current, action.delta));
         return;
       }
       case "stepSlide": {
         if (onViewingSlideChange && slides && slides.length > 1) {
           event.preventDefault();
+          event.stopPropagation();
           const delta = action.direction === "previous" ? -1 : 1;
           const nextSlide = Math.min(slides.length, Math.max(1, slideNumber + delta));
           if (nextSlide !== slideNumber) onViewingSlideChange(nextSlide);
         }
         if (onStepSlide) {
           event.preventDefault();
+          event.stopPropagation();
           onStepSlide(action.direction);
         }
         return;
       }
       case "submit": {
         event.preventDefault();
+        event.stopPropagation();
         void submitPositionlessComment();
         return;
       }
       case "blurInput": {
         event.preventDefault();
+        event.stopPropagation();
         input?.blur();
+        return;
+      }
+      case "focusInputAndType": {
+        // preventDefault せずにフォーカスを移し、押した文字キーをそのまま入力欄へ通す
+        input?.focus();
         return;
       }
     }
@@ -244,8 +257,17 @@ export function CommentScreen({
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => handleWindowKeyDown(event);
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
+    const onFocusIn = (event: FocusEvent) => {
+      const { target } = event;
+      keyboardFocusedRef.current =
+        target instanceof Element && target.matches(":focus-visible") ? target : null;
+    };
+    window.addEventListener("keydown", listener, true);
+    window.addEventListener("focusin", onFocusIn, true);
+    return () => {
+      window.removeEventListener("keydown", listener, true);
+      window.removeEventListener("focusin", onFocusIn, true);
+    };
   }, []);
 
   const showReturnToLatest =

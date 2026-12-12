@@ -17,6 +17,7 @@ function keyEvent(key: string, overrides: Partial<CommentKeyEvent> = {}): Commen
     shiftKey: false,
     isComposing: false,
     keyCode: 0,
+    repeat: false,
     ...overrides,
   };
 }
@@ -38,6 +39,31 @@ test("入力欄外で 1〜6 を押したとき、対応する種類の選択に�
       kindIndex: index,
       placeAtCursor: true,
     });
+  }
+});
+
+test("数字キーの長押しリピートのときは、スライド上でもその位置に置く判定にしない", () => {
+  expect(commentKeyAction(keyEvent("2", { repeat: true }), onSlide)).toEqual({
+    type: "selectKind",
+    kindIndex: 1,
+    placeAtCursor: false,
+  });
+});
+
+test("入力欄外で 1〜6 以外の数字やそのほかの文字キーを押したとき、入力欄へフォーカスを移して入力開始になる", () => {
+  for (const event of [
+    keyEvent("a"),
+    keyEvent("A", { shiftKey: true }),
+    keyEvent("!", { shiftKey: true }),
+    keyEvent("あ"),
+    keyEvent("0"),
+    keyEvent("7"),
+    keyEvent("8"),
+    keyEvent("9"),
+    keyEvent("Process", { keyCode: 229 }),
+  ]) {
+    expect(commentKeyAction(event, outsideSlide)).toEqual({ type: "focusInputAndType" });
+    expect(commentKeyAction(event, onSlide)).toEqual({ type: "focusInputAndType" });
   }
 });
 
@@ -63,36 +89,22 @@ test("入力欄外で ↑ と ↓ を押したとき、前後のスライド移�
   });
 });
 
-test("入力欄外で Enter を押したとき、ボタン外なら送信になり、ボタン上ならボタンに任せる", () => {
+test("入力欄外で Enter を押したとき、キーボードでフォーカスしたボタン上ならボタンに任せ、それ以外は送信になる", () => {
   expect(commentKeyAction(keyEvent("Enter"), outsideSlide)).toEqual({ type: "submit" });
   expect(commentKeyAction(keyEvent("Enter"), { ...outsideSlide, onButton: true })).toBeNull();
-});
-
-test("入力欄外でそのほかの文字キーや 1〜6 以外の数字を押しても、自動フォーカスせず何もしない", () => {
-  for (const event of [
-    keyEvent("a"),
-    keyEvent("A", { shiftKey: true }),
-    keyEvent("!", { shiftKey: true }),
-    keyEvent("あ"),
-    keyEvent("0"),
-    keyEvent("7"),
-    keyEvent("8"),
-    keyEvent("9"),
-    keyEvent("Process", { keyCode: 229 }),
-  ]) {
-    expect(commentKeyAction(event, outsideSlide)).toBeNull();
-    expect(commentKeyAction(event, onSlide)).toBeNull();
-  }
 });
 
 test("入力欄外で特殊キーやスペース、修飾キー付きのキーを押したとき、何もしない", () => {
   for (const key of [" ", "Tab", "Escape", "Backspace", "Shift", "Home", "End", "F5"]) {
     expect(commentKeyAction(keyEvent(key), outsideSlide)).toBeNull();
   }
-  for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+  for (const modifier of ["altKey", "ctrlKey", "metaKey"] as const) {
     for (const key of ["1", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "a"]) {
       expect(commentKeyAction(keyEvent(key, { [modifier]: true }), onSlide)).toBeNull();
     }
+  }
+  for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter"]) {
+    expect(commentKeyAction(keyEvent(key, { shiftKey: true }), outsideSlide)).toBeNull();
   }
 });
 

@@ -35,6 +35,13 @@ export const ComposingWa: Story = {
   },
 };
 
+export const ComposingAtsui: Story = {
+  args: {
+    kindId: "atsui",
+    value: "コメントコメント",
+  },
+};
+
 export const ComposingNaruhodo: Story = {
   args: {
     kindId: "naruhodo",
