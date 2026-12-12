@@ -4,16 +4,9 @@ import { useEffect, useState } from "react";
 import { client } from "../../api";
 import { ConnectionLostNotice } from "../../features/sync/ConnectionLostNotice";
 import type { SharedPresentationConnection } from "../../features/sync/useSharedPresentationConnection";
+import { slideToShow } from "./comment-state";
 import { CommentScreen } from "./CommentScreen";
 import { followExclamations } from "./follow-exclamations";
-import {
-  createSlideFollowState,
-  maxShownSlideAfterMessage,
-  onPresenterSlideChanged,
-  returnToLatest,
-  selectViewingSlide,
-  syncSlideRange,
-} from "./slide-follow";
 
 const join = client.api.join[":joinCode"];
 
@@ -37,58 +30,13 @@ export function CommentScreenContainer({
   currentSlide: number | null;
   connection: SharedPresentationConnection;
 }) {
-  const totalSlides = presentation.slides.length;
-  const [hasDraftText, setHasDraftText] = useState(false);
+  const [heldSlide, setHeldSlide] = useState<number | null>(null);
   const [exclamations, setExclamations] = useState<readonly Exclamation[]>([]);
-  const [wsMaxShownSlide, setWsMaxShownSlide] = useState(presentation.maxShownSlide);
-  const [slideFollow, setSlideFollow] = useState(() =>
-    createSlideFollowState({
-      presenterSlide: currentSlide,
-      maxShownSlide: presentation.maxShownSlide,
-      totalSlides,
-    }),
-  );
-  const [syncedInputs, setSyncedInputs] = useState({
-    currentSlide,
-    maxShownSlide: Math.max(presentation.maxShownSlide, wsMaxShownSlide),
-    totalSlides,
-  });
 
   useEffect(
     () => followExclamations(listen, () => loadExclamations(joinCode), setExclamations),
     [listen, joinCode],
   );
-
-  // WebSocket の current_slide_changed 等で発表者が出した最大スライド番号を追跡する（ADR 047）
-  useEffect(
-    () =>
-      listen({
-        onOpen: () => {},
-        onMessage: (message) => {
-          setWsMaxShownSlide((previous) => maxShownSlideAfterMessage(previous, message));
-        },
-      }),
-    [listen],
-  );
-
-  const effectiveMaxShownSlide = Math.max(presentation.maxShownSlide, wsMaxShownSlide);
-  if (
-    syncedInputs.currentSlide !== currentSlide ||
-    syncedInputs.maxShownSlide !== effectiveMaxShownSlide ||
-    syncedInputs.totalSlides !== totalSlides
-  ) {
-    setSyncedInputs({
-      currentSlide,
-      maxShownSlide: effectiveMaxShownSlide,
-      totalSlides,
-    });
-    setSlideFollow((previous) => {
-      const ranged = syncSlideRange(previous, effectiveMaxShownSlide, totalSlides);
-      return syncedInputs.currentSlide !== currentSlide
-        ? onPresenterSlideChanged(ranged, currentSlide, totalSlides, { hasDraftText })
-        : ranged;
-    });
-  }
 
   // 送った「！」は、送った本人にも WebSocket で届いたときに一覧へ足す（ADR 047）
   async function submit(exclamation: Omit<NewExclamation, "username">) {
@@ -99,32 +47,18 @@ export function CommentScreenContainer({
     if (res.status !== 201) throw new Error(`POST exclamations failed: ${res.status}`);
   }
 
-  const visibleSlides = presentation.slides
-    .slice(0, slideFollow.maxShownSlide)
-    .map((slide, index) => ({
-      slideNumber: index + 1,
-      imageUrl: slide.imageUrl,
-    }));
-  const viewingSlide = slideFollow.viewingSlide;
+  const slideNumber = slideToShow(currentSlide, heldSlide);
   const imageUrl =
-    viewingSlide === null ? undefined : presentation.slides[viewingSlide - 1]?.imageUrl;
-
+    slideNumber === null ? undefined : presentation.slides[slideNumber - 1]?.imageUrl;
   return (
     <>
-      {viewingSlide !== null && imageUrl !== undefined && (
+      {slideNumber !== null && imageUrl !== undefined && (
         <CommentScreen
-          slideNumber={viewingSlide}
+          slideNumber={slideNumber}
           slideImageUrl={imageUrl}
-          slides={visibleSlides}
-          presenterSlide={slideFollow.presenterSlide}
-          hasSlideUpdate={slideFollow.hasUpdate}
           exclamations={exclamations}
           onSubmit={submit}
-          onInputOpenChange={setHasDraftText}
-          onViewingSlideChange={(nextSlide) =>
-            setSlideFollow((previous) => selectViewingSlide(previous, nextSlide, totalSlides))
-          }
-          onReturnToLatest={() => setSlideFollow((previous) => returnToLatest(previous))}
+          onInputOpenChange={(open) => setHeldSlide(open ? slideNumber : null)}
         />
       )}
       <ConnectionLostNotice status={status} />

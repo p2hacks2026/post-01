@@ -50,6 +50,7 @@ bun run dev
 | エージェントが守る決まり | [AGENTS.md](AGENTS.md) |
 | ADR の書き方 | [.claude/skills/adr/SKILL.md](.claude/skills/adr/SKILL.md) |
 | 大会に提出するアピールシート | [README.md](README.md)。人間が編集する |
+| ライセンスとサードパーティの著作権表記 | [LICENSE](LICENSE)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
 ## 主要技術
 

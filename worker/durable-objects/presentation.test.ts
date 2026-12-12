@@ -18,6 +18,7 @@ async function connect(path: string, headers: Record<string, string> = {}) {
   const received: ServerMessage[] = [];
   const waiting: ((message: ServerMessage) => void)[] = [];
   ws.addEventListener("message", (event) => {
+    if (event.data === "pong") return;
     const parsed = JSON.parse(event.data as string) as ServerMessage;
     const resolve = waiting.shift();
     if (resolve) resolve(parsed);
@@ -54,6 +55,18 @@ test("値がまだ保存されていない発表につないだとき準備中�
     });
     ws.close(1000);
   }
+});
+
+test("ping を送ると pong が返る", async () => {
+  const { presenterToken } = await createTestPresentation(createDb(env.DB));
+  const { ws, next } = await connect(`presenter/${presenterToken}`);
+  await next();
+  const reply = new Promise((resolve) => {
+    ws.addEventListener("message", (event) => resolve(event.data), { once: true });
+  });
+  ws.send("ping");
+  expect(await reply).toBe("pong");
+  ws.close(1000);
 });
 
 test("値が保存されている発表につないだとき表の状態と現在のスライドと開始の時刻の snapshot が届く", async () => {

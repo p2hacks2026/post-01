@@ -7,6 +7,7 @@ class FakeSocket {
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onclose: (() => void) | null = null;
   close = vi.fn<() => void>();
+  send = vi.fn<(data: string) => void>();
 
   open() {
     this.onopen?.();
@@ -26,7 +27,7 @@ function setup() {
   const opens: boolean[] = [];
   const messages: ServerMessage[] = [];
   const statuses: ConnectionStatus[] = [];
-  const close = openConnection(
+  const { close, check } = openConnection(
     "ws://example.com/ws",
     {
       onOpen: (isReconnect) => opens.push(isReconnect),
@@ -43,7 +44,7 @@ function setup() {
     },
   );
   const latest = () => sockets.at(-1)!;
-  return { sockets, opens, messages, statuses, close, latest };
+  return { sockets, opens, messages, statuses, close, check, latest };
 }
 
 beforeEach(() => {
@@ -167,5 +168,113 @@ describe("openConnection", () => {
     latest().drop();
     vi.advanceTimersByTime(10000);
     expect(sockets).toHaveLength(1);
+  });
+});
+
+describe("ping", () => {
+  test("開いてから5秒ごとに ping を送る", () => {
+    const { latest } = setup();
+    latest().open();
+    vi.advanceTimersByTime(4999);
+    expect(latest().send).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(latest().send).toHaveBeenCalledWith("ping");
+    latest().receive("pong");
+    vi.advanceTimersByTime(5000);
+    expect(latest().send).toHaveBeenCalledTimes(2);
+  });
+
+  test("ping のあと次の ping までに何も届かなければ、閉じて reconnecting にし、1秒後につなぎ直す", () => {
+    const { sockets, statuses, latest } = setup();
+    latest().open();
+    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(4999);
+    expect(sockets[0]!.close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(sockets[0]!.close).toHaveBeenCalled();
+    expect(statuses.at(-1)).toBe("reconnecting");
+    vi.advanceTimersByTime(1000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  test("ping のあと pong でないメッセージが届いても、つなぎ直さない", () => {
+    const { sockets, latest } = setup();
+    latest().open();
+    vi.advanceTimersByTime(5000);
+    latest().receive(JSON.stringify({ type: "current_slide_changed", currentSlide: 2 }));
+    vi.advanceTimersByTime(5000);
+    expect(latest().close).not.toHaveBeenCalled();
+    expect(latest().send).toHaveBeenCalledTimes(2);
+    expect(sockets).toHaveLength(1);
+  });
+
+  test("pong は onMessage に渡さない", () => {
+    const { messages, latest } = setup();
+    latest().open();
+    latest().receive("pong");
+    expect(messages).toEqual([]);
+  });
+
+  test("返事がなくて閉じた接続に、あとから close が届いても、つなぎ直しを重ねない", () => {
+    const { sockets } = setup();
+    sockets[0]!.open();
+    vi.advanceTimersByTime(10000);
+    sockets[0]!.drop();
+    vi.advanceTimersByTime(10000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  test("返事がなくてつなぎ直したあと、新しい接続の最初の ping では閉じない", () => {
+    const { latest } = setup();
+    latest().open();
+    vi.advanceTimersByTime(10000);
+    vi.advanceTimersByTime(1000);
+    latest().open();
+    vi.advanceTimersByTime(5000);
+    expect(latest().send).toHaveBeenCalledWith("ping");
+    expect(latest().close).not.toHaveBeenCalled();
+  });
+
+  test("閉じたあとは ping を送らない", () => {
+    const { close, latest } = setup();
+    latest().open();
+    close();
+    vi.advanceTimersByTime(10000);
+    expect(latest().send).not.toHaveBeenCalled();
+  });
+});
+
+describe("check", () => {
+  test("ping をすぐに送り、そこから5秒のうちに何も届かなければ閉じる", () => {
+    const { check, latest } = setup();
+    latest().open();
+    vi.advanceTimersByTime(3000);
+    check();
+    expect(latest().send).toHaveBeenCalledWith("ping");
+    vi.advanceTimersByTime(4999);
+    expect(latest().close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(latest().close).toHaveBeenCalled();
+  });
+
+  test("返事を待っている ping があるときは ping を送らず、判定も延ばさない", () => {
+    const { check, latest } = setup();
+    latest().open();
+    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(2000);
+    check();
+    expect(latest().send).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(3000);
+    expect(latest().close).toHaveBeenCalled();
+  });
+
+  test("開く前と、つなぎ直しを待っている間は ping を送らない", () => {
+    const { check, latest } = setup();
+    check();
+    expect(latest().send).not.toHaveBeenCalled();
+    latest().open();
+    latest().drop();
+    check();
+    expect(latest().send).not.toHaveBeenCalled();
   });
 });

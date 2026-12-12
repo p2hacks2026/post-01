@@ -1,35 +1,10 @@
 import type { Exclamation } from "@shared/exclamation";
 import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fireEvent, fn, userEvent, within } from "storybook/test";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
-
-function makeNumberedSlideUrl(label: string, accent: string) {
-  const svg = `<svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <rect width="1920" height="1080" fill="#F0F0F0"/>
-    <rect x="120" y="96" width="220" height="56" rx="14" fill="${accent}"/>
-    <text x="230" y="135" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="30" font-weight="700">${label}</text>
-    <rect x="461" y="388" width="60" height="336" fill="#A8A8A8"/>
-    <rect x="547" y="421" width="60" height="303" fill="#A8A8A8"/>
-    <rect x="632" y="493" width="60" height="231" fill="#A8A8A8"/>
-    <rect x="717" y="610" width="60" height="114" fill="#A8A8A8"/>
-    <rect x="802" y="640" width="60" height="84" fill="#A8A8A8"/>
-    <rect x="887" y="703" width="60" height="21" fill="#A8A8A8"/>
-    <rect x="1087" y="388" width="490" height="71" rx="20" fill="#C6C6C6"/>
-    <rect x="1087" y="480" width="305" height="30" rx="15" fill="${accent}"/>
-    <rect x="1087" y="594" width="490" height="71" rx="20" fill="#C6C6C6"/>
-    <rect x="1087" y="686" width="305" height="30" rx="15" fill="${accent}"/>
-  </svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-const THREE_SLIDES = [
-  { slideNumber: 1, imageUrl: makeNumberedSlideUrl("Slide 1", "#67DD30") },
-  { slideNumber: 2, imageUrl: slideImageUrl },
-  { slideNumber: 3, imageUrl: makeNumberedSlideUrl("Slide 3", "#FF2D42") },
-];
 
 const meta = {
   component: CommentScreen,
@@ -53,12 +28,11 @@ function exclamation(
   y: number,
   kind: ExclamationKindId,
   text: string | null = null,
-  slideNumber = 1,
 ): Exclamation {
-  return { id, slideNumber, position: { x, y }, kind, text, username: null, sentAt: 0 };
+  return { id, slideNumber: 1, position: { x, y }, kind, text, username: null, sentAt: 0 };
 }
 
-const KINDS: ExclamationKindId[] = ["wa", "naichau", "naruhodo", "omoshiroi", "kininaru", "atsui"];
+const KINDS: ExclamationKindId[] = ["wa", "atsui", "omoshiroi", "naruhodo", "naichau", "kininaru"];
 
 // 入力欄への入力は fireEvent.change で送る。textarea に userEvent.type で打つと、DOM の値だけ変わって onChange が呼ばれない
 
@@ -74,85 +48,6 @@ async function openInputAt(canvasElement: HTMLElement, x: number, y: number) {
 }
 
 export const Empty: Story = {};
-
-export const CurrentSlideWithPrevious: Story = {
-  args: {
-    slideNumber: 2,
-    slideImageUrl,
-    slides: THREE_SLIDES.slice(0, 2),
-    presenterSlide: 2,
-    hasSlideUpdate: false,
-    exclamations: [
-      exclamation("s2-1", 0.22, 0.41, "wa", "おおっ！", 2),
-      exclamation("s2-2", 0.25, 0.49, "atsui", null, 2),
-      exclamation("s2-3", 0.72, 0.35, "naruhodo", "わかりやすい", 2),
-      exclamation("s2-4", 0.76, 0.39, "wa", null, 2),
-      exclamation("s2-5", 0.7, 0.65, "naichau", null, 2),
-    ],
-    onViewingSlideChange: fn(),
-    onReturnToLatest: fn(),
-  },
-};
-
-export const PastSlideWithUpdate: Story = {
-  args: {
-    slideNumber: 2,
-    slideImageUrl,
-    slides: THREE_SLIDES,
-    presenterSlide: 3,
-    hasSlideUpdate: true,
-    exclamations: [
-      exclamation("p2-1", 0.3, 0.39, "naruhodo", "ここ大事", 2),
-      exclamation("p2-2", 0.62, 0.54, "wa", "なるほど！", 2),
-      exclamation("p2-3", 0.5, 0.45, "wa", "コメントコメント", 2),
-      exclamation("p3-1", 0.4, 0.5, "atsui", null, 3),
-    ],
-    onViewingSlideChange: fn(),
-    onReturnToLatest: fn(),
-  },
-  render: (args) => {
-    function StatefulPastSlide() {
-      const [viewingSlide, setViewingSlide] = useState(args.slideNumber);
-      const [hasUpdate, setHasUpdate] = useState(args.hasSlideUpdate ?? true);
-      const activeSlide =
-        THREE_SLIDES.find((slide) => slide.slideNumber === viewingSlide) ?? THREE_SLIDES[1]!;
-      return (
-        <CommentScreen
-          {...args}
-          slideNumber={viewingSlide}
-          slideImageUrl={activeSlide.imageUrl}
-          hasSlideUpdate={hasUpdate}
-          onViewingSlideChange={(next) => {
-            setViewingSlide(next);
-            if (next === args.presenterSlide) setHasUpdate(false);
-            args.onViewingSlideChange?.(next);
-          }}
-          onReturnToLatest={() => {
-            if (args.presenterSlide !== undefined && args.presenterSlide !== null) {
-              setViewingSlide(args.presenterSlide);
-            }
-            setHasUpdate(false);
-            args.onReturnToLatest?.();
-          }}
-        />
-      );
-    }
-    return <StatefulPastSlide />;
-  },
-};
-
-export const PastSlideWithoutUpdate: Story = {
-  args: {
-    slideNumber: 2,
-    slideImageUrl,
-    slides: THREE_SLIDES,
-    presenterSlide: 3,
-    hasSlideUpdate: false,
-    exclamations: [exclamation("p2-1", 0.3, 0.39, "naruhodo", "ここ大事", 2)],
-    onViewingSlideChange: fn(),
-    onReturnToLatest: fn(),
-  },
-};
 
 export const Composing: Story = {
   play: async ({ canvasElement }) => {
@@ -201,6 +96,83 @@ export const Overlapping: Story = {
         `${index + 1} 件目のコメント`,
       ),
     ),
+  },
+};
+
+// 見本の時刻は 10:20 から1分ずつ進める
+const AT_10_20 = new Date(2026, 11, 12, 10, 20).getTime();
+
+function comment(
+  id: string,
+  minutes: number,
+  slideNumber: number,
+  kind: ExclamationKindId,
+  text: string | null,
+  options: { username?: string; position?: { x: number; y: number } } = {},
+): Exclamation {
+  return {
+    id,
+    slideNumber,
+    position: options.position ?? null,
+    kind,
+    text,
+    username: options.username ?? null,
+    sentAt: AT_10_20 + minutes * 60_000,
+  };
+}
+
+const CONVERSATION = [
+  comment("c1", 0, 1, "naruhodo", "コメントコメント", { username: "test1" }),
+  comment("c2", 1, 1, "wa", "コメント", { username: "test2", position: { x: 0.2, y: 0.4 } }),
+  comment("r1", 2, 2, "atsui", null, { position: { x: 0.3, y: 0.5 } }),
+  comment("c3", 3, 2, "omoshiroi", "コメントコメントコメントコメントコメントコメント", {
+    username: "test3",
+  }),
+  comment("c4", 4, 2, "kininaru", "コメントコメント", { username: "test1" }),
+  comment("c5", 5, 2, "wa", "名前を入れていない人は「ゲスト」と出る"),
+];
+
+export const WithComments: Story = {
+  args: { slideNumber: 2, exclamations: CONVERSATION },
+};
+
+export const ManyComments: Story = {
+  args: {
+    slideNumber: 3,
+    exclamations: Array.from({ length: 40 }, (_, index) =>
+      comment(
+        `m${index}`,
+        index,
+        Math.floor(index / 8) + 1,
+        KINDS[index % KINDS.length]!,
+        `${index + 1} 件目のコメント`,
+        { username: `user${index % 5}` },
+      ),
+    ),
+  },
+};
+
+// 2秒ごとにコメントが届く。さかのぼると、いちばん下へ移動するボタンが出る
+export const Streaming: Story = {
+  args: { slideNumber: 1 },
+  render: function Render(args) {
+    const [exclamations, setExclamations] = useState<Exclamation[]>(CONVERSATION);
+    useEffect(() => {
+      const timer = setInterval(() => {
+        setExclamations((current) => [
+          ...current,
+          comment(
+            `s${current.length}`,
+            current.length,
+            2,
+            KINDS[current.length % KINDS.length]!,
+            `${current.length + 1} 件目のコメント`,
+          ),
+        ]);
+      }, 2000);
+      return () => clearInterval(timer);
+    }, []);
+    return <CommentScreen {...args} exclamations={exclamations} />;
   },
 };
 
