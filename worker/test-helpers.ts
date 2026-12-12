@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import type { Exclamation } from "@shared/exclamation";
 import type { Db } from "./db";
 import { insertExclamation, newExclamationId } from "./db/exclamations";
+import { addReaction, type Reaction } from "./db/reactions";
 import {
   completeSlides,
   createPresentation,
@@ -50,6 +51,23 @@ export async function saveTestExclamation(
   };
   await insertExclamation(db, presentationId, exclamation);
   return exclamation;
+}
+
+export const TEST_AUDIENCE_ID = "a".repeat(22);
+
+export async function saveTestReaction(
+  db: Db,
+  presentationId: string,
+  exclamationId: string,
+  value: Partial<Pick<Reaction, "kind" | "audienceId">> = {},
+) {
+  await addReaction(db, {
+    presentationId,
+    exclamationId,
+    kind: "wa",
+    audienceId: TEST_AUDIENCE_ID,
+    ...value,
+  });
 }
 
 export type AiAnswer = { text: string; number: number };

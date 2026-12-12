@@ -12,9 +12,14 @@ const REQUIRED_MIGRATION = "require_pdf_filename_and_page_count";
 // 途中までのマイグレーションを当て直すために、すべての表を消す
 async function dropAllTables() {
   await env.DB.batch(
-    ["exclamation_words", "words", "exclamations", "presentations", "d1_migrations"].map((table) =>
-      env.DB.prepare(`DROP TABLE ${table}`),
-    ),
+    [
+      "exclamation_reactions",
+      "exclamation_words",
+      "words",
+      "exclamations",
+      "presentations",
+      "d1_migrations",
+    ].map((table) => env.DB.prepare(`DROP TABLE ${table}`)),
   );
 }
 

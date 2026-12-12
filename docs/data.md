@@ -6,7 +6,7 @@
 
 | 置き場所 | 置くもの | 単位 |
 | --- | --- | --- |
-| D1 | 準備で決まる値（URL の文字列、発表名、発表者名、スライドの枚数、台本）と「！」、「！」の文章から取り出した言葉 | データベースは1つで、発表1つが `presentations` の1行になる |
+| D1 | 準備で決まる値（URL の文字列、発表名、発表者名、スライドの枚数、台本）と「！」、「！」の文章から取り出した言葉、コメントへのリアクション | データベースは1つで、発表1つが `presentations` の1行になる |
 | Durable Object | 発表の途中で変わる値（状態、現在のスライド、出した中で最大のスライド番号、発表中になった時刻、経過時間を数え始めた時刻、終了した時刻）と、WebSocket の接続 | 発表1つにつき1つ |
 | R2 | 元の PDF とスライドの画像 | バケットは1つ |
 
@@ -34,6 +34,7 @@ erDiagram
   presentations ||--o{ words : "presentation_id"
   exclamations ||--o{ exclamation_words : "exclamation_id"
   words ||--o{ exclamation_words : "word_id"
+  exclamations ||--o{ exclamation_reactions : "exclamation_id"
   presentations {
     text id PK
     text join_code UK
@@ -68,6 +69,12 @@ erDiagram
   exclamation_words {
     text exclamation_id PK
     text word_id PK
+    text presentation_id
+  }
+  exclamation_reactions {
+    text exclamation_id PK
+    text kind PK
+    text audience_id PK
     text presentation_id
   }
 ```
@@ -151,6 +158,22 @@ erDiagram
 - 言葉を取り出し終える前の「！」と、文章のない「！」には行がない
 - 1つの「！」の言葉は、この表の `rowid` の順、つまり保存したときに選んだ順に引く。WebSocket で配る言葉と同じ順になる
 
+### `exclamation_reactions`
+
+コメントに付いたリアクション1つが1行になる（[138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
+
+| 列 | 型 | NULL と既定値 | 中身 |
+| --- | --- | --- | --- |
+| `exclamation_id` | text | NOT NULL、主キーの1つ目 | リアクションを付けたコメント（文章のある「！」）の ID |
+| `kind` | text | NOT NULL、主キーの2つ目 | 種類の ID。定義は `shared/exclamation-kinds.ts` にある |
+| `audience_id` | text | NOT NULL、主キーの3つ目 | 付けた本人の ID。cookie で発行した22文字の base64url |
+| `presentation_id` | text | NOT NULL | 発表の ID |
+
+- 主キーが `(exclamation_id, kind, audience_id)` なので、1つのコメントの1つの種類につき、1人1行だけ付く
+- `presentation_id` に索引を付ける。一覧で、発表のすべてのリアクションを引くときに使う
+- 件数は列に持たず、要るたびに行を数える
+- どの列にも外部キーの制約は付けず、`kind` に CHECK 制約も付けない
+
 ## Durable Object
 
 クラスは `Presentation`（`worker/durable-objects/presentation.ts`）で、ストレージが SQLite のクラスである（[020](adr/020-sync-with-one-durable-object-per-presentation.md)）。発表1つにつき1つ作り、名前は `presentations` の `id` にする。
@@ -201,7 +224,7 @@ CREATE TABLE IF NOT EXISTS progress (
 - 準備に戻しても、`currentSlide` と `maxShownSlide` は消さない。発表に戻す操作は、残っている値から続ける
 - 入れ直した PDF の枚数に収める操作は、入れ直しを完了するルートが呼ぶ（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 
-「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。発表に戻す操作がどちらも書き直すので、発表に戻る前の「！」は起点より前になる（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）。
+「！」の時間の表示に使う起点は、`timerStartedAt` が null でなければ `timerStartedAt`、null なら `startedAt` である。発表に戻す操作がどちらも書き直すので、発表に戻る前の「！」は起点より前になる（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）。
 
 ### WebSocket の接続
 
@@ -390,6 +413,36 @@ sequenceDiagram
 - 確かめてから保存するまでの間に発表が終了しても、その「！」は保存して配る
 - 言葉の取り出し方と、AI が失敗したときの扱いは [093](adr/093-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md) に、呼び出しを列にしてまとめる決まりと一覧の上限は [096](adr/096-queue-word-extraction-per-presentation-in-durable-object.md) にある
 
+### コメントにリアクションを付ける、外す
+
+```mermaid
+sequenceDiagram
+  participant S as 操作する画面
+  participant W as Worker のルート
+  participant D as D1
+  participant O as Durable Object
+  participant A as つないでいる画面
+  S->>W: PUT か DELETE …/exclamations/:exclamationId/reactions/:kind（cookie に本人の ID）
+  W->>D: 発表を引く（ID）
+  W->>O: 今の値を読む
+  O-->>W: 状態
+  W->>D: 発表の ID と「！」の ID で、文章のある「！」を引く
+  W->>D: exclamation_reactions に書くか消す
+  Note over W: 行が変わらなければ、ここで204を返す
+  W->>D: そのコメントの行を種類ごとに数える
+  W->>O: 配信を頼む
+  O-->>A: exclamation_reactions_changed（発表者用と参加リンクの接続）
+  W-->>S: 204
+```
+
+決まりは [138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) にある。
+
+- cookie に本人の ID がないか形が違うときは、ルートが新しい ID を作り、応答の `Set-Cookie` で返す
+- 発表中でないときは409を、付けられるコメントがないときは404を返す。どちらのときも書かず、配らない
+- 書くのは `INSERT ... ON CONFLICT DO NOTHING`、消すのは `DELETE` で、変わった行数で配るかどうかを決める
+- 確かめてから書くまでの間に発表が終了しても、書いて配る
+- 同時に付けると、数える順と配る順が前後して、古い件数があとに届くことがある。次の変化で直るので備えない
+
 ## 操作ごとの読み書き
 
 どの操作も最初に URL の文字列で D1 の `presentations` を引く。表の D1 の欄にはそれ以外の読み書きを書く。
@@ -410,7 +463,8 @@ sequenceDiagram
 | 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
 | 経過時間の状態を取る | | `timerStartedAt` を読む | |
 | 「！」を送る | `exclamations` に書く。文章付きのときは、応答のあとで Durable Object が `words` と `exclamation_words` を読み、両方に書く | `state`、`currentSlide`、`maxShownSlide` を読む。配信する。文章付きのときは言葉の取り出しを頼む | |
-| 「！」の一覧を返す | `exclamations`、`exclamation_words`、`words` を読む | `startedAt`、`timerStartedAt` を読む | |
+| 「！」の一覧を返す | `exclamations`、`exclamation_words`、`words`、`exclamation_reactions` を読む | `startedAt`、`timerStartedAt` を読む | |
+| コメントにリアクションを付ける、外す | `exclamations` を読む。`exclamation_reactions` に書くか消し、変わったときはそのコメントの行を数える | `state` を読む。変わったときは配信する | |
 | スライドの画像を返す | | 呼ばない | `slides/` から読む |
 
 ## Preview でのデータの分かれ方
@@ -436,5 +490,6 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [準備に戻す操作と発表に戻す操作を足し、状態を変える操作は受け付ける状態でないとき409と `invalid_state` で断る](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)
 - [スライドの画像は1枚ずつフォームで受け取り、置くバージョンの全ページがそろってから発表に使う](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)
 - [PDF の入れ直しでは、新しいバージョンに PDF と画像を置き、全ページがそろったときに1文の UPDATE で切り替える](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)
+- [聴取者はサーバーが cookie で発行する乱数で見分け、コメントへのリアクションは D1 に1人1行で保存して、変わったときに件数を配る](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)
 - [「！」が届いた発表では PDF の入れ直しを断り、入れ直しを終えたら現在のスライドと出した範囲を新しい枚数に収める](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)
 - [動いている経過時間を始める操作は409で断り、`timer_changed` は発表者用 URL の接続にだけ配る](adr/066-reject-starting-running-timer-and-deliver-timer-changed-only-to-presenter.md)

@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md](139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md) を参照）
 
 ## 背景
 

@@ -38,7 +38,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 
 ### 失敗の応答
 
-失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[041](adr/041-return-api-errors-as-status-and-error-code.md)）。コードの型は `shared/api-error.ts` にある。
+失敗はステータスコードと `{ "error": "<コード>" }` の JSON で返す（[140](adr/140-return-api-errors-as-status-and-error-code-including-comment-not-found.md)）。コードの型は `shared/api-error.ts` にある。
 
 | ステータスコード | コード | 場面 |
 | --- | --- | --- |
@@ -46,6 +46,7 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | 404 | `presentation_not_found` | 発表が見つからない |
 | 404 | `slide_not_found` | スライド番号がスライドの枚数を超えている。「！」のスライド番号が、発表者が出した中で最大のスライド番号を超えている。パスのスライド番号が1以上の整数でない |
 | 404 | `slide_image_not_found` | 画像が見つからない |
+| 404 | `comment_not_found` | リアクションを付ける・外すコメントが見つからない。ない ID の「！」、別の発表の「！」、文章のない「！」 |
 | 404 | `not_found` | ルートがない |
 | 409 | `invalid_state` | 発表の状態が操作と合わない |
 | 413 | `file_too_large` | ファイルが上限を超えている |
@@ -123,16 +124,32 @@ API は Hono で書き、すべてのルートを `/api` の下に置く（[008]
 | メソッドとパス | すること | 入力 | 成功 | そのほかの失敗 |
 | --- | --- | --- | --- | --- |
 | `GET …` | 発表を引く | なし | 200、`AudiencePresentation` | |
-| `GET …/exclamations` | 「！」の一覧を返す | なし | 200、`ExclamationList` | |
+| `GET …/exclamations` | 「！」の一覧を返す | 本人の ID の cookie | 200、`AudienceExclamationList` | |
 | `POST …/exclamations` | 「！」を送る | JSON の `NewExclamation` | 201、`Exclamation` | 400 `invalid_input`、404 `slide_not_found`、409 `invalid_state` |
+| `PUT …/exclamations/:exclamationId/reactions/:kind` | コメントにリアクションを付ける | 本人の ID の cookie | 204 | 400 `invalid_input`、404 `comment_not_found`、409 `invalid_state` |
+| `DELETE …/exclamations/:exclamationId/reactions/:kind` | コメントからリアクションを外す | 本人の ID の cookie | 204 | 400 `invalid_input`、404 `comment_not_found`、409 `invalid_state` |
 | `GET …/ws` | WebSocket でつなぐ | `Upgrade: websocket` のヘッダー | 101 | 426 `upgrade_required` |
 
 - 「！」を受け付けるのは、発表中の発表だけである
 - 位置のある「！」のスライド番号は、発表者が出した中で最大のスライド番号（`maxShownSlide`）までを受け付ける
 - 位置のない「！」のスライド番号は、サーバーが受け付けたときに発表者が出しているスライド（`currentSlide`）にする（[137](adr/137-put-current-slide-into-positionless-exclamations.md)）
-- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートと同じ中身である（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
-- 「！」の一覧に、件数の上限とページ分けはない（[113](adr/113-return-all-exclamations-with-time-origin-renewed-on-resume.md)）
+- 「！」の一覧は、発表の状態によらず、発表のすべての「！」を返す。発表者用のルートの中身に、本人が付けたリアクションの種類（`myReactions`）を足したものである（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
+- 「！」の一覧に、件数の上限とページ分けはない（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
 - 文章付きの「！」を受け付けると、応答を返したあとで、発表の Durable Object が Workers AI を呼び、文章から言葉を取り出して D1 に保存する。保存したら、発表者用の接続に `exclamation_words_added` を送る。応答と `exclamation_added` は言葉を待たない。AI の呼び出しは発表ごとに1本の列にし、待つ間に届いたコメントはまとめて渡す。取り出せなかったときは、前後の空白を除いて全角英数字と半角カナの幅を揃えた文章を1つの言葉にする（「！」は「!」になる）（[093](adr/093-extract-reaction-words-with-workers-ai-when-exclamation-arrives.md)、[096](adr/096-queue-word-extraction-per-presentation-in-durable-object.md)）
+
+#### コメントへのリアクション
+
+リアクションの付け外しと本人の見分け方は [138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md) で決めている。
+
+- 本人の ID は、サーバーが発行して cookie で持たせる。画面は ID を作らず、送る処理も書かない。同じオリジンへの `fetch` には、ブラウザーが cookie を付ける
+- cookie の名前は `audience_id` で、値は22文字の base64url である。`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/join` を付け、期限は400日である
+- 「！」の一覧、付ける、外すのルートは、cookie がないか形が違うときに、新しい ID を発行して `Set-Cookie` で返す。発行したときの一覧の `myReactions` は空になる
+- `:kind` は `shared/exclamation-kinds.ts` の定義にある種類の ID である。定義にないときは400と `invalid_input` を返す
+- 付けられるのは、その発表の文章のある「！」だけである。ない ID、別の発表の「！」、文章のない「！」には、404と `comment_not_found` を返す
+- 付け外しを受け付けるのは、発表中の発表だけである。発表中でないときは409と `invalid_state` を返す
+- 付けるのも外すのも何回送っても同じ結果になる。付いている種類への `PUT` と、付いていない種類への `DELETE` も204を返す
+- 行が増えたか減ったときだけ、`exclamation_reactions_changed` を発表者用 URL と参加リンクの接続に送る
+- 画面の「自分が付けた種類」は、押したときに付け外しし、`PUT` と `DELETE` が204以外を返したら元に戻す。WebSocket のメッセージには入らない
 
 ### スライドの画像
 
@@ -203,11 +220,20 @@ type Word = { id: string; text: string };
 
 type ExclamationWords = { exclamationId: string; words: Word[] };
 
+type ReactionCounts = Partial<Record<ExclamationKindId, number>>;
+
+type ExclamationReactions = { exclamationId: string; counts: ReactionCounts };
+
+type MyReactions = { exclamationId: string; kinds: ExclamationKindId[] };
+
 type ExclamationList = {
   exclamations: Exclamation[];
   exclamationWords: ExclamationWords[];
+  reactions: ExclamationReactions[];
   timeOrigin: number | null;
 };
+
+type AudienceExclamationList = ExclamationList & { myReactions: MyReactions[] };
 
 type PresenterTimer = { timerStartedAt: number | null };
 ```
@@ -224,6 +250,9 @@ type PresenterTimer = { timerStartedAt: number | null };
 - `exclamations` は送信時刻の古い順に並ぶ
 - 位置のない「！」は、`position` が null になる。`slideNumber` には、サーバーが受け付けたときに発表者が出していたスライドの番号が入る（[136](adr/136-allow-positionless-exclamations-with-paired-position-columns.md)、[137](adr/137-put-current-slide-into-positionless-exclamations.md)）
 - `exclamationWords` には、言葉を取り出し終えた「！」だけが入る。文章のない「！」は入らない。`Word` の `id` は発表の中で同じ反応の言葉に共通で、`text` は最初に保存した表記である。1つの「！」の `words` に同じ言葉は1つだけ入る（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）
+- `reactions` には、リアクションが1件以上付いたコメントだけが入る。`counts` は種類ごとの件数で、0件の種類はキーがない（[139](adr/139-return-all-exclamations-with-reaction-counts-and-my-reactions-only-to-audience.md)）
+- `myReactions` は聴取者用の一覧にだけ入る。一覧を取った本人がリアクションを付けたコメントごとに、付けた種類を `shared/exclamation-kinds.ts` の定義の順で入れる
+- `reactions` と `myReactions` の並び順は決めていない
 - `timerStartedAt` は経過時間を最後に始めた時刻で、Unix 時刻のミリ秒である。経過時間が止まっているときは null である
 - 画面は端末の今の時刻から `timerStartedAt` を引いて経過時間を数える。端末の時計がサーバーとずれていると、その分だけ表示がずれる
 
@@ -268,6 +297,7 @@ type PresenterTimer = { timerStartedAt: number | null };
 | `current_slide_changed` | `currentSlide` | 現在のスライドが変わったとき |
 | `exclamation_added` | `exclamation`（`Exclamation`） | 「！」が送られたとき |
 | `exclamation_words_added` | `exclamationId`、`words`（`Word[]`） | 文章付きの「！」から取り出した言葉を保存したとき |
+| `exclamation_reactions_changed` | `exclamationId`、`counts`（`ReactionCounts`） | コメントのリアクションが増えたか減ったとき |
 | `timer_changed` | `timerStartedAt` | 経過時間の状態が変わったとき |
 | `slides_changed` | なし | PDF の入れ直しを完了し、スライドが替わったとき |
 
@@ -283,9 +313,11 @@ type PresenterTimer = { timerStartedAt: number | null };
 
 `exclamation_words_added` は発表者用 URL の接続にだけ送る。同じ「！」の `exclamation_added` より後に届く（[094](adr/094-store-words-in-d1-and-deliver-them-only-to-presenter.md)）。
 
+`exclamation_reactions_changed` は発表者用 URL と参加リンクの接続に送り、表示用 URL の接続には送らない。`counts` は、そのコメントの全種類の件数である。0件の種類はキーがない。本人が付けたかどうかは入らない（[138](adr/138-identify-audience-by-cookie-and-store-comment-reactions-in-d1.md)）。
+
 `slides_changed` は3種類すべての接続に送る（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）。発表を引き、WebSocket のメッセージも受けて、スライドを出す画面に発表を渡す部分は、`slides_changed` が届いたときとつなぎ直したときに、`usePresentationLookup` の `reload` で発表を引き直し、新しい画像の URL を得る。いま引き直すのは、発表画面に映る画面と参加リンクの切り替える部分である。参加リンクの切り替える部分は、最初につながったときも引き直す。発表者用 URL の切り替える部分は、引いた発表の状態か開始の時刻がメッセージで届いた値と違う間は引き直し、そろうまで画面を出さない（[129](adr/129-reload-presentation-on-slides-changed-and-reconnect-and-in-presenter-switch-on-state-or-start-time-change.md)）。
 
-いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始、終了、準備に戻す操作、発表に戻す操作のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、「！」の言葉を保存したときの `exclamation_words_added`、経過時間を始めたとき、0:00に戻したとき、発表に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
+いまの Durable Object が送るのは、つないだ直後の `snapshot`、開始、終了、準備に戻す操作、発表に戻す操作のときの `state_changed`、スライドを切り替えたときの `current_slide_changed`、「！」が送られたときの `exclamation_added`、「！」の言葉を保存したときの `exclamation_words_added`、コメントのリアクションが増えたか減ったときの `exclamation_reactions_changed`、経過時間を始めたとき、0:00に戻したとき、発表に戻したときの `timer_changed`、PDF の入れ直しを完了したときの `slides_changed` である。
 
 ### 画面からつなぐ
 
