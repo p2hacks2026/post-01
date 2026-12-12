@@ -1,9 +1,10 @@
-import type { Exclamation, ExclamationList } from "@shared/exclamation";
+import type { AudienceExclamationList, Exclamation } from "@shared/exclamation";
 import { expect, test } from "vitest";
 import {
   type ConnectionListener,
   createConnectionListeners,
 } from "../../features/sync/connection-listeners";
+import { countsOf, mineOf, NO_REACTIONS, type CommentReactions } from "./comment-reactions";
 import { followExclamations } from "./follow-exclamations";
 
 function exclamation(id: string): Exclamation {
@@ -18,13 +19,14 @@ function exclamation(id: string): Exclamation {
   };
 }
 
-type Pending = { resolve: (list: ExclamationList | null) => void; reject: () => void };
+type Pending = { resolve: (list: AudienceExclamationList | null) => void; reject: () => void };
 
 function setup() {
   const connection = createConnectionListeners();
   const loads: Pending[] = [];
   let shown: readonly Exclamation[] = [];
   const added: Exclamation[] = [];
+  let reactions: CommentReactions = NO_REACTIONS;
   let unlistened = 0;
   const stop = followExclamations(
     (listener: ConnectionListener) => {
@@ -41,24 +43,43 @@ function setup() {
     (change) => {
       shown = change(shown);
     },
+    (change) => {
+      reactions = change(reactions);
+    },
     (item) => {
       added.push(item);
     },
   );
-  const respond = async (index: number, ids: string[] | null) => {
+  const respond = async (
+    index: number,
+    ids: string[] | null,
+    lists: Pick<AudienceExclamationList, "reactions" | "myReactions"> = {
+      reactions: [],
+      myReactions: [],
+    },
+  ) => {
     loads[index]!.resolve(
       ids && {
         exclamations: ids.map(exclamation),
         exclamationWords: [],
-        reactions: [],
         timeOrigin: null,
+        ...lists,
       },
     );
     await Promise.resolve();
   };
   const ids = () => shown.map((item) => item.id);
   const addedIds = () => added.map((item) => item.id);
-  return { connection, loads, stop, respond, ids, addedIds, unlistened: () => unlistened };
+  return {
+    connection,
+    loads,
+    stop,
+    respond,
+    ids,
+    addedIds,
+    reactions: () => reactions,
+    unlistened: () => unlistened,
+  };
 }
 
 test("開いたら、つながるのを待たずに一覧を取って出す", async () => {
@@ -129,4 +150,43 @@ test("一覧で取った「！」では onAdded を呼ばず、WebSocket の exc
   connection.onMessage({ type: "exclamation_added", exclamation: exclamation("live-1") });
   expect(ids()).toEqual(["listed-1", "listed-2", "live-1"]);
   expect(addedIds()).toEqual(["live-1"]);
+});
+
+test("一覧を取ると、件数と自分が付けた種類が一覧のものになる", async () => {
+  const { respond, reactions } = setup();
+  await respond(0, ["a"], {
+    reactions: [{ exclamationId: "a", counts: { wa: 2 } }],
+    myReactions: [{ exclamationId: "a", kinds: ["wa"] }],
+  });
+  expect(countsOf(reactions(), "a")).toEqual({ wa: 2 });
+  expect(mineOf(reactions(), "a").has("wa")).toBe(true);
+});
+
+test("件数が変わったメッセージが届くと、そのコメントの件数を置き換える", async () => {
+  const { connection, respond, reactions } = setup();
+  await respond(0, ["a"], {
+    reactions: [{ exclamationId: "a", counts: { wa: 2 } }],
+    myReactions: [],
+  });
+  connection.onMessage({
+    type: "exclamation_reactions_changed",
+    exclamationId: "a",
+    counts: { wa: 2, atsui: 1 },
+  });
+  expect(countsOf(reactions(), "a")).toEqual({ wa: 2, atsui: 1 });
+});
+
+test("止めたあとは、件数が変わったメッセージも一覧の件数も使わない", async () => {
+  const { connection, stop, respond, reactions } = setup();
+  stop();
+  await respond(0, ["a"], {
+    reactions: [{ exclamationId: "a", counts: { wa: 2 } }],
+    myReactions: [],
+  });
+  connection.onMessage({
+    type: "exclamation_reactions_changed",
+    exclamationId: "a",
+    counts: { wa: 3 },
+  });
+  expect(countsOf(reactions(), "a")).toEqual({});
 });

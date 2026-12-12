@@ -3,6 +3,7 @@ import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useState } from "react";
 import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
+import { NO_REACTIONS, reactionsFromList } from "./comment-reactions";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
 import type { ArrivedExclamation } from "./useExclamationBubbles";
@@ -14,6 +15,8 @@ const meta = {
     slideNumber: 1,
     slideImageUrl,
     exclamations: [],
+    reactions: NO_REACTIONS,
+    onReact: fn(),
     onSubmit: fn(async () => {}),
     onInputOpenChange: fn(),
   },
@@ -111,6 +114,8 @@ function WithBubblesHarness() {
         comment("c", 2, 1, "naruhodo", null, { position: { x: 0.4, y: 0.5 } }),
       ]}
       arrivedExclamations={arrivedExclamations}
+      reactions={NO_REACTIONS}
+      onReact={fn()}
       onSubmit={fn(async () => {})}
       onInputOpenChange={fn()}
     />
@@ -243,6 +248,47 @@ export const OverLimit: Story = {
   },
 };
 
+// フレームの「コメントにリアクションを付ける」に合わせ、2件目の「！」を押して一覧を出す
+export const WithReactions: Story = {
+  args: {
+    exclamations: [
+      exclamation("a", 0.3, 0.3, "wa", "リアクションのないコメント"),
+      exclamation("b", 0.5, 0.4, "omoshiroi", "自分が付けた種類のあるコメント"),
+      exclamation("c", 0.7, 0.5, "naruhodo", "1種類だけ付いたコメント"),
+    ],
+    reactions: reactionsFromList({
+      reactions: [
+        { exclamationId: "b", counts: { omoshiroi: 4, atsui: 1 } },
+        { exclamationId: "c", counts: { naruhodo: 2 } },
+      ],
+      myReactions: [{ exclamationId: "b", kinds: ["omoshiroi"] }],
+    }),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const triggers = canvas.getAllByRole("button", { name: "リアクションを付ける" });
+    const chips = within(canvas.getAllByRole("list", { name: "リアクションの件数" })[0]!);
+    await expect(chips.getByRole("button", { name: /オモシロイ！/, pressed: true })).toBeVisible();
+
+    // チップを押すと、自分が付けた種類は外し、付けていない種類は付ける
+    await userEvent.click(chips.getByRole("button", { name: /オモシロイ！/, pressed: true }));
+    await expect(args.onReact).toHaveBeenLastCalledWith("b", "omoshiroi", false);
+    await userEvent.click(chips.getByRole("button", { name: /アツイ！/, pressed: false }));
+    await expect(args.onReact).toHaveBeenLastCalledWith("b", "atsui", true);
+
+    // 一覧で自分が付けた種類を選んでも変えず、一覧は閉じる
+    await userEvent.click(triggers[1]!);
+    const picker = await page.findByRole("dialog", { name: "リアクションの種類" });
+    await userEvent.click(within(picker).getByRole("button", { name: "オモシロイ！" }));
+    await expect(args.onReact).toHaveBeenCalledTimes(2);
+    await expect(page.queryByRole("dialog", { name: "リアクションの種類" })).toBeNull();
+
+    await userEvent.click(triggers[1]!);
+    await page.findByRole("dialog", { name: "リアクションの種類" });
+  },
+};
+
 const JUST_PLACED_EXISTING = comment("existing", 0, 1, "atsui", "前からあるコメント", {
   username: "test1",
   position: { x: 0.22, y: 0.65 },
@@ -276,6 +322,8 @@ function JustPlacedAutoBubbleHarness() {
       slideImageUrl={slideImageUrl}
       exclamations={[JUST_PLACED_EXISTING, JUST_PLACED_OWN, JUST_PLACED_OTHER]}
       arrivedExclamations={arrivedExclamations}
+      reactions={NO_REACTIONS}
+      onReact={fn()}
       onSubmit={fn(async () => {})}
       onInputOpenChange={fn()}
     />
@@ -315,11 +363,21 @@ const HIGHLIGHT_EXCLAMATIONS: readonly Exclamation[] = [
   }),
 ];
 
-// 点ホバー静止＋強調: スライド上の点に 0.2 秒カーソルを止めると文章が出て、点（拡大＋白縁）とコメント欄の行が同時に強調される
+const HIGHLIGHT_REACTIONS = reactionsFromList({
+  reactions: [
+    { exclamationId: "s1-c2", counts: { wa: 3 } },
+    { exclamationId: "c2", counts: { omoshiroi: 4, atsui: 1 } },
+    { exclamationId: "c4", counts: { naruhodo: 2 } },
+  ],
+  myReactions: [{ exclamationId: "c2", kinds: ["omoshiroi"] }],
+});
+
+// 点ホバー静止＋コメント欄強調: スライド上の点に 0.2 秒カーソルを止めると文章が出て、コメント欄の行が強調される（スライド上の点は拡大しない）
 export const DotHoverDwellHighlight: Story = {
   args: {
     slideNumber: 2,
     exclamations: HIGHLIGHT_EXCLAMATIONS,
+    reactions: HIGHLIGHT_REACTIONS,
   },
   play: async ({ canvas }) => {
     const main = within(canvas.getByRole("main"));
@@ -331,7 +389,7 @@ export const DotHoverDwellHighlight: Story = {
 
     await userEvent.hover(targetDot);
     await expect(await main.findByText("この視点はなかった！")).toBeVisible();
-    await expect(targetDot).toHaveAttribute("data-highlighted", "true");
+    await expect(targetDot).not.toHaveAttribute("data-highlighted");
     const commentRow = panel.getByText("この視点はなかった！").closest("[data-highlighted]");
     await expect(commentRow).toHaveAttribute("data-highlighted", "true");
   },
@@ -342,6 +400,7 @@ export const CommentPanelHoverHighlight: Story = {
   args: {
     slideNumber: 2,
     exclamations: HIGHLIGHT_EXCLAMATIONS,
+    reactions: HIGHLIGHT_REACTIONS,
   },
   play: async ({ canvas }) => {
     const main = within(canvas.getByRole("main"));

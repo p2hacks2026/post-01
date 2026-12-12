@@ -9,7 +9,9 @@ import { useState } from "react";
 import { CommentInput } from "../../components/CommentInput";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import { Anchored } from "./Anchored";
+import { countsOf, mineOf, type CommentReactions } from "./comment-reactions";
 import { CommentPanel } from "./CommentPanel";
+import { CommentReactionRow } from "./CommentReactionRow";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
@@ -36,6 +38,9 @@ type CommentScreenProps = {
   // スライド上の点とコメント欄の相互強調状態を外から共有したいときに渡す
   bubbles?: ExclamationBubbles;
   bubbleOptions?: PositionedBubbleOptions;
+  reactions: CommentReactions;
+  // on が true なら付け、false なら外す
+  onReact: (exclamationId: string, kind: ExclamationKindId, on: boolean) => void;
   // 解決すると送信に成功したものとして入力の枠を閉じ、拒否すると枠に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
   // 入力の枠が出ている間は、呼び出し側がスライドを切り替えないようにする。
@@ -50,12 +55,16 @@ export function CommentScreen({
   arrivedExclamations,
   bubbles: externalBubbles,
   bubbleOptions,
+  reactions,
+  onReact,
   onSubmit,
   onInputOpenChange,
 }: CommentScreenProps) {
   const [selectedKindId, setSelectedKindId] = useState<ExclamationKindId>(EXCLAMATION_KINDS[0].id);
   const [draft, setDraft] = useState<{ position: Position; text: string } | null>(null);
   const [submission, setSubmission] = useState<"idle" | "sending" | "failed">("idle");
+  // 種類を選ぶ一覧を出しているコメント。出している間はコメント欄を自動で動かさない
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
   const internalBubbles = useExclamationBubbles(
     slideNumber,
     externalBubbles === undefined ? { ...bubbleOptions, arrivedExclamations } : undefined,
@@ -132,9 +141,20 @@ export function CommentScreen({
       </CommentSlideStage>
       <CommentPanel
         exclamations={exclamations}
-        autoScrollPaused={false}
+        autoScrollPaused={pickerFor !== null}
         isCommentHighlighted={bubbles.isCommentHighlighted}
         onCommentHoverChange={bubbles.setCommentHovered}
+        renderReactions={(id) => (
+          <CommentReactionRow
+            counts={countsOf(reactions, id)}
+            mine={mineOf(reactions, id)}
+            pickerOpen={pickerFor === id}
+            onPickerOpenChange={(open) =>
+              setPickerFor((current) => (open ? id : current === id ? null : current))
+            }
+            onReact={(kind, on) => onReact(id, kind, on)}
+          />
+        )}
       />
     </div>
   );

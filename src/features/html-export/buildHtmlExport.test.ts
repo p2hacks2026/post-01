@@ -19,6 +19,7 @@ function exclamation(overrides: Partial<HtmlExportExclamation> = {}): HtmlExport
     username: "びっくりくん",
     sentAt: 0,
     time: "00:12",
+    reactionCounts: [],
     ...overrides,
   };
 }
@@ -28,7 +29,7 @@ function input(overrides: Partial<HtmlExportInput> = {}): HtmlExportInput {
     title: "発表",
     presentationName: "P2HACKS2026",
     presenterName: "FUtureNova",
-    presentationTime: "12月13日 6分30秒",
+    presentationTime: "12月13日　発表時間：6分30秒",
     slides: [{ imageDataUrl: SLIDE_IMAGE, textlessCounts: [], exclamations: [exclamation()] }],
     words: [{ label: "おもしろい", x: 0, y: 0, fontSize: 64, color: "#ff2d42" }],
     kindIconDataUrls: Object.fromEntries(
@@ -149,6 +150,37 @@ test("ユーザーネームのない「！」は、ゲストと出す", () => {
   expect(rowsOf(html)[0]).toContain("ゲスト");
 });
 
+test("コメントの行に、付いたリアクションの件数を受け取った順に出し、付いていない行には出さない", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
+          exclamations: [
+            exclamation({
+              id: "a",
+              reactionCounts: [
+                { kindId: "wa", count: 5 },
+                { kindId: "omoshiroi", count: 2 },
+              ],
+            }),
+            exclamation({ id: "b" }),
+          ],
+        },
+      ],
+    }),
+  );
+  const [withReactions, without] = rowsOf(html);
+  const reactions = withReactions?.match(/<li class="reaction">[\s\S]*?<\/li>/g) ?? [];
+  expect(reactions.map((reaction) => reaction.match(/aria-label="([^"]+)"/)?.[1])).toEqual([
+    "ワァ！",
+    "オモシロイ！",
+  ]);
+  expect(reactions.map((reaction) => reaction.replace(/<[^>]*>/g, ""))).toEqual(["5", "2"]);
+  expect(without).not.toContain("reactions");
+});
+
 test("「！の個数」は、すべてのスライドの「！」を種類ごとに数え、0件の種類も出す", () => {
   const html = buildHtmlExport(
     input({
@@ -180,7 +212,7 @@ test("「！の個数」は、すべてのスライドの「！」を種類ご�
 });
 
 test("日付と発表した長さは、受け取った文字列をそのまま出す", () => {
-  expect(buildHtmlExport(input())).toContain("12月13日 6分30秒");
+  expect(buildHtmlExport(input())).toContain("12月13日　発表時間：6分30秒");
 });
 
 test("スライドの一覧の1枚ごとに、同じ番号のまとまりへのリンクを出す", () => {
@@ -277,4 +309,30 @@ test("見出しの行に、何枚目かと全体の枚数を出し、渡され�
   // 数が空のスライドは番号だけを出す
   expect(second).toContain('<span class="slide-number-current">2</span>');
   expect(second).not.toContain("<ul");
+});
+
+test("位置のない「！」は、一覧に送信の順で並び、行はボタンにせず、「○」と吹き出しを出さない", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
+          exclamations: [
+            exclamation({ id: "a", text: "前" }),
+            exclamation({ id: "b", position: null, text: "位置なし" }),
+            exclamation({ id: "c", text: "後" }),
+          ],
+        },
+      ],
+    }),
+  );
+  const bodies = [...html.matchAll(/class="row-body">([^<]*)</g)].map((match) => match[1]);
+  expect(bodies).toEqual(["前", "位置なし", "後"]);
+  expect(rowsOf(html).map((row) => row.match(/data-exclamation-id="([^"]+)"/)?.[1])).toEqual([
+    "a",
+    "c",
+  ]);
+  expect(html).toMatch(/<div class="row">(?:(?!<\/li>)[\s\S])*位置なし/);
+  expect(html).not.toContain('data-exclamation-id="b"');
 });
