@@ -33,11 +33,20 @@ export async function removeReaction(db: Db, reaction: Reaction): Promise<boolea
   return result.meta.changes > 0;
 }
 
-export async function countReactions(db: Db, exclamationId: string): Promise<ReactionCounts> {
+export async function countReactions(
+  db: Db,
+  presentationId: string,
+  exclamationId: string,
+): Promise<ReactionCounts> {
   const rows = await db
     .select({ kind: exclamationReactions.kind, n: count() })
     .from(exclamationReactions)
-    .where(eq(exclamationReactions.exclamationId, exclamationId))
+    .where(
+      and(
+        eq(exclamationReactions.presentationId, presentationId),
+        eq(exclamationReactions.exclamationId, exclamationId),
+      ),
+    )
     .groupBy(exclamationReactions.kind);
   return Object.fromEntries(rows.map(({ kind, n }) => [kind, n]));
 }

@@ -1,6 +1,9 @@
 import { Hono } from "hono";
+import { validator } from "hono/validator";
+import * as z from "zod";
 import { apiError } from "@shared/api-error";
 import { blankToNull, newExclamationSchema, type Exclamation } from "@shared/exclamation";
+import { EXCLAMATION_KIND_IDS } from "@shared/exclamation-kinds";
 import type { AudiencePresentation } from "@shared/presentation";
 import { presentationStub, withConnectionKind } from "../durable-objects/presentation";
 import { audienceId } from "../audience";
@@ -13,7 +16,18 @@ import {
 } from "../db/presentations";
 import { addReaction, countReactions, type Reaction, removeReaction } from "../db/reactions";
 import { slideImageUrls } from "../slides";
-import { jsonInput, reactionParam } from "../validators";
+import { jsonInput } from "../validators";
+
+const reactionParamSchema = z.object({
+  joinCode: z.string(),
+  exclamationId: z.string(),
+  kind: z.enum(EXCLAMATION_KIND_IDS),
+});
+
+const reactionParam = validator("param", (value, c) => {
+  const parsed = reactionParamSchema.safeParse(value);
+  return parsed.success ? parsed.data : c.json(apiError("invalid_input"), 400);
+});
 
 export const join = new Hono<{ Bindings: Env }>()
   .get("/:joinCode", async (c) => {
@@ -118,7 +132,7 @@ async function changeReaction(
   if (!(await change(db, { presentationId: found.id, exclamationId, kind, audienceId }))) {
     return null;
   }
-  const counts = await countReactions(db, exclamationId);
+  const counts = await countReactions(db, found.id, exclamationId);
   await presentation.broadcast({ type: "exclamation_reactions_changed", exclamationId, counts }, [
     "presenter",
     "join",

@@ -1,7 +1,6 @@
 import { validator } from "hono/validator";
 import * as z from "zod";
 import { apiError } from "@shared/api-error";
-import { EXCLAMATION_KIND_IDS } from "@shared/exclamation-kinds";
 import { PDF_MAX_BYTES, SLIDE_IMAGE_MAX_BYTES } from "@shared/limits";
 
 export function jsonInput<Schema extends z.ZodType>(schema: Schema) {
@@ -10,17 +9,6 @@ export function jsonInput<Schema extends z.ZodType>(schema: Schema) {
     return parsed.success ? parsed.data : c.json(apiError("invalid_input"), 400);
   });
 }
-
-const reactionParamSchema = z.object({
-  joinCode: z.string(),
-  exclamationId: z.string(),
-  kind: z.enum(EXCLAMATION_KIND_IDS),
-});
-
-export const reactionParam = validator("param", (value, c) => {
-  const parsed = reactionParamSchema.safeParse(value);
-  return parsed.success ? parsed.data : c.json(apiError("invalid_input"), 400);
-});
 
 const pdfQuerySchema = z.object({
   filename: z.string().min(1),
