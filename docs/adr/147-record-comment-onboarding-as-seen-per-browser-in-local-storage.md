@@ -6,22 +6,22 @@
 
 ## 背景
 
-コメント画面を初めて開いた聞き手に、操作の説明のモーダルを1回だけ出す（#372）。2回目から出さないために、見たことをどこかに記録する必要があった。
+コメント画面を初めて開いた聞き手に、操作の説明を1回だけ出す（#372）。2回目から出さないために、見たことをどこかに記録する必要があった。
 
 サーバーは聞き手を見分けない。聞き手ごとの記録は、サーバーのどこにも残っていない。
 
 ## 決めたこと
 
-- モーダルを閉じたときに、`localStorage` の `prex:comment-onboarding-seen` に記録する。キーの頭は、参加の記録（`src/screens/start/join-record.ts`）と同じ `prex:` にする
+- 操作の説明を閉じたときに、`localStorage` の `prex:comment-onboarding-seen` に記録する。キーの頭は、参加の記録（`src/screens/start/join-record.ts`）と同じ `prex:` にする
 - キーに参加コードを入れない。記録は発表をまたいで1つで、別の発表のコメント画面を開いても出さない
-- `localStorage` を読めないときは、見ていないものとして扱いモーダルを出す。書けないときは、その画面を開いている間だけ閉じたままにする
-- モーダルを出すかどうかは `CommentScreenContainer` が読んで決め、`CommentScreen` には props で渡す
+- `localStorage` を読めないときは、見ていないものとして扱い、操作の説明を出す。書けないときは、その画面を開いている間だけ閉じたままにする
+- 操作の説明を出すかどうかは `CommentScreenContainer` が読んで決め、`CommentScreen` には props で渡す
 
 ## 理由
 
 - 説明する操作はどの発表でも同じなので、発表ごとに出し直す必要がない。発表の途中で開く画面なので、説明を出す回数は少ない方がよい
 - ブラウザーの中に記録を持てば、サーバーに聞き手を見分ける仕組みを追加せずに済む
-- 表示する部分が `localStorage` を読まなければ、stories でモーダルを出した状態と出していない状態を props で出し分けられる（[014](014-name-screen-files-screen-and-screen-container.md)）
+- 表示する部分が `localStorage` を読まなければ、stories で操作の説明を出した状態と出していない状態を props で出し分けられる（[014](014-name-screen-files-screen-and-screen-container.md)）
 
 ## 検討したほかの案
 

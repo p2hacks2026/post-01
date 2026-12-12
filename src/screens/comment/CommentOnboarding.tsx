@@ -1,82 +1,171 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { IconKeyboard, IconMessage, IconMoodPlus, IconPointer } from "@tabler/icons-react";
-import type { ReactNode } from "react";
-import { cardClass } from "../../components/card";
+import { IconPointerFilled } from "@tabler/icons-react";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 
-function Key({ children }: { children: ReactNode }) {
-  return (
-    <kbd className="mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] bg-dark-bg px-1 font-sans text-xs leading-none font-bold text-dark-text">
-      {children}
-    </kbd>
-  );
-}
+type Rect = { left: number; top: number; width: number; height: number };
 
-const STEPS = [
+type Step = {
+  // 明るくする部品。コメント画面の部品に付けた data-onboarding の値
+  target: string;
+  text: string;
+  // 明るくする範囲を部品より広げる幅と、その角の丸み
+  padding: number;
+  radius: number;
+  // ポインターの先を置く場所。明るくする範囲の左上を 0、右下を 1 とする
+  pointer: { x: number; y: number };
+  placeCard: (spot: Rect) => CSSProperties;
+};
+
+const CARD_GAP = 12;
+
+const STEPS: Step[] = [
   {
-    Icon: IconPointer,
-    title: "リアクションを置く",
-    description: "スライドをクリックした場所に置けます",
+    target: "slide",
+    text: "スライドをクリックすると、その場所にリアクションを置けます",
+    padding: 0,
+    radius: 0,
+    pointer: { x: 0.6, y: 0.4 },
+    placeCard: (spot) => ({
+      left: spot.left + spot.width / 2,
+      top: spot.top + spot.height - 24,
+      translate: "-50% -100%",
+    }),
   },
   {
-    Icon: IconKeyboard,
-    title: "種類を選ぶ",
-    description: (
-      <>
-        スライドの下のバーをクリックするか、
-        <br />
-        <Key>1</Key>〜<Key>6</Key> と <Key>←</Key>
-        <Key>→</Key> のキーで切り替えられます
-      </>
-    ),
+    target: "kind-bar",
+    text: "リアクションの種類はここで選べます",
+    padding: 6,
+    radius: 30,
+    pointer: { x: 0.25, y: 0.5 },
+    placeCard: (spot) => ({
+      left: spot.left + spot.width / 2,
+      top: spot.top - CARD_GAP,
+      translate: "-50% -100%",
+    }),
   },
   {
-    Icon: IconMessage,
-    title: "コメントを送る",
-    description: (
-      <>
-        文字を入力して <Key>Enter</Key> で送信できます
-        <br />
-        入力後にスライドをクリックした場所にも置けます
-      </>
-    ),
+    target: "input",
+    text: "文字を入力して Enter で送信できます",
+    padding: 8,
+    radius: 16,
+    pointer: { x: 0.45, y: 0.5 },
+    placeCard: (spot) => ({
+      left: spot.left + spot.width,
+      top: spot.top - CARD_GAP,
+      translate: "-100% -100%",
+    }),
   },
   {
-    Icon: IconMoodPlus,
-    title: "コメントにリアクションを付ける",
-    description: "コメント欄の「！」から種類を選べます",
+    target: "reaction",
+    text: "コメントにも、ここからリアクションを付けられます",
+    padding: 6,
+    radius: 12,
+    pointer: { x: 0.5, y: 0.5 },
+    placeCard: (spot) => ({
+      left: spot.left - CARD_GAP,
+      top: spot.top + spot.height / 2,
+      translate: "-100% -50%",
+    }),
   },
 ];
 
+// 同じ値の部品がいくつもあるときは、最後のものを明るくする。コメント欄は下端を追うので、最後のコメントが見えている
+function spotOf(step: Step): Rect | null {
+  const element = [...document.querySelectorAll(`[data-onboarding="${step.target}"]`)].at(-1);
+  if (element === undefined) return null;
+  const rect = element.getBoundingClientRect();
+  return {
+    left: rect.left - step.padding,
+    top: rect.top - step.padding,
+    width: rect.width + step.padding * 2,
+    height: rect.height + step.padding * 2,
+  };
+}
+
+type ShownStep = { step: Step; spot: Rect };
+
+// コメントがまだないときのように、部品が画面にないステップは説明しない
+function measureSteps(): ShownStep[] {
+  return STEPS.flatMap((step) => {
+    const spot = spotOf(step);
+    return spot === null ? [] : [{ step, spot }];
+  });
+}
+
 export function CommentOnboarding({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [shownSteps, setShownSteps] = useState<ShownStep[]>([]);
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () => setShownSteps(measureSteps());
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
+
+  const shown = shownSteps[stepIndex];
+  if (shown === undefined) return null;
+  const { step, spot } = shown;
+  const last = stepIndex === shownSteps.length - 1;
+
+  function next() {
+    if (last) onClose();
+    else setStepIndex(stepIndex + 1);
+  }
+
   return (
     <Dialog.Root
       open={open}
+      // 外を押したときは閉じずに次へ進めるので、Base UI には閉じさせない
+      disablePointerDismissal
       onOpenChange={(nextOpen) => {
         if (!nextOpen) onClose();
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/50" />
-        <Dialog.Popup
-          className={`${cardClass} fixed top-1/2 left-1/2 z-40 flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] -translate-1/2 flex-col items-center gap-10 overflow-y-auto`}
+        <Dialog.Backdrop onClick={next} className="fixed inset-0 z-40" />
+        <div
+          aria-hidden="true"
+          style={{ ...spot, borderRadius: step.radius }}
+          className="pointer-events-none fixed z-40 shadow-[0_0_0_200vmax_rgb(0_0_0/0.65)] ring-2 ring-dark-text/80 transition-[left,top,width,height,border-radius] duration-200 motion-reduce:transition-none"
+        />
+        <span
+          aria-hidden="true"
+          style={{
+            left: spot.left + spot.width * step.pointer.x,
+            top: spot.top + spot.height * step.pointer.y,
+          }}
+          className="pointer-events-none fixed z-40 transition-[left,top] duration-200 motion-reduce:transition-none"
         >
-          <Dialog.Title className="text-[28px] font-bold">コメント画面の使い方</Dialog.Title>
-          <ul className="flex w-full flex-col gap-6">
-            {STEPS.map(({ Icon, title, description }) => (
-              <li key={title} className="flex gap-4">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-base-bg">
-                  <Icon aria-hidden="true" className="size-6" />
-                </span>
-                <div className="flex flex-col gap-1">
-                  <p className="font-bold">{title}</p>
-                  <p className="text-sm/relaxed text-light-border">{description}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <Dialog.Close className="flex h-12 w-40 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary text-xl font-bold text-dark-text hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary">
-            はじめる
-          </Dialog.Close>
+          <span className="absolute -top-2 -left-2 size-6 animate-ping rounded-full bg-primary motion-reduce:animate-none" />
+          <IconPointerFilled className="relative size-8 stroke-dark-text stroke-[1.5] text-dark-bg drop-shadow-[0_2px_4px_rgb(0_0_0/0.6)]" />
+        </span>
+        <Dialog.Popup
+          initialFocus={nextButtonRef}
+          style={step.placeCard(spot)}
+          className="fixed z-40 flex w-72 max-w-[calc(100%-2rem)] flex-col gap-3 rounded-xl border border-dark-border bg-dark-surface p-4 text-dark-text antialiased shadow-[0_8px_24px_rgb(0_0_0/0.5)]"
+        >
+          <Dialog.Title className="text-sm/relaxed font-bold">{step.text}</Dialog.Title>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="text-light-border tabular-nums">
+              {stepIndex + 1} / {shownSteps.length}
+            </span>
+            {!last && (
+              <Dialog.Close className="ml-auto cursor-pointer rounded-md px-2 py-1 text-light-border hover:text-dark-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary">
+                スキップ
+              </Dialog.Close>
+            )}
+            <button
+              ref={nextButtonRef}
+              type="button"
+              onClick={next}
+              className={`${last ? "ml-auto" : ""} cursor-pointer rounded-lg bg-primary px-4 py-1.5 font-bold hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary`}
+            >
+              {last ? "はじめる" : "次へ"}
+            </button>
+          </div>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

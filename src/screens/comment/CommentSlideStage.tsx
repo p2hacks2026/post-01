@@ -79,6 +79,7 @@ export function CommentSlideStage({
       {/* 低い画面でも下の部品まで収まるよう、高さからも幅の上限を決める */}
       <div
         ref={slideRef}
+        data-onboarding="slide"
         className="pointer-events-none relative aspect-video w-full"
         style={{
           maxWidth: `calc((100dvh - ${2 * (footerSpace + BOTTOM_MARGIN)}px) * 16 / 9)`,

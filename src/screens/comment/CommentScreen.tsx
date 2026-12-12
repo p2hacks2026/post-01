@@ -257,7 +257,11 @@ export function CommentScreen({
         onBackgroundPress={handleBackgroundPress}
         onExclamationPress={pressExclamation}
         onCursorPositionChange={setCursorPosition}
-        footer={<KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />}
+        footer={
+          <div data-onboarding="kind-bar">
+            <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} />
+          </div>
+        }
         footerGap={KIND_BAR_GAP}
         footerHeight={KIND_BAR_HEIGHT}
       >
@@ -288,20 +292,22 @@ export function CommentScreen({
           />
         )}
         footer={
-          <CommentInputBar
-            kindId={selectedKindId}
-            value={draftText}
-            onChange={(nextText) => {
-              setDraftText(nextText);
-              if (submission === "failed") setSubmission("idle");
-            }}
-            onSubmit={() => {
-              void submitPositionlessComment();
-            }}
-            sending={sending}
-            failed={submission === "failed"}
-            inputRef={inputRef}
-          />
+          <div data-onboarding="input" className="shrink-0">
+            <CommentInputBar
+              kindId={selectedKindId}
+              value={draftText}
+              onChange={(nextText) => {
+                setDraftText(nextText);
+                if (submission === "failed") setSubmission("idle");
+              }}
+              onSubmit={() => {
+                void submitPositionlessComment();
+              }}
+              sending={sending}
+              failed={submission === "failed"}
+              inputRef={inputRef}
+            />
+          </div>
         }
       />
       <CommentOnboarding open={onboardingOpen} onClose={onOnboardingClose} />
