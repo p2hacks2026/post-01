@@ -1,7 +1,12 @@
-import { usernameOrGuest, type Exclamation } from "@shared/exclamation";
+import {
+  usernameOrGuest,
+  type Exclamation,
+  type ReactionCounts as Counts,
+} from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
+import { ReactionCounts } from "../../features/exclamation/ReactionCounts";
 import type { TextlessExclamationGroup } from "./recent-exclamations";
 import { rowMotions } from "./row-motions";
 import { type TextlessChipPrevious, textlessLaneMotions } from "./textless-lane-motions";
@@ -10,6 +15,7 @@ import { type TextlessChipPrevious, textlessLaneMotions } from "./textless-lane-
 export type RecentExclamation = Pick<Exclamation, "id" | "slideNumber" | "kind" | "username"> & {
   text: string;
   presentationTime: string;
+  reactionCounts: Counts;
 };
 
 const EASING = "cubic-bezier(.05, .7, .1, 1)";
@@ -303,7 +309,7 @@ export function RecentExclamations({
                   elements.current.delete(item.id);
                 };
               }}
-              className="flex items-center gap-3"
+              className="flex items-start gap-3"
             >
               <img
                 src={EXCLAMATION_KIND_ICONS[kind.id]}
@@ -311,27 +317,30 @@ export function RecentExclamations({
                 title={kind.name}
                 className="size-9 shrink-0"
               />
-              <div className="flex min-w-0 flex-col gap-1">
-                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 leading-4">
-                  <span
-                    className="text-[11px] tracking-[0.05em] wrap-anywhere"
-                    style={{ color: kind.color }}
-                  >
-                    {usernameOrGuest(item.username)}
-                  </span>
-                  <span
-                    className="text-[8px] leading-none tracking-[0.05em] whitespace-nowrap tabular-nums"
-                    style={{ color: kind.color }}
-                  >
-                    {item.presentationTime}
-                  </span>
-                  <span className="inline-flex shrink-0 items-center rounded-full border border-dark-border bg-dark-bg px-1.5 py-0.5 text-[10px] leading-none tracking-[0.04em] whitespace-nowrap text-dark-text/75 tabular-nums">
-                    {`${item.slideNumber}枚目`}
-                  </span>
+              <div className="flex min-w-0 flex-col gap-2.5">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 leading-4">
+                    <span
+                      className="text-[11px] tracking-[0.05em] wrap-anywhere"
+                      style={{ color: kind.color }}
+                    >
+                      {usernameOrGuest(item.username)}
+                    </span>
+                    <span
+                      className="text-[8px] leading-none tracking-[0.05em] whitespace-nowrap tabular-nums"
+                      style={{ color: kind.color }}
+                    >
+                      {item.presentationTime}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center rounded-full border border-dark-border bg-dark-bg px-1.5 py-0.5 text-[10px] leading-none tracking-[0.04em] whitespace-nowrap text-dark-text/75 tabular-nums">
+                      {`${item.slideNumber}枚目`}
+                    </span>
+                  </div>
+                  <p className="text-lg leading-5 font-bold tracking-widest wrap-anywhere">
+                    {item.text}
+                  </p>
                 </div>
-                <p className="text-lg leading-5 font-bold tracking-widest wrap-anywhere">
-                  {item.text}
-                </p>
+                <ReactionCounts counts={item.reactionCounts} />
               </div>
             </li>
           );
