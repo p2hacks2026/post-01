@@ -22,6 +22,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
       {children}
       <Toast.Portal>
         <Toast.Viewport
+          data-notice-viewport
           aria-label="知らせ"
           className="pointer-events-none fixed inset-x-0 top-6 z-50 grid justify-items-center px-4"
         >
