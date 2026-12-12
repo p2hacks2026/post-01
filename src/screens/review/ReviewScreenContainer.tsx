@@ -30,7 +30,7 @@ type LoadedReview = { presentation: Presentation; review: ReviewData };
 
 function reviewFrom(
   presentation: Presentation,
-  { exclamations, exclamationWords, timeOrigin }: ExclamationList,
+  { exclamations, exclamationWords, reactions, timeOrigin }: ExclamationList,
 ): ReviewData {
   const { startedAt, endedAt } = presentation;
   // 終了した発表ではどれも入っている
@@ -42,7 +42,7 @@ function reviewFrom(
     presenterName: presentation.presenterName,
     startedAt,
     endedAt,
-    slides: groupBySlide(presentation.slides, exclamations),
+    slides: groupBySlide(presentation.slides, exclamations, reactions),
     timeOrigin,
     exclamationCounts: countByKind(exclamations),
     exclamationWords,

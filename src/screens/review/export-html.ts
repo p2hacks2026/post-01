@@ -2,6 +2,7 @@ import type { ExclamationWords } from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICON_DATA_URLS } from "../../features/exclamation/kind-icon-data-urls";
 import { loadCloudFont, placeWords } from "../../features/exclamation/cloud-layout";
+import { orderedReactionCounts } from "../../features/exclamation/reaction-counts";
 import { countWords } from "../../features/exclamation/word-cloud";
 import { VARIANT_STYLES } from "../../features/exclamation/WordCloud";
 import {
@@ -41,6 +42,9 @@ export async function exportHtml(
       exclamations: slide.exclamations.map((exclamation) => ({
         ...exclamation,
         time: formatExclamationTime(exclamation.sentAt, source.timeOrigin),
+        reactionCounts: orderedReactionCounts(exclamation.reactionCounts).map(
+          ({ kind, count }) => ({ kindId: kind.id, count }),
+        ),
       })),
       textlessCounts: textlessCountsByKind(slide.exclamations).map(({ kind, count }) => ({
         kindId: kind.id,

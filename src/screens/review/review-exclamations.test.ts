@@ -32,20 +32,39 @@ describe("groupBySlide", () => {
     const second = exclamation(1);
     const third = exclamation(2);
 
-    const grouped = groupBySlide([slide(1), slide(2)], [first, second, third]);
+    const grouped = groupBySlide([slide(1), slide(2)], [first, second, third], []);
 
-    expect(grouped.map((s) => s.exclamations)).toEqual([[second], [first, third]]);
+    expect(grouped.map((s) => s.exclamations.map(({ id }) => id))).toEqual([
+      [second.id],
+      [first.id, third.id],
+    ]);
   });
 
   test("「！」が1件もないスライドにも空の一覧を作る", () => {
-    const grouped = groupBySlide([slide(1), slide(2), slide(3)], [exclamation(2)]);
+    const grouped = groupBySlide([slide(1), slide(2), slide(3)], [exclamation(2)], []);
 
     expect(grouped.map((s) => s.exclamations.length)).toEqual([0, 1, 0]);
   });
 
+  test("「！」ごとに付いたリアクションの件数を添え、付いていない「！」は空にする", () => {
+    const withReactions = exclamation(1);
+    const without = exclamation(1);
+
+    const [grouped] = groupBySlide(
+      [slide(1)],
+      [withReactions, without],
+      [{ exclamationId: withReactions.id, counts: { wa: 2, naruhodo: 1 } }],
+    );
+
+    expect(grouped?.exclamations).toEqual([
+      { ...withReactions, reactionCounts: { wa: 2, naruhodo: 1 } },
+      { ...without, reactionCounts: {} },
+    ]);
+  });
+
   test("スライドの画像の URL だけを残し、台本は渡さない", () => {
     const presenterSlide = { ...slide(1), script: "台本" };
-    const [grouped] = groupBySlide([presenterSlide], []);
+    const [grouped] = groupBySlide([presenterSlide], [], []);
 
     expect(grouped).toEqual({ ...slide(1), exclamations: [] });
   });
