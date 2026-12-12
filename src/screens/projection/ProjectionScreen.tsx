@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationPosition } from "@shared/exclamation";
 import { getExclamationKind } from "@shared/exclamation-kinds";
 import { useEffect, useEffectEvent, useState } from "react";
 import { type SlideDirection, slideStepOf } from "../../features/display-window/slide-keys";
@@ -16,7 +16,10 @@ import { JoinInvitation } from "./JoinInvitation";
 import { DISPLAY_DURATION_MS } from "./projection-state";
 import "./projection.css";
 
-type ProjectedExclamation = Pick<Exclamation, "id" | "kind" | "position"> & { expiresAt?: number };
+type ProjectedExclamation = Pick<Exclamation, "id" | "kind"> & {
+  position: ExclamationPosition;
+  expiresAt?: number;
+};
 
 type ProjectionScreenProps =
   | { state: "preparing"; joinUrl: string; joinCode: string }

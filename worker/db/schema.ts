@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   integer,
   primaryKey,
@@ -42,8 +44,8 @@ export const exclamations = sqliteTable(
     id: text("id").notNull(),
     presentationId: text("presentation_id").notNull(),
     slideNumber: integer("slide_number").notNull(),
-    positionX: real("position_x").notNull(),
-    positionY: real("position_y").notNull(),
+    positionX: real("position_x"),
+    positionY: real("position_y"),
     kind: text("kind").$type<ExclamationKindId>().notNull(),
     text: text("text"),
     username: text("username"),
@@ -52,6 +54,11 @@ export const exclamations = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.id] }),
     index("exclamations_presentation_id_sent_at_idx").on(table.presentationId, table.sentAt),
+    // 位置は2つの列を揃えて持つ。位置のない「！」は両方が NULL
+    check(
+      "exclamations_position_pair",
+      sql`(${table.positionX} IS NULL) = (${table.positionY} IS NULL)`,
+    ),
   ],
 );
 

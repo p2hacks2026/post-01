@@ -95,7 +95,7 @@ erDiagram
 - スライド1枚の台本は `json_set` を使った1文の `UPDATE` で書く。ほかのスライドの台本は書き換えない
 - 空の台本を保存したときは、キーを消さずに空の文字列を入れる
 - `presentation_name` の初期値と `page_count` は、発表を作るリクエストのクエリから受け取る（[043](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)）
-- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
+- `presentation_name` と `presenter_name` は、準備中のあいだだけ書き換えられる。`presentation_name` は空にできない（[135](adr/135-allow-positionless-exclamations-with-paired-position-columns.md)）
 - `slides_completed_at` が NULL の発表は、画像を保存するルートと完了のルートからだけ引ける。発表を引く関数（`worker/db/presentations.ts`）が NULL の行を返さない（[082](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)）
 - バージョンは16バイトの乱数を base64url で書いた22文字である（[081](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)）
 - PDF の入れ直しを完了すると、1文の `UPDATE` で `slides_version` と `page_count` を入れ直している値に替え、新しいページ数を超える番号の台本を消し、入れ直している間の2列を NULL に戻す（[083](adr/083-replace-pdf-into-new-slides-version-and-switch-when-images-complete.md)）
@@ -108,16 +108,17 @@ erDiagram
 | --- | --- | --- | --- |
 | `id` | text | NOT NULL、主キー | 「！」の ID。16バイトの乱数を base64url で書いた22文字 |
 | `presentation_id` | text | NOT NULL | 発表の ID |
-| `slide_number` | integer | NOT NULL | スライド番号。1から数える |
-| `position_x` | real | NOT NULL | スライド上の位置の横の座標。左端を0、右端を1とする割合 |
-| `position_y` | real | NOT NULL | スライド上の位置の縦の座標。上端を0、下端を1とする割合 |
+| `slide_number` | integer | NOT NULL | スライド番号。1から数える。位置のない「！」は、受け付けたときに発表者が出していたスライド |
+| `position_x` | real | NULL 可 | スライド上の位置の横の座標。左端を0、右端を1とする割合。位置のない「！」は NULL |
+| `position_y` | real | NULL 可 | スライド上の位置の縦の座標。上端を0、下端を1とする割合。位置のない「！」は NULL |
 | `kind` | text | NOT NULL | 種類の ID。定義は `shared/exclamation-kinds.ts` にある |
 | `text` | text | NULL 可 | 文章。文章がないときは NULL |
 | `username` | text | NULL 可 | ユーザーネーム。空のときは NULL |
 | `sent_at` | integer | NOT NULL | サーバーが受け取った時刻。Unix 時刻のミリ秒 |
 
+- `position_x` と `position_y` は CHECK 制約 `exclamations_position_pair` で揃える。両方が NULL か、両方に値があるかのどちらかになる（[135](adr/135-allow-positionless-exclamations-with-paired-position-columns.md)）
 - `(presentation_id, sent_at)` に索引を付ける。発表ごとに、送信時刻の古い順で一覧を引くために使う
-- `presentation_id` に外部キーの制約は付けない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
+- `presentation_id` に外部キーの制約は付けない（[135](adr/135-allow-positionless-exclamations-with-paired-position-columns.md)）
 - `kind` に CHECK 制約は付けない。受け付ける種類は、ルートが `shared/exclamation-kinds.ts` の定義で確かめる
 
 ### `words`
@@ -311,7 +312,7 @@ sequenceDiagram
 - 切り替えるまでは、発表を引くルートは前のバージョンとページ数を返す。途中でやめると、前のスライドと台本が残る
 - 切り替えの `UPDATE` の条件には、画像を確かめたバージョンを入れる。確かめている間に別の PDF で入れ直していたら、切り替えずに409を返す
 - 入れ直している途中にもう一度入れ直すと、入れ直しているバージョンとページ数を後の値で上書きする
-- 発表名は変えない（[105](adr/105-keep-presentation-and-presenter-names-in-presentations.md)）
+- 発表名は変えない（[135](adr/135-allow-positionless-exclamations-with-paired-position-columns.md)）
 - 「！」が1件でも届いた発表では、PDF を保存せずに409を返す（[114](adr/114-reject-pdf-replacement-after-exclamations-arrive-and-fit-slides-to-new-page-count.md)）
 
 ### 発表の途中で変わる値を変える
@@ -364,7 +365,7 @@ sequenceDiagram
   S->>W: POST /api/join/:joinCode/exclamations
   W->>D: 発表を引く（ID）
   W->>O: 今の値を読む
-  O-->>W: 状態、出した中で最大のスライド番号
+  O-->>W: 状態、いまのスライド、出した中で最大のスライド番号
   W->>D: exclamations に保存する
   W->>O: 配信を頼む
   O-->>A: exclamation_added
@@ -380,9 +381,10 @@ sequenceDiagram
   O-->>W: 終わる
 ```
 
-状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。「！」の確かめ方は [060](adr/060-check-exclamation-slide-against-max-shown-slide.md) にある。
+状態を確かめる場所（Durable Object）と保存する場所（D1）が分かれている。台本の保存も同じ形で、Durable Object で準備中であることを確かめてから、D1 に書く。「！」の確かめ方は [136](adr/136-put-current-slide-into-positionless-exclamations.md) にある。
 
-- 発表中でないときは409を、スライド番号が出した中で最大のスライド番号を超えるときは404を返す。どちらのときも保存も配信もしない
+- 位置のない「！」は、スライド番号を送らない。ルートがいまのスライドの番号を入れる
+- 発表中でないときは409を、位置のある「！」のスライド番号が出した中で最大のスライド番号を超えるときは404を返す。どちらのときも保存も配信もしない
 - 出した中で最大のスライド番号はスライドの枚数を超えないので、スライドの枚数は読まない
 - ID と送信時刻はルートで1回だけ作り、保存、配信、応答に同じ値を使う
 - 確かめてから保存するまでの間に発表が終了しても、その「！」は保存して配る
@@ -407,7 +409,7 @@ sequenceDiagram
 | スライドを切り替える | `page_count` を読む | `currentSlide`、`maxShownSlide` を書く | |
 | 経過時間を始める、0:00に戻す | | `timerStartedAt` を書く | |
 | 経過時間の状態を取る | | `timerStartedAt` を読む | |
-| 「！」を送る | `exclamations` に書く。文章付きのときは、応答のあとで Durable Object が `words` と `exclamation_words` を読み、両方に書く | `state`、`maxShownSlide` を読む。配信する。文章付きのときは言葉の取り出しを頼む | |
+| 「！」を送る | `exclamations` に書く。文章付きのときは、応答のあとで Durable Object が `words` と `exclamation_words` を読み、両方に書く | `state`、`currentSlide`、`maxShownSlide` を読む。配信する。文章付きのときは言葉の取り出しを頼む | |
 | 「！」の一覧を返す | `exclamations`、`exclamation_words`、`words` を読む | `startedAt`、`timerStartedAt` を読む | |
 | スライドの画像を返す | | 呼ばない | `slides/` から読む |
 
@@ -426,10 +428,10 @@ Preview では D1 と R2 をすべての PR で共有し、Durable Object は PR
 - [PDF はリクエストの本文そのもので受け取り、ファイル名とページ数はクエリで受け取る](adr/043-receive-pdf-as-request-body-and-metadata-in-query.md)
 - [発表の途中で変わる値と終了した時刻は Durable Object に保存し、準備で決まる値と「！」は D1 に保存する](adr/067-store-values-that-change-during-presentation-and-end-time-in-durable-object.md)
 - [開始の時刻は最後に発表中になった時刻にし、発表者用と聴取者用の発表を引く応答で終了の時刻と一緒に返し、`snapshot` と `state_changed` でも配る](adr/128-deliver-last-presenting-time-in-snapshot-and-state-changed-and-return-it-with-end-time-in-presenter-and-audience-presentation.md)
-- [D1 の `presentations` に発表名と発表者名を持ち、発表名は PDF のファイル名から作って準備中だけ書き換えられるようにする](adr/105-keep-presentation-and-presenter-names-in-presentations.md)
+- [D1 の `exclamations` の位置の列に NULL を許し、2つの列を CHECK 制約で揃える](adr/135-allow-positionless-exclamations-with-paired-position-columns.md)
 - [R2 のキーと画像の URL に、PDF を取り込むたびに作るバージョンの文字列を入れる](adr/081-put-slides-version-in-r2-keys-and-image-urls.md)
 - [発表を作るときは PDF を R2 に保存してから D1 に行を作り、行を作れなかったら PDF を消す](adr/054-store-pdf-in-r2-before-creating-row-in-d1.md)
-- [「！」のスライド番号は出した中で最大のスライド番号で確かめ、確かめたあとの終了には備えない](adr/060-check-exclamation-slide-against-max-shown-slide.md)
+- [位置のない「！」のスライド番号はサーバーが発表者のいまのスライドで決め、位置のある「！」は出した中で最大のスライド番号で確かめる](adr/136-put-current-slide-into-positionless-exclamations.md)
 - [Durable Object の値を変えるメソッドは操作ごとに1つ置き、同期で確かめる、保存する、配るを行って結果を値で返す](adr/061-change-durable-object-values-with-one-sync-method-per-operation.md)
 - [準備に戻す操作と発表に戻す操作を足し、状態を変える操作は受け付ける状態でないとき409と `invalid_state` で断る](adr/111-add-prepare-and-resume-and-reject-operations-in-other-states-with-invalid-state.md)
 - [スライドの画像は1枚ずつフォームで受け取り、置くバージョンの全ページがそろってから発表に使う](adr/082-receive-slide-images-per-slide-and-use-them-after-all-pages-are-stored.md)

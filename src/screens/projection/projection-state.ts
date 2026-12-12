@@ -1,8 +1,11 @@
-import type { Exclamation } from "@shared/exclamation";
+import type { Exclamation, ExclamationPosition } from "@shared/exclamation";
 import type { ServerMessage } from "@shared/messages";
 import type { PresentationProgress } from "@shared/presentation";
 
-type VisibleExclamation = Pick<Exclamation, "id" | "kind" | "position"> & { expiresAt: number };
+type VisibleExclamation = Pick<Exclamation, "id" | "kind"> & {
+  position: ExclamationPosition;
+  expiresAt: number;
+};
 export type ProjectionState = PresentationProgress & {
   exclamations: VisibleExclamation[];
   // ページが替わっても、会場スクリーン全体で直近1秒の開始件数を数える。
@@ -37,7 +40,12 @@ export function updateProjection(
       return { ...projection, currentSlide: message.currentSlide, exclamations: [] };
     case "exclamation_added": {
       const { slideNumber, id, kind, position } = message.exclamation;
-      if (projection.state !== "presenting" || projection.currentSlide !== slideNumber) {
+      // 位置のない「！」は映さない
+      if (
+        projection.state !== "presenting" ||
+        projection.currentSlide !== slideNumber ||
+        position === null
+      ) {
         return projection;
       }
       const starts = projection.recentStarts.filter((time) => time > receivedAt - 1000);

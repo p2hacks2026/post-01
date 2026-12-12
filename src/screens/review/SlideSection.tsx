@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
 import { formatExclamationTime } from "../../features/exclamation/exclamation-time";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import type { ReviewSlide } from "./ReviewScreen";
@@ -8,7 +8,9 @@ import { exclamationsWithText, textlessCountsByKind } from "./review-exclamation
 const SHADOW = "drop-shadow-[0_4px_2px_rgb(0_0_0/0.25)]";
 
 // 吹き出しを出している間は、ほかの「○」を薄くして吹き出しを目立たせる
-function Marker({ exclamation, dimmed }: { exclamation: Exclamation; dimmed: boolean }) {
+type PlacedExclamation = Exclamation & { position: ExclamationPosition };
+
+function Marker({ exclamation, dimmed }: { exclamation: PlacedExclamation; dimmed: boolean }) {
   return (
     <span
       className={`absolute size-4 -translate-1/2 rounded-full ${SHADOW} ${dimmed ? "opacity-30" : ""}`}
@@ -25,7 +27,7 @@ function Marker({ exclamation, dimmed }: { exclamation: Exclamation; dimmed: boo
 // スライドの右半分の「！」は文章を左に出し、幅をスライドの端までに抑える。右の「！」の一覧に被らないようにするため。
 // スライドの上のほうの「！」はアイコンを「○」の下に出す。スライドが画面の上に止まっているとき、
 // 「○」の 78px 上から始まるアイコンが画面の外に切れるため
-function Callout({ exclamation }: { exclamation: Exclamation }) {
+function Callout({ exclamation }: { exclamation: PlacedExclamation }) {
   const kind = kindOf(exclamation.kind);
   const { x, y } = exclamation.position;
   const textOnLeft = x > 0.5;
@@ -146,13 +148,20 @@ export function SlideSection({
             loading="lazy"
             className="block aspect-video w-full object-contain"
           />
-          {slide.exclamations.map((exclamation) =>
-            exclamation.id === selectedId ? (
-              <Callout key={exclamation.id} exclamation={exclamation} />
-            ) : (
-              <Marker key={exclamation.id} exclamation={exclamation} dimmed={selectedId !== null} />
-            ),
-          )}
+          {/* 位置のない「！」は、右の一覧にだけ出る */}
+          {slide.exclamations
+            .filter(hasPosition)
+            .map((exclamation) =>
+              exclamation.id === selectedId ? (
+                <Callout key={exclamation.id} exclamation={exclamation} />
+              ) : (
+                <Marker
+                  key={exclamation.id}
+                  exclamation={exclamation}
+                  dimmed={selectedId !== null}
+                />
+              ),
+            )}
         </div>
       </div>
       <ExclamationList

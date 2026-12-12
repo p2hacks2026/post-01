@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
 import {
   EXCLAMATION_KINDS,
   type ExclamationKind,
@@ -73,7 +73,7 @@ function slideId(index: number) {
   return `slide-${index + 1}`;
 }
 
-function positionStyle({ position }: Exclamation) {
+function positionStyle({ position }: { position: ExclamationPosition }) {
   return { left: `${position.x * 100}%`, top: `${position.y * 100}%` };
 }
 
@@ -156,8 +156,9 @@ function WordCloud({ words }: { words: readonly HtmlExportWord[] }) {
 
 // 選んだ「！」は、「○」の代わりに種類のアイコンと文章の吹き出しを出し、一覧の行を目立たせる。
 // 切り替えは html-export-script.ts が、同じ data-exclamation-id の要素の aria-pressed で行う
+// 位置のない「！」は、一覧にだけ出る
 function SlideMarkers({ exclamations }: { exclamations: readonly HtmlExportExclamation[] }) {
-  return exclamations.map((exclamation) => {
+  return exclamations.filter(hasPosition).map((exclamation) => {
     const kind = KINDS_BY_ID[exclamation.kind];
     return (
       <Fragment key={exclamation.id}>

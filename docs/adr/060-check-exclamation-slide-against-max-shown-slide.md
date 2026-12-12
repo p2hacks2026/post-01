@@ -2,7 +2,7 @@
 
 ## 状態
 
-有効
+置き換え済み（[136-put-current-slide-into-positionless-exclamations.md](136-put-current-slide-into-positionless-exclamations.md) を参照）
 
 ## 背景
 

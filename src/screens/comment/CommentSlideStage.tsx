@@ -1,4 +1,4 @@
-import type { Exclamation } from "@shared/exclamation";
+import { hasPosition, type Exclamation } from "@shared/exclamation";
 import { useRef, type ReactNode } from "react";
 import type { ExclamationBubbles } from "./useExclamationBubbles";
 import { SlideExclamation } from "./SlideExclamation";
@@ -77,6 +77,7 @@ export function CommentSlideStage({
         />
         {exclamations
           .filter((exclamation) => exclamation.slideNumber === slideNumber)
+          .filter(hasPosition)
           .map((exclamation) => (
             <SlideExclamation
               key={exclamation.id}

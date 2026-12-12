@@ -47,15 +47,20 @@ export const join = new Hono<{ Bindings: Env }>()
     const found = await findPresentationByJoinCode(db, c.req.param("joinCode"));
     if (!found) return c.json(apiError("presentation_not_found"), 404);
     const presentation = presentationStub(c.env, found.id);
-    const { state, maxShownSlide } = await presentation.getProgress();
-    if (state !== "presenting") return c.json(apiError("invalid_state"), 409);
+    const { state, currentSlide, maxShownSlide } = await presentation.getProgress();
+    // 発表中は currentSlide が必ずある
+    if (state !== "presenting" || currentSlide === null) {
+      return c.json(apiError("invalid_state"), 409);
+    }
     const { slideNumber, position, kind, text, username } = c.req.valid("json");
     // 出した中で最大のスライド番号はスライドの枚数を超えない
-    if (slideNumber > maxShownSlide) return c.json(apiError("slide_not_found"), 404);
+    if (slideNumber !== undefined && slideNumber > maxShownSlide) {
+      return c.json(apiError("slide_not_found"), 404);
+    }
     const exclamation: Exclamation = {
       id: newExclamationId(),
-      slideNumber,
-      position,
+      slideNumber: slideNumber ?? currentSlide,
+      position: position ?? null,
       kind,
       text: blankToNull(text),
       username: blankToNull(username),

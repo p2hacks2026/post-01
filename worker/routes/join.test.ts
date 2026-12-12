@@ -373,6 +373,58 @@ test("出した中で最大のスライド番号を超える「！」を送っ�
   expect(await savedExclamations(id)).toEqual([]);
 });
 
+test("文章があり位置とスライド番号のない「！」を送ったとき201で、発表者が出しているスライドの番号と null の位置で保存して配り、一覧でも返す", async () => {
+  const { id, joinCode } = await createPresenting({ currentSlide: 2, maxShownSlide: 3 });
+  const { ws, received } = await connect(`join/${joinCode}`);
+
+  const res = await send(joinCode, { kind: "wa", text: "すごい" });
+
+  expect(res.status).toBe(201);
+  const body = (await res.json()) as Exclamation;
+  expect(body).toMatchObject({ slideNumber: 2, position: null, kind: "wa", text: "すごい" });
+  await expect.poll(() => received.length).toBe(2);
+  expect(received[1]).toEqual({ type: "exclamation_added", exclamation: body });
+  ws.close(1000);
+  expect(await savedExclamations(id)).toMatchObject([
+    { slideNumber: 2, positionX: null, positionY: null },
+  ]);
+  const list = await listExclamations(joinCode);
+  expect((await list.json<ExclamationList>()).exclamations).toEqual([body]);
+});
+
+test.each([
+  ["文章がない", {}],
+  ["文章が空", { text: "" }],
+  ["文章が空白だけ", { text: " 　" }],
+])(
+  "%sうえに位置とスライド番号のない「！」を送ったとき400で invalid_input を返して保存しない",
+  async (_, body) => {
+    const { id, joinCode } = await createPresenting();
+
+    const res = await send(joinCode, { kind: "wa", ...body });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_input" });
+    expect(await savedExclamations(id)).toEqual([]);
+  },
+);
+
+test.each([
+  ["スライド番号だけ", { slideNumber: 1 }],
+  ["位置だけ", { position: { x: 0, y: 1 } }],
+])(
+  "%sを付けた文章のある「！」を送ったとき400で invalid_input を返して保存しない",
+  async (_, body) => {
+    const { id, joinCode } = await createPresenting();
+
+    const res = await send(joinCode, { kind: "wa", text: "すごい", ...body });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_input" });
+    expect(await savedExclamations(id)).toEqual([]);
+  },
+);
+
 test("準備中の発表に送ったとき409で invalid_state を返して保存しない", async () => {
   const { id, joinCode } = await create();
 

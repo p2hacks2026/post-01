@@ -43,6 +43,16 @@ test("別のスライドに届いた「！」は、そのスライドに移っ�
   expect(switched).toEqual({ ...presenting, currentSlide: 2 });
 });
 
+test("位置のない「！」は、いまのスライドへのものでも出さず、出せる数にも数えない", () => {
+  const added = reaction("a", 1);
+  if (added.type !== "exclamation_added") throw new Error("unexpected message");
+  const positionless: ServerMessage = {
+    ...added,
+    exclamation: { ...added.exclamation, position: null },
+  };
+  expect(updateProjection(presenting, positionless, 0)).toEqual(presenting);
+});
+
 test("同じスライド番号の再通知では「！」を保ち、別のスライドには持ち越さない", () => {
   const showing = updateProjection(presenting, reaction("a", 1), 0);
   const same = updateProjection(showing, { type: "current_slide_changed", currentSlide: 1 }, 1);
