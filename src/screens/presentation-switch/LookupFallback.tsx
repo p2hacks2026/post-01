@@ -1,6 +1,18 @@
 import { PresentationNotFoundScreen } from "../presentation-not-found/PresentationNotFoundScreen";
+import { ScreenSizeGuard } from "./ScreenSizeGuard";
 
-export function LookupFallback({ status }: { status: "loading" | "not_found" | "failed" }) {
+type LookupStatus = "loading" | "not_found" | "failed";
+
+// 発表の状態がまだ分からず、どの画面を出すか決められないときの表示。
+export function RouteLookupFallback({ status }: { status: LookupStatus }) {
+  return (
+    <ScreenSizeGuard screen="fallback">
+      <LookupFallback status={status} />
+    </ScreenSizeGuard>
+  );
+}
+
+export function LookupFallback({ status }: { status: LookupStatus }) {
   switch (status) {
     case "loading":
       return null;

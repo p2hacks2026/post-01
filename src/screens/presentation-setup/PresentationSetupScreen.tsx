@@ -3,6 +3,7 @@ import { type ReactNode, type Ref } from "react";
 import { SidebarLayout } from "../../components/SidebarLayout";
 import type { PdfFileRejection } from "../../features/pdf/validatePdfFile";
 import { CopyJoinLinkButton } from "../../features/presentation-links/CopyJoinLinkButton";
+import { ScreenSizeGuard } from "../presentation-switch/ScreenSizeGuard";
 import type { ImportProgress } from "./import-progress";
 import { type ImportError, PdfDropZone } from "./PdfDropZone";
 import { PdfReplaceButton } from "./PdfReplaceButton";
@@ -87,6 +88,14 @@ function SlideStage({
 }
 
 export function PresentationSetupScreen(props: PresentationSetupScreenProps) {
+  return (
+    <ScreenSizeGuard screen="presentation-setup">
+      <SetupView {...props} />
+    </ScreenSizeGuard>
+  );
+}
+
+function SetupView(props: PresentationSetupScreenProps) {
   const header = (
     // 下の線の 2px を上にも空け、線を含めた帯の上下中央にそろえる
     <div className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-3 pt-0.5">

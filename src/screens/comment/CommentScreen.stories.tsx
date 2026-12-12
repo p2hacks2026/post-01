@@ -1,18 +1,54 @@
 import type { Exclamation } from "@shared/exclamation";
 import { EXCLAMATION_KINDS, type ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import { NO_REACTIONS, reactionsFromList } from "./comment-reactions";
 import { CommentScreen } from "./CommentScreen";
-import slideImageUrl from "./slide-sample.svg";
+
+import { SAMPLE_SLIDES } from "./story-slides";
+import { returnToLatest, selectViewingSlide, type SlideFollowState } from "./slide-follow";
+
+import type { ArrivedExclamation } from "./useExclamationBubbles";
+
+function InteractiveScreen(args: ComponentProps<typeof CommentScreen>) {
+  const [state, setState] = useState<SlideFollowState>({
+    presenterSlide: args.presenterSlide,
+    viewingSlide: args.slideNumber,
+    hasUpdate: args.hasSlideUpdate ?? false,
+  });
+  return (
+    <CommentScreen
+      {...args}
+      slideNumber={state.viewingSlide ?? args.slideNumber}
+      hasSlideUpdate={state.hasUpdate}
+      onViewingSlideChange={(next) => {
+        setState((prev) => selectViewingSlide(prev, next));
+        args.onViewingSlideChange(next);
+      }}
+      onReturnToLatest={() => {
+        setState(returnToLatest);
+        args.onReturnToLatest();
+      }}
+    />
+  );
+}
 
 const meta = {
   component: CommentScreen,
+  render: (args) => (
+    <InteractiveScreen
+      key={`${args.slideNumber}-${args.presenterSlide}-${args.hasSlideUpdate}`}
+      {...args}
+    />
+  ),
   parameters: { layout: "fullscreen" },
   args: {
     slideNumber: 1,
-    slideImageUrl,
+    slides: SAMPLE_SLIDES.slice(0, 1),
+    presenterSlide: 1,
+    onViewingSlideChange: fn(),
+    onReturnToLatest: fn(),
     exclamations: [],
     reactions: NO_REACTIONS,
     onReact: fn(),
@@ -34,8 +70,18 @@ function exclamation(
   y: number,
   kind: ExclamationKindId,
   text: string | null = null,
+  overrides: Partial<Exclamation> = {},
 ): Exclamation {
-  return { id, slideNumber: 1, position: { x, y }, kind, text, username: null, sentAt: 0 };
+  return {
+    id,
+    slideNumber: 1,
+    position: { x, y },
+    kind,
+    text,
+    username: null,
+    sentAt: 0,
+    ...overrides,
+  };
 }
 
 const KINDS: ExclamationKindId[] = EXCLAMATION_KINDS.map((kind) => kind.id);
@@ -79,7 +125,10 @@ const CONVERSATION: Exclamation[] = [
 
 function slidePoint(canvasElement: HTMLElement, x: number, y: number) {
   const canvas = within(canvasElement);
-  const slide = canvas.getByRole("img", { name: /スライド/ }).getBoundingClientRect();
+  const number = canvas.getByRole("main").dataset.viewingSlide;
+  const slide = canvas
+    .getByRole("img", { name: `${number} 枚目のスライド` })
+    .getBoundingClientRect();
   return {
     button: canvas.getByRole("button", { name: "スライド" }),
     clientX: slide.left + slide.width * x,
@@ -90,6 +139,8 @@ function slidePoint(canvasElement: HTMLElement, x: number, y: number) {
 export const Basic: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
 };
@@ -97,6 +148,8 @@ export const Basic: Story = {
 export const GhostOnSlide: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -111,6 +164,8 @@ export const GhostOnSlide: Story = {
 export const ComposingWithCursorPreview: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -128,6 +183,8 @@ export const ComposingWithCursorPreview: Story = {
 export const ComposingAtsui: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -146,6 +203,8 @@ export const ComposingAtsui: Story = {
 export const ComposingNaruhodo: Story = {
   args: {
     slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
     exclamations: CONVERSATION,
   },
   play: async ({ canvasElement }) => {
@@ -161,26 +220,56 @@ export const ComposingNaruhodo: Story = {
   },
 };
 
+const WITH_BUBBLES_FIRST = comment("a", 0, 1, "wa", "この視点はなかった！", {
+  username: "test1",
+  position: { x: 0.827, y: 0.305 },
+});
+const WITH_BUBBLES_SECOND = comment("b", 1, 1, "wa", "そんなに少ないんだ！もっとあると思った！", {
+  username: "test2",
+  position: { x: 0.9, y: 0.79 },
+});
+
+function WithBubblesHarness() {
+  const [arrivedExclamations] = useState<readonly ArrivedExclamation[]>(() => [
+    { exclamation: WITH_BUBBLES_FIRST, arrivedAt: performance.now() },
+  ]);
+  return (
+    <CommentScreen
+      {...meta.args}
+      exclamations={[
+        WITH_BUBBLES_FIRST,
+        WITH_BUBBLES_SECOND,
+        comment("c", 2, 1, "naruhodo", null, { position: { x: 0.4, y: 0.5 } }),
+      ]}
+      arrivedExclamations={arrivedExclamations}
+      reactions={NO_REACTIONS}
+      onReact={fn()}
+      onSubmit={fn(async () => {})}
+      onInputOpenChange={fn()}
+    />
+  );
+}
+
 export const WithBubbles: Story = {
-  args: {
-    exclamations: [
-      exclamation("a", 0.827, 0.305, "wa", "この視点はなかった！"),
-      exclamation("b", 0.9, 0.79, "wa", "そんなに少ないんだ！もっとあると思った！"),
-      exclamation("c", 0.4, 0.5, "naruhodo"),
-    ],
-  },
+  render: () => <WithBubblesHarness />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const [first, second] = canvas.getAllByRole("button", { name: "ワァ！" });
-    await userEvent.click(first!);
+    const main = within(canvas.getByRole("main"));
+    const [, second] = main
+      .getAllByRole("button", { name: "ワァ！" })
+      .filter((button) => !button.hasAttribute("aria-pressed"));
     await userEvent.hover(second!);
     await expect(canvasElement.querySelector('[style*="translate3d"]')).toBeNull();
+    await expect(await main.findByText("この視点はなかった！")).toBeVisible();
+    await expect(await main.findByText("そんなに少ないんだ！もっとあると思った！")).toBeVisible();
   },
 };
 
 export const HoverExclamationHidesGhost: Story = {
   args: {
     slideNumber: 1,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 1,
     exclamations: [
       comment("h1", 0, 1, "wa", "この視点はなかった！", {
         username: "test1",
@@ -197,24 +286,11 @@ export const HoverExclamationHidesGhost: Story = {
       }),
     ],
   },
-  render: function Render(args) {
-    const [slideNumber, setSlideNumber] = useState(args.slideNumber);
-    return (
-      <CommentScreen
-        {...args}
-        slideNumber={slideNumber}
-        onStepSlide={(direction) =>
-          setSlideNumber((current) =>
-            direction === "next" ? current + 1 : Math.max(1, current - 1),
-          )
-        }
-      />
-    );
-  },
   play: async ({ canvasElement, args }) => {
     const user = userEvent.setup();
     const canvas = within(canvasElement);
-    const slideStage = () => within(canvas.getByRole("img", { name: /スライド/ }).parentElement!);
+    const slideStage = () =>
+      within(canvas.getByRole("img", { name: "1 枚目のスライド" }).parentElement!);
     const preview = () => canvasElement.querySelector('[style*="translate3d"]');
     const centerOf = (element: HTMLElement) => {
       const rect = element.getBoundingClientRect();
@@ -229,11 +305,11 @@ export const HoverExclamationHidesGhost: Story = {
     });
     await waitFor(() => expect(preview()).not.toBeNull());
 
-    // 位置つきコメントの点へホバーするとプレビューが消え、吹き出しが見える
+    // 位置つきコメントの点へホバーするとプレビューが即座に消え、0.2 秒後に吹き出しが見える
     const commentDot = slideStage().getByRole("button", { name: "ワァ！" });
     await user.pointer({ target: commentDot, coords: centerOf(commentDot) });
     await waitFor(() => expect(preview()).toBeNull());
-    await expect(slideStage().getByText("この視点はなかった！")).toBeVisible();
+    await expect(await slideStage().findByText("この視点はなかった！")).toBeVisible();
 
     // 点から外れてスライド上の何もない場所へ戻るとプレビューが即座に再表示される
     await user.pointer({
@@ -250,14 +326,14 @@ export const HoverExclamationHidesGhost: Story = {
     // 点にホバーしたままスライドを切り替えるとホバー状態が解除されプレビューが再表示される
     await fireEvent.keyDown(window, { key: "ArrowDown" });
     await waitFor(() =>
-      expect(canvas.getByRole("img", { name: "2 枚目のスライド" })).toBeVisible(),
+      expect(canvas.getByRole("main")).toHaveAttribute("data-viewing-slide", "2"),
     );
     await waitFor(() => expect(preview()).not.toBeNull());
 
     // 1枚目へ戻って空きスペースをクリックしても既存の設置挙動は変わらない
     await fireEvent.keyDown(window, { key: "ArrowUp" });
     await waitFor(() =>
-      expect(canvas.getByRole("img", { name: "1 枚目のスライド" })).toBeVisible(),
+      expect(canvas.getByRole("main")).toHaveAttribute("data-viewing-slide", "1"),
     );
     await fireEvent.click(emptyPoint.button, {
       clientX: emptyPoint.clientX,
@@ -275,7 +351,7 @@ export const HoverExclamationHidesGhost: Story = {
     const firstDot = slideStage().getByRole("button", { name: "ワァ！" });
     await user.pointer({ target: firstDot, coords: centerOf(firstDot) });
     await waitFor(() => expect(preview()).toBeNull());
-    await expect(slideStage().getByText("この視点はなかった！")).toBeVisible();
+    await expect(await slideStage().findByText("この視点はなかった！")).toBeVisible();
   },
 };
 
@@ -308,7 +384,12 @@ export const Overlapping: Story = {
 };
 
 export const WithComments: Story = {
-  args: { slideNumber: 2, exclamations: CONVERSATION },
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
+    exclamations: CONVERSATION,
+  },
 };
 
 const MANY_COMMENTS = Array.from({ length: 40 }, (_, index) =>
@@ -325,6 +406,8 @@ const MANY_COMMENTS = Array.from({ length: 40 }, (_, index) =>
 export const ManyComments: Story = {
   args: {
     slideNumber: 3,
+    slides: SAMPLE_SLIDES,
+    presenterSlide: 3,
     exclamations: MANY_COMMENTS,
   },
 };
@@ -472,6 +555,97 @@ export const KeyboardAndSlideActions: Story = {
   },
 };
 
+const PAST_SLIDE_CONVERSATION: Exclamation[] = [
+  ...CONVERSATION,
+  comment("r6", 6, 3, "atsui", null, { position: { x: 0.4, y: 0.5 } }),
+  comment("c6", 7, 2, "wa", "前のスライドへの位置つきコメント", {
+    username: "自分の User Name",
+    position: { x: 0.5, y: 0.45 },
+  }),
+];
+
+export const CurrentSlideWithPrevious: Story = {
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
+    hasSlideUpdate: false,
+    exclamations: CONVERSATION,
+    onViewingSlideChange: fn(),
+    onReturnToLatest: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    const main = within(canvasElement).getByRole("main");
+    const scroller = main.querySelector<HTMLElement>(".overflow-y-auto")!;
+    const first = main.querySelector<HTMLElement>('[data-slide-number="1"]')!;
+    const second = main.querySelector<HTMLElement>('[data-slide-number="2"]')!;
+    const centered = (slide: HTMLElement) => {
+      const { top, height } = slide.getBoundingClientRect();
+      return (
+        Math.abs(
+          top + height / 2 - scroller.getBoundingClientRect().top - scroller.clientHeight / 2,
+        ) <= 1
+      );
+    };
+    await waitFor(() => expect(centered(second)).toBe(true));
+    // コンポジターが先に位置を変え、その後に wheel と scrollend が届く場合も 1 枚進む。
+    scroller.scrollTop -= 100;
+    await fireEvent.wheel(scroller, { deltaY: -100 });
+    await fireEvent.scroll(scroller);
+    scroller.dispatchEvent(new Event("scrollend"));
+    await waitFor(() => expect(centered(first)).toBe(true));
+    await userEvent.click(within(main).getByRole("button", { name: "最新のスライドに戻る" }));
+    await waitFor(() => expect(centered(second)).toBe(true));
+  },
+};
+
+export const PastSlideWithUpdate: Story = {
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES,
+    presenterSlide: 3,
+    hasSlideUpdate: true,
+    exclamations: PAST_SLIDE_CONVERSATION,
+    onViewingSlideChange: fn(),
+    onReturnToLatest: fn(),
+  },
+};
+
+export const PastSlideWithoutUpdate: Story = {
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES,
+    presenterSlide: 3,
+    hasSlideUpdate: false,
+    exclamations: PAST_SLIDE_CONVERSATION,
+    onViewingSlideChange: fn(),
+    onReturnToLatest: fn(),
+  },
+};
+
+export const MidScroll: Story = {
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES,
+    presenterSlide: 3,
+    hasSlideUpdate: true,
+    exclamations: PAST_SLIDE_CONVERSATION,
+    onViewingSlideChange: fn(),
+    onReturnToLatest: fn(),
+  },
+  play: async ({ canvasElement }) => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const scroller = canvasElement.querySelector<HTMLDivElement>("main .overflow-y-auto");
+    const firstSlide = canvasElement.querySelector<HTMLDivElement>('[data-slide-number="1"]');
+    if (!scroller || !firstSlide) return;
+    const secondSlide = canvasElement.querySelector<HTMLElement>('[data-slide-number="2"]');
+    if (!secondSlide) return;
+    const step = secondSlide.offsetTop - firstSlide.offsetTop;
+    // 2 枚目と 3 枚目のちょうど中間位置で止め、スライドに暗幕が付いてこないことを確かめる
+    scroller.scrollTop = Math.round(step * 1.45);
+  },
+};
+
 // フレームの「コメントにリアクションを付ける」に合わせ、2件目の「！」を押して一覧を出す
 export const WithReactions: Story = {
   args: {
@@ -506,16 +680,158 @@ export const WithReactions: Story = {
     const picker = await page.findByRole("dialog", { name: "リアクションの種類" });
     await userEvent.click(within(picker).getByRole("button", { name: "オモシロイ！" }));
     await expect(args.onReact).toHaveBeenCalledTimes(2);
-    await expect(page.queryByRole("dialog", { name: "リアクションの種類" })).toBeNull();
+    await waitFor(() =>
+      expect(page.queryByRole("dialog", { name: "リアクションの種類" })).toBeNull(),
+    );
 
     await userEvent.click(triggers[1]!);
     await page.findByRole("dialog", { name: "リアクションの種類" });
   },
 };
 
+const JUST_PLACED_EXISTING = comment("existing", 0, 1, "atsui", "前からあるコメント", {
+  username: "test1",
+  position: { x: 0.22, y: 0.65 },
+});
+const JUST_PLACED_OWN = comment("own-new", 1, 1, "wa", "この構成めっちゃわかりやすい！", {
+  username: "自分",
+  position: { x: 0.34, y: 0.38 },
+});
+const JUST_PLACED_OTHER = comment("other-new", 2, 1, "naruhodo", "たしかにその比較は大事！", {
+  username: "ほかの人",
+  position: { x: 0.72, y: 0.62 },
+});
+const JUST_PLACED_OTHER_SLIDE = comment("other-slide", 3, 2, "atsui", "別スライドのコメント", {
+  username: "別スライド",
+  position: { x: 0.5, y: 0.5 },
+});
+
+function JustPlacedAutoBubbleHarness() {
+  const [arrivedExclamations] = useState<readonly ArrivedExclamation[]>(() => {
+    const now = performance.now();
+    return [
+      { exclamation: JUST_PLACED_OWN, arrivedAt: now },
+      { exclamation: JUST_PLACED_OTHER, arrivedAt: now },
+      { exclamation: JUST_PLACED_OTHER_SLIDE, arrivedAt: now },
+    ];
+  });
+
+  return (
+    <CommentScreen
+      {...meta.args}
+      exclamations={[JUST_PLACED_EXISTING, JUST_PLACED_OWN, JUST_PLACED_OTHER]}
+      arrivedExclamations={arrivedExclamations}
+      reactions={NO_REACTIONS}
+      onReact={fn()}
+      onSubmit={fn(async () => {})}
+      onInputOpenChange={fn()}
+    />
+  );
+}
+
+// 置かれた直後（3秒表示）: 自分とほかの人の位置つきコメントが自動で吹き出し表示され、既存コメントと別スライド分は出ない
+export const JustPlacedAutoBubble: Story = {
+  render: () => <JustPlacedAutoBubbleHarness />,
+  play: async ({ canvas }) => {
+    const main = within(canvas.getByRole("main"));
+    await expect(await main.findByText("この構成めっちゃわかりやすい！")).toBeVisible();
+    await expect(await main.findByText("たしかにその比較は大事！")).toBeVisible();
+    await expect(main.queryByText("前からあるコメント")).not.toBeInTheDocument();
+  },
+};
+
+const HIGHLIGHT_EXCLAMATIONS: readonly Exclamation[] = [
+  comment("s1-c1", 0, 1, "naruhodo", "導入のグラフが見やすい", { username: "test1" }),
+  comment("s1-c2", 1, 1, "wa", "テンポがよくて分かりやすい", { username: "test2" }),
+  comment("r1", 2, 2, "wa", null, { position: { x: 0.24, y: 0.45 } }),
+  comment("r2", 2, 2, "atsui", null, { position: { x: 0.27, y: 0.52 } }),
+  comment("c1", 3, 2, "naruhodo", "図の色分けがとても見やすい", {
+    username: "test1",
+    position: { x: 0.51, y: 0.41 },
+  }),
+  comment("c2", 4, 2, "omoshiroi", "位置なしのコメントはホバーしても強調されない", {
+    username: "test3",
+  }),
+  comment("c3", 5, 2, "wa", "この比較わかりやすい！", {
+    username: "test2",
+    position: { x: 0.55, y: 0.45 },
+  }),
+  comment("c4", 6, 2, "wa", "この視点はなかった！", {
+    username: "test4",
+    position: { x: 0.69, y: 0.64 },
+  }),
+];
+
+const HIGHLIGHT_REACTIONS = reactionsFromList({
+  reactions: [
+    { exclamationId: "s1-c2", counts: { wa: 3 } },
+    { exclamationId: "c2", counts: { omoshiroi: 4, atsui: 1 } },
+    { exclamationId: "c4", counts: { naruhodo: 2 } },
+  ],
+  myReactions: [{ exclamationId: "c2", kinds: ["omoshiroi"] }],
+});
+
+// 点ホバー静止＋コメント欄強調: スライド上の点に 0.2 秒カーソルを止めると文章が出て、コメント欄の行が強調される（スライド上の点は拡大しない）
+export const DotHoverDwellHighlight: Story = {
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
+    exclamations: HIGHLIGHT_EXCLAMATIONS,
+    reactions: HIGHLIGHT_REACTIONS,
+  },
+  play: async ({ canvas }) => {
+    const main = within(canvas.getByRole("main"));
+    const panel = within(canvas.getByRole("complementary", { name: "コメント" }));
+    const waDots = main
+      .getAllByRole("button", { name: "ワァ！" })
+      .filter((button) => !button.hasAttribute("aria-pressed"));
+    const targetDot = waDots.at(-1)!;
+
+    await userEvent.hover(targetDot);
+    await expect(await main.findByText("この視点はなかった！")).toBeVisible();
+    await expect(targetDot).not.toHaveAttribute("data-highlighted");
+    const commentRow = panel.getByText("この視点はなかった！").closest("[data-highlighted]");
+    await expect(commentRow).toHaveAttribute("data-highlighted", "true");
+  },
+};
+
+// コメント欄ホバー連動強調: コメント欄の位置つきコメントにカーソルを乗せると、コメント行に背景が付きスライド上の点も強調される
+export const CommentPanelHoverHighlight: Story = {
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
+    exclamations: HIGHLIGHT_EXCLAMATIONS,
+    reactions: HIGHLIGHT_REACTIONS,
+  },
+  play: async ({ canvas }) => {
+    const main = within(canvas.getByRole("main"));
+    const panel = within(canvas.getByRole("complementary", { name: "コメント" }));
+    const targetComment = panel.getByText("この視点はなかった！");
+
+    await userEvent.hover(targetComment);
+    const commentRow = targetComment.closest("[data-highlighted]");
+    await expect(commentRow).toHaveAttribute("data-highlighted", "true");
+
+    const waDots = main
+      .getAllByRole("button", { name: "ワァ！" })
+      .filter((button) => !button.hasAttribute("aria-pressed"));
+    const targetDot = waDots.at(-1)!;
+    await expect(targetDot).toHaveAttribute("data-highlighted", "true");
+    await expect(main.queryByText("この視点はなかった！")).not.toBeInTheDocument();
+  },
+};
+
 // 初めて開いたときの操作の説明。出している間はキー操作で種類が変わらず、「次へ」で部品を順に明るくし、Escape で閉じる
 export const Onboarding: Story = {
-  args: { slideNumber: 2, exclamations: CONVERSATION, onboardingOpen: true },
+  args: {
+    slideNumber: 2,
+    slides: SAMPLE_SLIDES.slice(0, 2),
+    presenterSlide: 2,
+    exclamations: CONVERSATION,
+    onboardingOpen: true,
+  },
   play: async ({ canvasElement, args }) => {
     const page = within(canvasElement.ownerDocument.body);
     await page.findByRole("dialog", { name: /その場所にリアクションできます/ });

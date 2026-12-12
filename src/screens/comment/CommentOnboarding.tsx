@@ -6,7 +6,8 @@ type Rect = { left: number; top: number; width: number; height: number };
 
 // 明るくする部品。名前はコメント画面の部品に付けた data-onboarding の値で、明るくする範囲を部品より広げる幅と、その角の丸みを持つ
 const TARGETS = {
-  slide: { padding: 0, radius: 0 },
+  // 「現在のスライド」の枠まで明るくする
+  slide: { padding: 4, radius: 0 },
   "kind-bar": { padding: 6, radius: 30 },
   input: { padding: 8, radius: 16 },
   reaction: { padding: 6, radius: 12 },
@@ -93,7 +94,12 @@ function spotOf(target: Target): Rect | null {
   };
 }
 
-type ShownStep = { step: Step; spot: Rect; fromSpot: Rect | null };
+type ShownStep = {
+  step: Step;
+  spot: Rect;
+  // ポインターを動かし始める部品の範囲。動かさないステップでは null
+  fromSpot: Rect | null;
+};
 
 // コメントがまだないときのように、部品が画面にないステップは説明しない
 function measureSteps(): ShownStep[] {
@@ -111,7 +117,8 @@ function pointOf(spot: Rect, pointer: PointerSpot) {
 
 const HOLE_CLASS = "transition-[x,y,width,height,rx] duration-200 motion-reduce:transition-none";
 
-function holeStyle(spot: Rect, target: Target): CSSProperties {
+// CSS の x / y / rx を扱わないブラウザーでも穴が開くよう、位置と大きさは属性で渡す
+function holeRect(spot: Rect, target: Target) {
   return {
     x: spot.left,
     y: spot.top,
@@ -121,19 +128,20 @@ function holeStyle(spot: Rect, target: Target): CSSProperties {
   };
 }
 
-export function CommentOnboarding({ open, onClose }: { open: boolean; onClose: () => void }) {
+// 出している間だけマウントする
+export function CommentOnboarding({ onClose }: { onClose: () => void }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [shownSteps, setShownSteps] = useState<ShownStep[]>([]);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const maskId = useId();
 
+  // ステップが進むたびに測り直し、その間に届いたコメントで動いた部品の位置に合わせる
   useLayoutEffect(() => {
-    if (!open) return;
     const measure = () => setShownSteps(measureSteps());
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [open]);
+  }, [stepIndex]);
 
   const shown = shownSteps[stepIndex];
   if (shown === undefined) return null;
@@ -145,18 +153,18 @@ export function CommentOnboarding({ open, onClose }: { open: boolean; onClose: (
     else setStepIndex(stepIndex + 1);
   }
 
-  const holes = [{ key: "pointer", style: holeStyle(spot, step.pointer.target) }];
-  if (step.pointerFrom && fromSpot !== null) {
-    holes.push({ key: "pointer-from", style: holeStyle(fromSpot, step.pointerFrom.target) });
-  }
-
+  const holes = [{ key: "pointer", rect: holeRect(spot, step.pointer.target) }];
   const pointerPoint = pointOf(spot, step.pointer);
-  const fromPoint =
-    step.pointerFrom && fromSpot !== null ? pointOf(fromSpot, step.pointerFrom) : null;
+  let dragOffset: { x: number; y: number } | null = null;
+  if (step.pointerFrom && fromSpot !== null) {
+    holes.push({ key: "pointer-from", rect: holeRect(fromSpot, step.pointerFrom.target) });
+    const fromPoint = pointOf(fromSpot, step.pointerFrom);
+    dragOffset = { x: fromPoint.x - pointerPoint.x, y: fromPoint.y - pointerPoint.y };
+  }
 
   return (
     <Dialog.Root
-      open={open}
+      open
       // 外を押したときは閉じずに次へ進めるので、Base UI には閉じさせない
       disablePointerDismissal
       onOpenChange={(nextOpen) => {
@@ -169,34 +177,32 @@ export function CommentOnboarding({ open, onClose }: { open: boolean; onClose: (
           <mask id={maskId}>
             <rect width="100%" height="100%" fill="white" />
             {holes.map((hole) => (
-              <rect key={hole.key} fill="black" style={hole.style} className={HOLE_CLASS} />
+              <rect key={hole.key} fill="black" {...hole.rect} className={HOLE_CLASS} />
             ))}
           </mask>
           <rect width="100%" height="100%" mask={`url(#${maskId})`} className="fill-black/65" />
           {holes.map((hole) => (
             <rect
               key={hole.key}
-              style={hole.style}
+              {...hole.rect}
               className={`fill-none stroke-dark-text/80 stroke-2 ${HOLE_CLASS}`}
             />
           ))}
         </svg>
         <span
           aria-hidden="true"
-          // ステップが変わったら、動かすアニメーションを最初から再生する
-          key={fromPoint === null ? "still" : stepIndex}
+          // 動かすステップに入るたびに、アニメーションを最初から再生する
+          key={dragOffset === null ? "still" : stepIndex}
           style={
             {
               left: pointerPoint.x,
               top: pointerPoint.y,
-              "--onboarding-drag-x":
-                fromPoint === null ? undefined : `${fromPoint.x - pointerPoint.x}px`,
-              "--onboarding-drag-y":
-                fromPoint === null ? undefined : `${fromPoint.y - pointerPoint.y}px`,
+              "--onboarding-drag-x": `${dragOffset?.x ?? 0}px`,
+              "--onboarding-drag-y": `${dragOffset?.y ?? 0}px`,
             } as CSSProperties
           }
           className={`pointer-events-none fixed z-40 motion-reduce:animate-none motion-reduce:transition-none ${
-            fromPoint === null ? "transition-[left,top] duration-200" : "animate-onboarding-drag"
+            dragOffset === null ? "transition-[left,top] duration-200" : "animate-onboarding-drag"
           }`}
         >
           <span className="absolute -top-2 -left-2 size-6 animate-ping rounded-full bg-primary motion-reduce:animate-none" />

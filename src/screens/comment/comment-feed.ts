@@ -1,9 +1,11 @@
 import { hasPosition, type Exclamation } from "@shared/exclamation";
 
 // dividerBefore は、このコメントの前に出す区切りのスライドの番号
+// slideTag は、前のスライドに置いた位置つきコメントにだけ付く「スライド N」
 export type CommentFeedEntry = {
   exclamation: Exclamation & { text: string };
   dividerBefore: number | null;
+  slideTag: number | null;
 };
 
 function isComment(exclamation: Exclamation): exclamation is Exclamation & { text: string } {
@@ -24,7 +26,16 @@ export function buildCommentFeed(exclamations: readonly Exclamation[]): CommentF
     if (!isComment(exclamation)) continue;
     // 直前の区切りと同じスライドなら、間に別のスライドのリアクションがあっても区切らない
     const divider: number | null = presenterSlide === lastDivider ? null : presenterSlide;
-    entries.push({ exclamation, dividerBefore: divider });
+    entries.push({
+      exclamation,
+      dividerBefore: divider,
+      slideTag:
+        hasPosition(exclamation) &&
+        presenterSlide !== null &&
+        exclamation.slideNumber < presenterSlide
+          ? exclamation.slideNumber
+          : null,
+    });
     if (divider !== null) lastDivider = divider;
   }
   return entries;

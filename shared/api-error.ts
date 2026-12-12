@@ -9,6 +9,7 @@ export type ApiErrorCode =
   | "unsupported_file_type"
   | "file_too_large"
   | "upgrade_required"
+  | "too_many_requests"
   | "internal_error";
 
 export type ApiError<Code extends ApiErrorCode = ApiErrorCode> = { error: Code };
