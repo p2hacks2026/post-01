@@ -5,6 +5,7 @@ import {
   ANIMATION_SQUARE_WIDTH,
   EXCLAMATION_KIND_ANIMATIONS,
 } from "../../features/exclamation/kind-animations";
+import { HeldKindAnimation } from "../../features/exclamation/HeldKindAnimation";
 import { KindAnimation } from "../../features/exclamation/KindAnimation";
 import { CHARACTER_SIZE } from "./AnchoredBubble";
 import { isInSlide, toSlideRatio } from "./position";
@@ -125,14 +126,22 @@ export function CommentSlideStage({
           draggable={false}
           className="size-full object-cover select-none"
         />
-        {animations.map((animation) => (
-          <KindAnimation
-            key={animation.id}
-            kind={animation.kind}
-            holdMs={animation.holdMs}
-            style={characterStyle(animation)}
-          />
-        ))}
+        {animations.map((animation) =>
+          animation.holdMs === undefined ? (
+            <KindAnimation
+              key={animation.id}
+              kind={animation.kind}
+              style={characterStyle(animation)}
+            />
+          ) : (
+            <HeldKindAnimation
+              key={animation.id}
+              kind={animation.kind}
+              holdMs={animation.holdMs}
+              style={characterStyle(animation)}
+            />
+          ),
+        )}
         {exclamations
           .filter((exclamation) => exclamation.slideNumber === slideNumber)
           .filter(hasPosition)
