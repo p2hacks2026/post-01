@@ -2,7 +2,7 @@
 
 ## 状態
 
-置き換え済み（[129-keep-last-created-presenter-token-in-local-storage-and-check-it-before-creation.md](129-keep-last-created-presenter-token-in-local-storage-and-check-it-before-creation.md) を参照）
+置き換え済み（[132-keep-last-created-presenter-token-in-local-storage-and-check-it-before-creation.md](132-keep-last-created-presenter-token-in-local-storage-and-check-it-before-creation.md) を参照）
 
 ## 背景
 
