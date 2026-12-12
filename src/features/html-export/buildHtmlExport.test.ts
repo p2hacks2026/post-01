@@ -278,3 +278,29 @@ test("見出しの行に、何枚目かと全体の枚数を出し、渡され�
   expect(second).toContain('<span class="slide-number-current">2</span>');
   expect(second).not.toContain("<ul");
 });
+
+test("位置のない「！」は、一覧に送信の順で並び、行はボタンにせず、「○」と吹き出しを出さない", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
+          exclamations: [
+            exclamation({ id: "a", text: "前" }),
+            exclamation({ id: "b", position: null, text: "位置なし" }),
+            exclamation({ id: "c", text: "後" }),
+          ],
+        },
+      ],
+    }),
+  );
+  const bodies = [...html.matchAll(/class="row-body">([^<]*)</g)].map((match) => match[1]);
+  expect(bodies).toEqual(["前", "位置なし", "後"]);
+  expect(rowsOf(html).map((row) => row.match(/data-exclamation-id="([^"]+)"/)?.[1])).toEqual([
+    "a",
+    "c",
+  ]);
+  expect(html).toMatch(/<div class="row">(?:(?!<\/li>)[\s\S])*位置なし/);
+  expect(html).not.toContain('data-exclamation-id="b"');
+});
