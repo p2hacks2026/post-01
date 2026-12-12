@@ -26,10 +26,6 @@
         "message": "失敗は c.json(apiError(コード), ステータスコード) で返す（ADR 140）"
       },
       {
-        "property": "setWebSocketAutoResponse",
-        "message": "接続を確かめるメッセージは送らない（ADR 048）"
-      },
-      {
         "property": "primaryKey",
         "message": "主キーは表の定義の primaryKey({ columns }) で書く（ADR 038）"
       }

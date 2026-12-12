@@ -84,3 +84,10 @@ export type NewExclamation = z.infer<typeof newExclamationSchema>;
 export function blankToNull(value: string | undefined): string | null {
   return value === undefined || value.trim() === "" ? null : value;
 }
+
+// ユーザーネームを入れていない人の名前
+export const GUEST_NAME = "ゲスト";
+
+export function usernameOrGuest(username: string | null): string {
+  return username ?? GUEST_NAME;
+}

@@ -1,13 +1,11 @@
-import { hasPosition, type Exclamation } from "@shared/exclamation";
-import { getExclamationKind, type ExclamationKindId } from "@shared/exclamation-kinds";
+import type { Exclamation } from "@shared/exclamation";
+import type { ExclamationKindId } from "@shared/exclamation-kinds";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
-import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import { CommentRowHighlight } from "./CommentRowHighlight";
 import { CommentScreen } from "./CommentScreen";
 import slideImageUrl from "./slide-sample.svg";
-import { type ArrivedExclamation, useExclamationBubbles } from "./useExclamationBubbles";
+import type { ArrivedExclamation } from "./useExclamationBubbles";
 
 const meta = {
   component: CommentScreen,
@@ -45,7 +43,7 @@ function exclamation(
   };
 }
 
-const KINDS: ExclamationKindId[] = ["wa", "naichau", "naruhodo", "omoshiroi", "kininaru", "atsui"];
+const KINDS: ExclamationKindId[] = ["wa", "atsui", "omoshiroi", "naruhodo", "naichau", "kininaru"];
 
 // 入力欄への入力は fireEvent.change で送る。textarea に userEvent.type で打つと、DOM の値だけ変わって onChange が呼ばれない
 
@@ -68,14 +66,36 @@ export const Composing: Story = {
   },
 };
 
-const WITH_BUBBLES_FIRST = exclamation("a", 0.827, 0.305, "wa", "この視点はなかった！");
-const WITH_BUBBLES_SECOND = exclamation(
-  "b",
-  0.9,
-  0.79,
-  "wa",
-  "そんなに少ないんだ！もっとあると思った！",
-);
+// 見本の時刻は 10:20 から1分ずつ進める
+const AT_10_20 = new Date(2026, 11, 12, 10, 20).getTime();
+
+function comment(
+  id: string,
+  minutes: number,
+  slideNumber: number,
+  kind: ExclamationKindId,
+  text: string | null,
+  options: { username?: string; position?: { x: number; y: number } } = {},
+): Exclamation {
+  return {
+    id,
+    slideNumber,
+    position: options.position ?? null,
+    kind,
+    text,
+    username: options.username ?? null,
+    sentAt: AT_10_20 + minutes * 60_000,
+  };
+}
+
+const WITH_BUBBLES_FIRST = comment("a", 0, 1, "wa", "この視点はなかった！", {
+  username: "test1",
+  position: { x: 0.827, y: 0.305 },
+});
+const WITH_BUBBLES_SECOND = comment("b", 1, 1, "wa", "そんなに少ないんだ！もっとあると思った！", {
+  username: "test2",
+  position: { x: 0.9, y: 0.79 },
+});
 
 function WithBubblesHarness() {
   const [arrivedExclamations] = useState<readonly ArrivedExclamation[]>(() => [
@@ -88,7 +108,7 @@ function WithBubblesHarness() {
       exclamations={[
         WITH_BUBBLES_FIRST,
         WITH_BUBBLES_SECOND,
-        exclamation("c", 0.4, 0.5, "naruhodo"),
+        comment("c", 2, 1, "naruhodo", null, { position: { x: 0.4, y: 0.5 } }),
       ]}
       arrivedExclamations={arrivedExclamations}
       onSubmit={fn(async () => {})}
@@ -101,12 +121,13 @@ export const WithBubbles: Story = {
   render: () => <WithBubblesHarness />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const [, second] = canvas
+    const main = within(canvas.getByRole("main"));
+    const [, second] = main
       .getAllByRole("button", { name: "ワァ！" })
       .filter((button) => !button.hasAttribute("aria-pressed"));
     await userEvent.hover(second!);
-    await expect(await canvas.findByText("この視点はなかった！")).toBeVisible();
-    await expect(await canvas.findByText("そんなに少ないんだ！もっとあると思った！")).toBeVisible();
+    await expect(await main.findByText("この視点はなかった！")).toBeVisible();
+    await expect(await main.findByText("そんなに少ないんだ！もっとあると思った！")).toBeVisible();
   },
 };
 
@@ -135,6 +156,61 @@ export const Overlapping: Story = {
         `${index + 1} 件目のコメント`,
       ),
     ),
+  },
+};
+
+const CONVERSATION = [
+  comment("c1", 0, 1, "naruhodo", "コメントコメント", { username: "test1" }),
+  comment("c2", 1, 1, "wa", "コメント", { username: "test2", position: { x: 0.2, y: 0.4 } }),
+  comment("r1", 2, 2, "atsui", null, { position: { x: 0.3, y: 0.5 } }),
+  comment("c3", 3, 2, "omoshiroi", "コメントコメントコメントコメントコメントコメント", {
+    username: "test3",
+  }),
+  comment("c4", 4, 2, "kininaru", "コメントコメント", { username: "test1" }),
+  comment("c5", 5, 2, "wa", "名前を入れていない人は「ゲスト」と出る"),
+];
+
+export const WithComments: Story = {
+  args: { slideNumber: 2, exclamations: CONVERSATION },
+};
+
+export const ManyComments: Story = {
+  args: {
+    slideNumber: 3,
+    exclamations: Array.from({ length: 40 }, (_, index) =>
+      comment(
+        `m${index}`,
+        index,
+        Math.floor(index / 8) + 1,
+        KINDS[index % KINDS.length]!,
+        `${index + 1} 件目のコメント`,
+        { username: `user${index % 5}` },
+      ),
+    ),
+  },
+};
+
+// 2秒ごとにコメントが届く。さかのぼると、いちばん下へ移動するボタンが出る
+export const Streaming: Story = {
+  args: { slideNumber: 1 },
+  render: function Render(args) {
+    const [exclamations, setExclamations] = useState<Exclamation[]>(CONVERSATION);
+    useEffect(() => {
+      const timer = setInterval(() => {
+        setExclamations((current) => [
+          ...current,
+          comment(
+            `s${current.length}`,
+            current.length,
+            2,
+            KINDS[current.length % KINDS.length]!,
+            `${current.length + 1} 件目のコメント`,
+          ),
+        ]);
+      }, 2000);
+      return () => clearInterval(timer);
+    }, []);
+    return <CommentScreen {...args} exclamations={exclamations} />;
   },
 };
 
@@ -167,25 +243,22 @@ export const OverLimit: Story = {
   },
 };
 
-const JUST_PLACED_OWN = exclamation("own-new", 0.34, 0.38, "wa", "この構成めっちゃわかりやすい！", {
-  username: "自分",
+const JUST_PLACED_EXISTING = comment("existing", 0, 1, "atsui", "前からあるコメント", {
+  username: "test1",
+  position: { x: 0.22, y: 0.65 },
 });
-const JUST_PLACED_OTHER = exclamation(
-  "other-new",
-  0.72,
-  0.62,
-  "naruhodo",
-  "たしかにその比較は大事！",
-  { username: "ほかの人" },
-);
-const JUST_PLACED_OTHER_SLIDE = exclamation(
-  "other-slide",
-  0.5,
-  0.5,
-  "atsui",
-  "別スライドのコメント",
-  { slideNumber: 2, username: "別スライド" },
-);
+const JUST_PLACED_OWN = comment("own-new", 1, 1, "wa", "この構成めっちゃわかりやすい！", {
+  username: "自分",
+  position: { x: 0.34, y: 0.38 },
+});
+const JUST_PLACED_OTHER = comment("other-new", 2, 1, "naruhodo", "たしかにその比較は大事！", {
+  username: "ほかの人",
+  position: { x: 0.72, y: 0.62 },
+});
+const JUST_PLACED_OTHER_SLIDE = comment("other-slide", 3, 2, "atsui", "別スライドのコメント", {
+  username: "別スライド",
+  position: { x: 0.5, y: 0.5 },
+});
 
 function JustPlacedAutoBubbleHarness() {
   const [arrivedExclamations] = useState<readonly ArrivedExclamation[]>(() => {
@@ -201,11 +274,7 @@ function JustPlacedAutoBubbleHarness() {
     <CommentScreen
       slideNumber={1}
       slideImageUrl={slideImageUrl}
-      exclamations={[
-        exclamation("existing", 0.22, 0.65, "atsui", "前からあるコメント"),
-        JUST_PLACED_OWN,
-        JUST_PLACED_OTHER,
-      ]}
+      exclamations={[JUST_PLACED_EXISTING, JUST_PLACED_OWN, JUST_PLACED_OTHER]}
       arrivedExclamations={arrivedExclamations}
       onSubmit={fn(async () => {})}
       onInputOpenChange={fn()}
@@ -217,159 +286,44 @@ function JustPlacedAutoBubbleHarness() {
 export const JustPlacedAutoBubble: Story = {
   render: () => <JustPlacedAutoBubbleHarness />,
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("この構成めっちゃわかりやすい！")).toBeVisible();
-    await expect(await canvas.findByText("たしかにその比較は大事！")).toBeVisible();
-    await expect(canvas.queryByText("前からあるコメント")).not.toBeInTheDocument();
+    const main = within(canvas.getByRole("main"));
+    await expect(await main.findByText("この構成めっちゃわかりやすい！")).toBeVisible();
+    await expect(await main.findByText("たしかにその比較は大事！")).toBeVisible();
+    await expect(main.queryByText("前からあるコメント")).not.toBeInTheDocument();
   },
 };
 
-type PreviewComment = {
-  exclamation: Exclamation;
-  timeLabel: string;
-  reactions: { kind: ExclamationKindId; count: number; mine?: boolean }[];
-};
-
-const HIGHLIGHT_PREVIEW_COMMENTS: readonly PreviewComment[] = [
-  {
-    exclamation: exclamation("c1", 0.51, 0.41, "naruhodo", "図の色分けがとても見やすい", {
-      username: "test1",
-    }),
-    timeLabel: "10:23",
-    reactions: [],
-  },
-  {
-    exclamation: exclamation("c2", 0.55, 0.45, "wa", "この比較わかりやすい！", {
-      username: "test2",
-    }),
-    timeLabel: "10:23",
-    reactions: [{ kind: "wa", count: 3 }],
-  },
-  {
-    exclamation: {
-      id: "c3",
-      slideNumber: 1,
-      position: null,
-      kind: "omoshiroi",
-      text: "位置なしのコメントはホバーしても強調されない",
-      username: "test3",
-      sentAt: 0,
-    },
-    timeLabel: "10:23",
-    reactions: [
-      { kind: "omoshiroi", count: 4, mine: true },
-      { kind: "atsui", count: 1 },
-    ],
-  },
-  {
-    exclamation: exclamation("c4", 0.69, 0.64, "wa", "この視点はなかった！", {
-      username: "test4",
-    }),
-    timeLabel: "10:23",
-    reactions: [{ kind: "naruhodo", count: 2 }],
-  },
+const HIGHLIGHT_EXCLAMATIONS: readonly Exclamation[] = [
+  comment("s1-c1", 0, 1, "naruhodo", "導入のグラフが見やすい", { username: "test1" }),
+  comment("s1-c2", 1, 1, "wa", "テンポがよくて分かりやすい", { username: "test2" }),
+  comment("r1", 2, 2, "wa", null, { position: { x: 0.24, y: 0.45 } }),
+  comment("r2", 2, 2, "atsui", null, { position: { x: 0.27, y: 0.52 } }),
+  comment("c1", 3, 2, "naruhodo", "図の色分けがとても見やすい", {
+    username: "test1",
+    position: { x: 0.51, y: 0.41 },
+  }),
+  comment("c2", 4, 2, "omoshiroi", "位置なしのコメントはホバーしても強調されない", {
+    username: "test3",
+  }),
+  comment("c3", 5, 2, "wa", "この比較わかりやすい！", {
+    username: "test2",
+    position: { x: 0.55, y: 0.45 },
+  }),
+  comment("c4", 6, 2, "wa", "この視点はなかった！", {
+    username: "test4",
+    position: { x: 0.69, y: 0.64 },
+  }),
 ];
-
-const HIGHLIGHT_PREVIEW_EXCLAMATIONS: Exclamation[] = [
-  exclamation("r1", 0.24, 0.45, "wa"),
-  exclamation("r2", 0.27, 0.52, "atsui"),
-  ...HIGHLIGHT_PREVIEW_COMMENTS.map((item) => item.exclamation),
-];
-
-// #320 のコメント欄パネルがマージされる前に、スライド上の点とコメント欄行の相互強調を確認するためのプレビュー枠
-function HighlightPreviewHarness() {
-  const bubbles = useExclamationBubbles(1);
-
-  return (
-    <div className="flex min-h-dvh bg-dark-bg">
-      <div className="min-w-0 flex-1">
-        <CommentScreen
-          slideNumber={1}
-          slideImageUrl={slideImageUrl}
-          exclamations={HIGHLIGHT_PREVIEW_EXCLAMATIONS}
-          bubbles={bubbles}
-          onSubmit={fn(async () => {})}
-          onInputOpenChange={fn()}
-        />
-      </div>
-      <aside
-        aria-label="コメント欄"
-        className="my-6 mr-6 flex w-[368px] shrink-0 flex-col gap-3 rounded-xl bg-dark-surface px-4 pt-3.5 pb-3 text-dark-text"
-      >
-        <h2 className="text-sm font-bold">コメント</h2>
-        <div className="flex flex-1 flex-col justify-end gap-3.5">
-          <div className="flex items-center gap-2 text-xs text-light-text-placeholder">
-            <span className="h-px flex-1 bg-dark-border" />
-            <span>スライド 1</span>
-            <span className="h-px flex-1 bg-dark-border" />
-          </div>
-          {HIGHLIGHT_PREVIEW_COMMENTS.map(({ exclamation: item, timeLabel, reactions }) => {
-            const positioned = hasPosition(item);
-            return (
-              <CommentRowHighlight
-                key={item.id}
-                positioned={positioned}
-                highlighted={bubbles.isCommentHighlighted(item.id)}
-                onHoverChange={(hovered) => bubbles.setCommentHovered(item.id, hovered)}
-              >
-                <div className="flex items-start gap-2">
-                  <img
-                    src={EXCLAMATION_KIND_ICONS[item.kind]}
-                    alt=""
-                    className="size-8 shrink-0 rounded-[5px]"
-                    style={{ backgroundColor: getExclamationKind(item.kind).color }}
-                  />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex flex-col">
-                      <div className="flex items-center gap-1 font-bold">
-                        <span className="text-[10px] leading-tight text-light-text-placeholder">
-                          {item.username ?? "ゲスト"}
-                        </span>
-                        <span className="text-[8px] leading-2.5 text-dark-text-muted">
-                          {timeLabel}
-                        </span>
-                      </div>
-                      <p className="text-sm leading-[1.4] wrap-anywhere text-dark-text">
-                        {item.text}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {reactions.map((reaction) => (
-                        <span
-                          key={reaction.kind}
-                          className={`flex items-center gap-1 rounded-[6px] bg-base-bg py-[3px] pr-1.5 pl-[3px] text-xs text-dark-text ${
-                            reaction.mine ? "border-[1.5px] border-dark-text" : ""
-                          }`}
-                        >
-                          <img
-                            src={EXCLAMATION_KIND_ICONS[reaction.kind]}
-                            alt=""
-                            className="size-5 rounded-[3px]"
-                            style={{ backgroundColor: getExclamationKind(reaction.kind).color }}
-                          />
-                          <span>{reaction.count}</span>
-                        </span>
-                      ))}
-                      <span className="rounded-[6px] border-[1.5px] border-light-border px-[4.5px] py-1 text-sm leading-none font-bold text-light-border opacity-60">
-                        ！
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </CommentRowHighlight>
-            );
-          })}
-        </div>
-      </aside>
-    </div>
-  );
-}
 
 // 点ホバー静止＋強調: スライド上の点に 0.2 秒カーソルを止めると文章が出て、点（拡大＋白縁）とコメント欄の行が同時に強調される
 export const DotHoverDwellHighlight: Story = {
-  render: () => <HighlightPreviewHarness />,
+  args: {
+    slideNumber: 2,
+    exclamations: HIGHLIGHT_EXCLAMATIONS,
+  },
   play: async ({ canvas }) => {
     const main = within(canvas.getByRole("main"));
-    const panel = within(canvas.getByRole("complementary", { name: "コメント欄" }));
+    const panel = within(canvas.getByRole("complementary", { name: "コメント" }));
     const waDots = main
       .getAllByRole("button", { name: "ワァ！" })
       .filter((button) => !button.hasAttribute("aria-pressed"));
@@ -385,10 +339,13 @@ export const DotHoverDwellHighlight: Story = {
 
 // コメント欄ホバー連動強調: コメント欄の位置つきコメントにカーソルを乗せると、コメント行に背景が付きスライド上の点も強調される
 export const CommentPanelHoverHighlight: Story = {
-  render: () => <HighlightPreviewHarness />,
+  args: {
+    slideNumber: 2,
+    exclamations: HIGHLIGHT_EXCLAMATIONS,
+  },
   play: async ({ canvas }) => {
     const main = within(canvas.getByRole("main"));
-    const panel = within(canvas.getByRole("complementary", { name: "コメント欄" }));
+    const panel = within(canvas.getByRole("complementary", { name: "コメント" }));
     const targetComment = panel.getByText("この視点はなかった！");
 
     await userEvent.hover(targetComment);
