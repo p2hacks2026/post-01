@@ -1,17 +1,17 @@
-import type { ServerMessage } from "@shared/messages";
-import type { PresentationProgress } from "@shared/presentation";
+import type { DeliveredProgress, ServerMessage } from "@shared/messages";
 
 // null の現在のスライドが届いたときは、前のスライドのままにする
 export function progressAfter(
-  previous: PresentationProgress | null,
+  previous: DeliveredProgress | null,
   message: ServerMessage,
-): PresentationProgress | null {
+): DeliveredProgress | null {
   switch (message.type) {
     case "snapshot":
     case "state_changed":
       return {
         state: message.state,
         currentSlide: message.currentSlide ?? previous?.currentSlide ?? null,
+        startedAt: message.startedAt,
       };
     case "current_slide_changed":
       return previous && { ...previous, currentSlide: message.currentSlide };
