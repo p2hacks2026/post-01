@@ -7,15 +7,13 @@ import {
 } from "../../features/exclamation/kind-bar-animations";
 import { KindAnimation } from "../../features/exclamation/KindAnimation";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
-import "./kind-bar.css";
 
 const ICON_SIZE = 40;
 
-// JSON に描かれた四角を、アイコンの場所に重ねる。飾りはアイコンの外にはみ出す。
-// 再生が終わると透明になり、下のアイコンが見える
+// JSON に描かれた四角を、アイコンの場所に重ねる。飾りはアイコンの外にはみ出す
 function animationStyle(kind: ExclamationKindId) {
   const scale = ICON_SIZE / ANIMATION_SQUARE_WIDTH;
-  const { w, h, fr, ip, op } = EXCLAMATION_KIND_BAR_ANIMATIONS[kind];
+  const { w, h } = EXCLAMATION_KIND_BAR_ANIMATIONS[kind];
   return {
     position: "absolute",
     left: -BAR_ANIMATION_SQUARE_ORIGIN.x * scale,
@@ -23,7 +21,6 @@ function animationStyle(kind: ExclamationKindId) {
     width: w * scale,
     height: h * scale,
     pointerEvents: "none",
-    animation: `kind-bar-animation ${((op - ip) / fr) * 1000}ms linear both`,
   } as const;
 }
 
@@ -67,7 +64,12 @@ export function KindBar({ selectedId, onSelect, disabled }: KindBarProps) {
             className={`flex min-w-px flex-1 flex-col items-center gap-[7px] px-1 pt-[7px] pb-0.5 ${corners} ${selected ? "bg-base-bg" : ""}`}
           >
             <span className="relative size-10">
-              <img src={EXCLAMATION_KIND_ICONS[kind.id]} alt="" className="size-10" />
+              {/* JSON の最初と最後のコマはアイコンと同じ絵なので、Lottie を出している間はアイコンを描かない */}
+              <img
+                src={EXCLAMATION_KIND_ICONS[kind.id]}
+                alt=""
+                className={`size-10 ${playing ? "invisible" : ""}`}
+              />
               {playing && (
                 <KindAnimation
                   key={played.count}
