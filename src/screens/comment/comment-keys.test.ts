@@ -34,16 +34,18 @@ test("入力欄外で 1〜6 を押したとき、対応する種類の選択の�
   }
 });
 
-test("入力欄外で 1〜6 以外の数字やそのほかの文字キーを押したとき、入力欄へフォーカスを移して入力開始になる", () => {
+test("入力欄外で 1〜6 以外の数字を押したとき、入力を始めず何もしない", () => {
+  for (const key of ["0", "7", "8", "9"]) {
+    expect(commentKeyAction(keyEvent(key), outsideInput)).toBeNull();
+  }
+});
+
+test("入力欄外で数字以外の文字キーを押したとき、入力欄へフォーカスを移して入力開始になる", () => {
   for (const event of [
     keyEvent("a"),
     keyEvent("A", { shiftKey: true }),
     keyEvent("!", { shiftKey: true }),
     keyEvent("あ"),
-    keyEvent("0"),
-    keyEvent("7"),
-    keyEvent("8"),
-    keyEvent("9"),
     keyEvent("Process", { keyCode: 229 }),
   ]) {
     expect(commentKeyAction(event, outsideInput)).toEqual({ type: "focusInputAndType" });
