@@ -1,4 +1,9 @@
-import { hasPosition, type Exclamation, type ExclamationPosition } from "@shared/exclamation";
+import {
+  hasPosition,
+  usernameOrGuest,
+  type Exclamation,
+  type ExclamationPosition,
+} from "@shared/exclamation";
 import {
   EXCLAMATION_KINDS,
   type ExclamationKind,
@@ -64,8 +69,6 @@ const KINDS_BY_ID = Object.fromEntries(EXCLAMATION_KINDS.map((kind) => [kind.id,
   ExclamationKindId,
   ExclamationKind
 >;
-
-const ANONYMOUS_NAME = "匿名";
 
 export const WORD_CLOUD_HEADING = "みんなの注目！";
 
@@ -167,7 +170,7 @@ function SlideMarkers({ exclamations }: { exclamations: readonly HtmlExportExcla
           className="marker"
           data-exclamation-id={exclamation.id}
           aria-pressed={false}
-          aria-label={`${kind.name} ${exclamation.username ?? ANONYMOUS_NAME}`}
+          aria-label={`${kind.name} ${usernameOrGuest(exclamation.username)}`}
           style={{ ...positionStyle(exclamation), backgroundColor: kind.color }}
         />
         <button
@@ -218,7 +221,24 @@ function SlideHeading({
   );
 }
 
-// 一覧には文章のある「！」だけを出す。文章のない「！」は、「○」、見出しの行の数、「！の個数」にだけ出る
+function RowContent({ exclamation }: { exclamation: HtmlExportExclamation }) {
+  const kind = KINDS_BY_ID[exclamation.kind];
+  return (
+    <>
+      <KindIcon kind={kind} className="row-icon" />
+      <span className="row-text">
+        <span className="row-meta" style={{ color: kind.commentTextColor }}>
+          <span className="row-name">{usernameOrGuest(exclamation.username)}</span>
+          <span className="row-time">{exclamation.time}</span>
+        </span>
+        <span className="row-body">{exclamation.text}</span>
+      </span>
+    </>
+  );
+}
+
+// 一覧には文章のある「！」だけを出す。文章のない「！」は、「○」、見出しの行の数、「！の個数」にだけ出る。
+// 位置のない「！」の行は、押しても何も起きないようにボタンにせず、html-export-script.ts が拾う data-exclamation-id も付けない
 function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportExclamation[] }) {
   const withText = exclamations.filter((exclamation) => exclamation.text !== null);
   if (withText.length === 0) {
@@ -226,28 +246,24 @@ function ExclamationRows({ exclamations }: { exclamations: readonly HtmlExportEx
   }
   return (
     <ol className="rows">
-      {withText.map((exclamation) => {
-        const kind = KINDS_BY_ID[exclamation.kind];
-        return (
-          <li key={exclamation.id}>
+      {withText.map((exclamation) => (
+        <li key={exclamation.id}>
+          {hasPosition(exclamation) ? (
             <button
               type="button"
               className="row"
               data-exclamation-id={exclamation.id}
               aria-pressed={false}
             >
-              <KindIcon kind={kind} className="row-icon" />
-              <span className="row-text">
-                <span className="row-meta" style={{ color: kind.commentTextColor }}>
-                  <span className="row-name">{exclamation.username ?? ANONYMOUS_NAME}</span>
-                  <span className="row-time">{exclamation.time}</span>
-                </span>
-                <span className="row-body">{exclamation.text}</span>
-              </span>
+              <RowContent exclamation={exclamation} />
             </button>
-          </li>
-        );
-      })}
+          ) : (
+            <div className="row">
+              <RowContent exclamation={exclamation} />
+            </div>
+          )}
+        </li>
+      ))}
     </ol>
   );
 }

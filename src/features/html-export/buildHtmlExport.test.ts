@@ -134,7 +134,7 @@ test("文章のない「！」は、一覧の行に出さず、「○」とア�
   expect(html).toContain('class="count-number">2</span><span class="count-name">ワァ！');
 });
 
-test("ユーザーネームのない「！」は、匿名と出す", () => {
+test("ユーザーネームのない「！」は、ゲストと出す", () => {
   const html = buildHtmlExport(
     input({
       slides: [
@@ -146,7 +146,7 @@ test("ユーザーネームのない「！」は、匿名と出す", () => {
       ],
     }),
   );
-  expect(rowsOf(html)[0]).toContain("匿名");
+  expect(rowsOf(html)[0]).toContain("ゲスト");
 });
 
 test("「！の個数」は、すべてのスライドの「！」を種類ごとに数え、0件の種類も出す", () => {
@@ -277,4 +277,30 @@ test("見出しの行に、何枚目かと全体の枚数を出し、渡され�
   // 数が空のスライドは番号だけを出す
   expect(second).toContain('<span class="slide-number-current">2</span>');
   expect(second).not.toContain("<ul");
+});
+
+test("位置のない「！」は、一覧に送信の順で並び、行はボタンにせず、「○」と吹き出しを出さない", () => {
+  const html = buildHtmlExport(
+    input({
+      slides: [
+        {
+          imageDataUrl: SLIDE_IMAGE,
+          textlessCounts: [],
+          exclamations: [
+            exclamation({ id: "a", text: "前" }),
+            exclamation({ id: "b", position: null, text: "位置なし" }),
+            exclamation({ id: "c", text: "後" }),
+          ],
+        },
+      ],
+    }),
+  );
+  const bodies = [...html.matchAll(/class="row-body">([^<]*)</g)].map((match) => match[1]);
+  expect(bodies).toEqual(["前", "位置なし", "後"]);
+  expect(rowsOf(html).map((row) => row.match(/data-exclamation-id="([^"]+)"/)?.[1])).toEqual([
+    "a",
+    "c",
+  ]);
+  expect(html).toMatch(/<div class="row">(?:(?!<\/li>)[\s\S])*位置なし/);
+  expect(html).not.toContain('data-exclamation-id="b"');
 });

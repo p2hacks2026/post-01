@@ -28,16 +28,21 @@ function slideImage(slideNumber: number) {
   )}`;
 }
 
-// 同じ引数からは同じ「！」を作る。1件目は起点より前に送った「！」にする
+// 同じ引数からは同じ「！」を作る。1件目は起点より前に送った「！」にする。
+// 文章のある「！」の3件に1件は位置なしにする
 function mockExclamations(slideNumber: number, count: number): Exclamation[] {
   return Array.from({ length: count }, (_, index) => {
     const seed = slideNumber * 31 + index * 7;
+    const text = TEXTS[seed % TEXTS.length] ?? null;
     return {
       id: `${slideNumber}-${index}`,
       slideNumber,
-      position: { x: ((seed * 13) % 90) / 100 + 0.05, y: ((seed * 29) % 80) / 100 + 0.1 },
+      position:
+        text !== null && index % 3 === 2
+          ? null
+          : { x: ((seed * 13) % 90) / 100 + 0.05, y: ((seed * 29) % 80) / 100 + 0.1 },
       kind: EXCLAMATION_KIND_IDS[seed % EXCLAMATION_KIND_IDS.length] ?? "wa",
-      text: TEXTS[seed % TEXTS.length] ?? null,
+      text,
       username: USERNAMES[seed % USERNAMES.length] ?? null,
       sentAt: TIME_ORIGIN + (slideNumber - 1) * 45_000 + index * 4_000 - (index === 0 ? 40_000 : 0),
     };
