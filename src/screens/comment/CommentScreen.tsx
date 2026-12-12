@@ -10,6 +10,7 @@ import { CommentInput } from "../../components/CommentInput";
 import { EXCLAMATION_KIND_ICONS } from "../../features/exclamation/kind-icons";
 import { Anchored } from "./Anchored";
 import { AnchoredBubble } from "./AnchoredBubble";
+import { CommentPanel } from "./CommentPanel";
 import { CommentSlideStage } from "./CommentSlideStage";
 import { KindBar } from "./KindBar";
 import { isInSlide, toSlideRatio } from "./position";
@@ -17,7 +18,7 @@ import { useExclamationBubbles } from "./useExclamationBubbles";
 
 const OWN_BUBBLE_MILLISECONDS = 3000;
 // 種類のバーの高さと、スライドとの間の高さ
-const KIND_BAR_GAP = 55;
+const KIND_BAR_GAP = 12;
 const KIND_BAR_HEIGHT = 78;
 
 type Position = { x: number; y: number };
@@ -26,8 +27,8 @@ type OwnBubble = { position: Position; kind: ExclamationKindId; text: string };
 type CommentScreenProps = {
   slideNumber: number;
   slideImageUrl: string;
-  // slideNumber 以外のスライドの「！」は出さない
-  exclamations: Exclamation[];
+  // 発表のすべての「！」。スライドの上には slideNumber のものだけを出す
+  exclamations: readonly Exclamation[];
   // 解決すると送信に成功したものとして入力の枠を閉じ、拒否すると枠に失敗を出す
   onSubmit: (exclamation: Omit<NewExclamation, "username">) => Promise<void>;
   // 入力の枠が出ている間は、呼び出し側がスライドを切り替えないようにする。
@@ -108,37 +109,40 @@ export function CommentScreen({
   }
 
   return (
-    <CommentSlideStage
-      slideNumber={slideNumber}
-      slideImageUrl={slideImageUrl}
-      exclamations={exclamations}
-      bubbles={bubbles}
-      onBackgroundPress={handleBackgroundPress}
-      onExclamationPress={pressExclamation}
-      footer={
-        <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={sending} />
-      }
-      footerGap={KIND_BAR_GAP}
-      footerHeight={KIND_BAR_HEIGHT}
-    >
-      {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
-      {draft !== null && (
-        <Anchored position={draft.position} className="pointer-events-auto z-20">
-          {(side) => (
-            <CommentInput
-              side={side}
-              iconSrc={EXCLAMATION_KIND_ICONS[selectedKindId]}
-              color={selectedKind.color}
-              value={draft.text}
-              maxLength={EXCLAMATION_TEXT_MAX_LENGTH}
-              onChange={(text) => setDraft({ ...draft, text })}
-              onSubmit={submit}
-              sending={sending}
-              failed={submission === "failed"}
-            />
-          )}
-        </Anchored>
-      )}
-    </CommentSlideStage>
+    <div className="flex h-dvh overflow-hidden bg-dark-bg py-6 pr-6">
+      <CommentSlideStage
+        slideNumber={slideNumber}
+        slideImageUrl={slideImageUrl}
+        exclamations={exclamations}
+        bubbles={bubbles}
+        onBackgroundPress={handleBackgroundPress}
+        onExclamationPress={pressExclamation}
+        footer={
+          <KindBar selectedId={selectedKindId} onSelect={setSelectedKindId} disabled={sending} />
+        }
+        footerGap={KIND_BAR_GAP}
+        footerHeight={KIND_BAR_HEIGHT}
+      >
+        {ownBubble !== null && ownBubble.text.trim() !== "" && <AnchoredBubble {...ownBubble} />}
+        {draft !== null && (
+          <Anchored position={draft.position} className="pointer-events-auto z-20">
+            {(side) => (
+              <CommentInput
+                side={side}
+                iconSrc={EXCLAMATION_KIND_ICONS[selectedKindId]}
+                color={selectedKind.color}
+                value={draft.text}
+                maxLength={EXCLAMATION_TEXT_MAX_LENGTH}
+                onChange={(text) => setDraft({ ...draft, text })}
+                onSubmit={submit}
+                sending={sending}
+                failed={submission === "failed"}
+              />
+            )}
+          </Anchored>
+        )}
+      </CommentSlideStage>
+      <CommentPanel exclamations={exclamations} autoScrollPaused={false} />
+    </div>
   );
 }
